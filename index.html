@@ -259,7 +259,7 @@ function homeText(p) {
 const groups = () => all('groups').sort(byName);
 const tagsIn = g => all('tags').filter(t => t.groupId === g).sort(byName);
 const tagsOf = p => (p.tagIds || []).map(id => data.tags.get(id)).filter(Boolean);
-const searchText = p => [p.age != null && 'age ' + p.age, ...tagsOf(p).map(t => t.name), p.homeType === 'house' && data.houses.get(p.homeId)?.desc, p.name, famOf(p) && famName(famOf(p)), p.job, p.workplace, homeText(p), data.vehicles.get(p.vehicleId)?.name, data.vehicles.get(p.vehicleId)?.plate, p.food, p.notes].filter(Boolean).join(' ').toLowerCase();
+const searchText = p => [p.age != null && 'age ' + p.age, ...tagsOf(p).map(t => t.name), p.homeType === 'house' && data.houses.get(p.homeId)?.desc, p.homeType === 'house' && data.houses.get(p.homeId)?.nick, p.name, famOf(p) && famName(famOf(p)), p.job, p.workplace, homeText(p), data.vehicles.get(p.vehicleId)?.name, data.vehicles.get(p.vehicleId)?.plate, p.food, p.notes].filter(Boolean).join(' ').toLowerCase();
 const matches = (text, q) => q.toLowerCase().split(/\s+/).every(w => text.includes(w));
 
 /* ---------- small pieces of page ---------- */
@@ -318,7 +318,7 @@ const pages = {
     return pageTop('Homes', '#/new/house', 'Add house') +
       (all('streets').sort(byName).map(s => {
         const hs = all('houses').filter(h => h.streetId === s.id).sort(houseSort);
-        return `<h2>${esc(s.name)}</h2>` + (hs.length ? listOf(hs.map(h => `<li><a class="row" href="#/house/${h.id}"><span class="plate ${h.number ? '' : 'none'}">${esc(h.number || 'No #')}</span><span><b>${esc(h.nick || houseName(h))}</b><small>${count(n.get(h.id) || 0, 'person', 'people')}</small></span></a></li>`)) : '<p class="muted">No houses on this street yet.</p>');
+        return `<h2>${esc(s.name)}</h2>` + (hs.length ? listOf(hs.map(h => `<li><a class="row" href="#/house/${h.id}"><span class="plate ${h.number ? '' : 'none'}">${esc(h.number || 'No #')}</span><span><b>${esc(h.nick || houseName(h))}</b>${h.nick ? `<small>${esc(houseName(h))}</small>` : ''}<small>${count(n.get(h.id) || 0, 'person', 'people')}</small></span></a></li>`)) : '<p class="muted">No houses on this street yet.</p>');
       }).join('') || empty('No streets yet. Tap Add house to start.')) +
       (elsewhere.length ? `<h2>Living somewhere else</h2>` + listOf(elsewhere.map(([k, c]) => `<li><a class="row" href="#/people" data-act="jump" data-v="${k}"><span class="plate none">${c}</span><span><b>${FILTERS[k][0]}</b></span></a></li>`)) : '') +
       `<p style="margin-top:20px"><a class="btn" href="#/streets">Edit street names</a></p>`;
@@ -348,7 +348,7 @@ const pages = {
   person(id) {
     const p = data.people.get(id); if (!p) return missing();
     const f = famOf(p), v = data.vehicles.get(p.vehicleId);
-    const home = p.homeType === 'house' && data.houses.has(p.homeId) ? `<a href="#/house/${p.homeId}">${esc(homeText(p))}</a>${data.houses.get(p.homeId).desc ? `\n<span class="muted">${esc(data.houses.get(p.homeId).desc)}</span>` : ''}`
+    const home = p.homeType === 'house' && data.houses.has(p.homeId) ? `<a href="#/house/${p.homeId}">${esc(data.houses.get(p.homeId).nick || homeText(p))}</a>${data.houses.get(p.homeId).nick ? `\n<span class="muted">${esc(homeText(p))}</span>` : ''}${data.houses.get(p.homeId).desc ? `\n<span class="muted">${esc(data.houses.get(p.homeId).desc)}</span>` : ''}`
       : p.homeType === 'vehicle' && data.vehicles.has(p.homeId) ? `<a href="#/vehicle/${p.homeId}">${esc(homeText(p))}</a>`
       : homeText(p) === 'Not filled in yet' ? blank : esc(homeText(p));
     return `<div class="hero"><div data-photo="${id}">${pic(p)}</div><div><h1>${esc(p.name)}</h1><div class="muted">${esc(p.job)}</div>${f ? `<a class="btn" href="#/family/${f.id}">${esc(famName(f))}</a>` : ''}</div></div>
@@ -362,7 +362,7 @@ const pages = {
     const inVeh = v => ps.filter(p => p.homeType === 'vehicle' && p.homeId === v.id), drives = v => ps.filter(p => p.vehicleId === v.id);
     const vs = all('vehicles').filter(v => v.ownerId === id || drives(v).length || inVeh(v).length).sort(byName);
     const other = [['work', 'At work'], ['none', 'No home']].map(([k, l]) => [l, ps.filter(p => p.homeType === k)]).filter(x => x[1].length);
-    const homes = [...hs.map(h => `<li><a class="row" href="#/house/${h.id}"><span class="plate ${h.number ? '' : 'none'}">${esc(h.number || 'No #')}</span><span><b>${esc(houseName(h))}</b><small>${esc(inHouse(h).length ? 'Home of ' + first(inHouse(h)) : 'Nobody in the family lives here now')}</small></span></a></li>`),
+    const homes = [...hs.map(h => `<li><a class="row" href="#/house/${h.id}"><span class="plate ${h.number ? '' : 'none'}">${esc(h.number || 'No #')}</span><span><b>${esc(h.nick || houseName(h))}</b>${h.nick ? `<small>${esc(houseName(h))}</small>` : ''}<small>${esc(inHouse(h).length ? 'Home of ' + first(inHouse(h)) : 'Nobody in the family lives here now')}</small></span></a></li>`),
       ...vs.filter(v => inVeh(v).length).map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>In a vehicle: ${esc(v.name)}</b><small>Home of ${esc(first(inVeh(v)))}</small></span></a></li>`),
       ...other.map(([l, xs]) => `<li><div class="row"><span class="plate none">${xs.length}</span><span><b>${l}</b><small>${esc(first(xs))}</small></span></div></li>`)];
     return `<div class="head" style="align-items:flex-start"><div><h1>${esc(famName(f))}</h1><p class="muted" style="margin:0">${count(ps.length, 'person', 'people')}</p></div><a class="btn main" style="flex:none" href="#/tree/${id}">Family tree</a></div>
@@ -390,7 +390,7 @@ const pages = {
   house(id) {
     const h = data.houses.get(id); if (!h) return missing();
     const ps = people().filter(p => p.homeType === 'house' && p.homeId === id);
-    return `${h.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(houseName(h))}</h1>${h.nick ? `<p class="muted">${esc(h.nick)}</p>` : ''}${owner(h)}${h.desc ? `<p style="white-space:pre-line">${esc(h.desc)}</p>` : ''}<h2>Who lives here</h2>${ps.length ? faces(ps) : empty('Nobody lives here yet.')}
+    return `${h.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(h.nick || houseName(h))}</h1>${h.nick ? `<p class="muted">${esc(houseName(h))}</p>` : ''}${owner(h)}${h.desc ? `<p style="white-space:pre-line">${esc(h.desc)}</p>` : ''}<h2>Who lives here</h2>${ps.length ? faces(ps) : empty('Nobody lives here yet.')}
       <a class="btn wide" style="margin:18px 0" href="#/new/person?house=${id}">Add someone to this house</a>${h.notes ? `<dl>${line('Notes', esc(h.notes))}</dl>` : ''}`;
   },
   vehicle(id) {
