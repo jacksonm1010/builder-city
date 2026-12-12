@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'">
+<title>Builder City</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Builder City">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171b1a" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3f5f4; --card: #ffffff; --ink: #18211e; --muted: #5c6864; --line: #dde3e0;
+  --sign: #0a6847; --sign-ink: #ffffff; --link: #0a6847; --soft: #e6f0ec; --bad: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1211; --card: #171b1a; --ink: #eaf0ed; --muted: #9ba8a3; --line: #2b3230;
+    --sign: #12805a; --link: #5fcb9f; --soft: #1d2b26; --bad: #ff8a80;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+a { color: var(--link); }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0; letter-spacing: -.01em; overflow-wrap: anywhere; }
+h2 { font-size: 17px; margin: 28px 0 10px; }
+p { margin: 0 0 12px; }
+.muted { color: var(--muted); }
+
+header { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); padding: env(safe-area-inset-top) 16px 0; }
+.bar { max-width: 720px; min-height: 52px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { font-weight: 700; }
+.textbtn { background: none; border: 0; color: var(--link); font-weight: 600; min-height: 44px; padding: 0 4px; text-decoration: none; display: inline-flex; align-items: center; }
+main { max-width: 720px; margin: 0 auto; padding: 20px 16px calc(100px + env(safe-area-inset-bottom)); }
+main:focus { outline: none; }
+nav { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav div { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); }
+nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 7px; font-size: 12px; color: var(--muted); text-decoration: none; }
+nav a[aria-current] { color: var(--link); font-weight: 600; }
+nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 8px 18px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-weight: 600; color: var(--ink); text-decoration: none; }
+.btn.main { background: var(--sign); border-color: var(--sign); color: var(--sign-ink); }
+.btn.bad { color: var(--bad); }
+.btn.wide { width: 100%; margin-top: 10px; }
+.btn:disabled { opacity: .5; }
+.search { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 8px 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.chip { min-height: 38px; padding: 4px 14px; border-radius: 19px; border: 1px solid var(--line); background: var(--card); font-size: 15px; }
+.chip[aria-pressed=true] { background: var(--soft); border-color: var(--link); color: var(--link); font-weight: 600; }
+
+.list { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; list-style: none; margin: 0; padding: 0; }
+.list li + li { border-top: 1px solid var(--line); }
+.row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 9px 14px; color: inherit; text-decoration: none; }
+.row > span:nth-child(2) { flex: 1; min-width: 0; }
+.row b, .row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row b { font-weight: 600; }
+.row small { color: var(--muted); font-size: 14px; }
+.pic { width: 46px; height: 46px; flex: none; border-radius: 8px; object-fit: cover; background: var(--soft); color: var(--link); display: grid; place-items: center; font-weight: 600; }
+.plate { min-width: 52px; height: 36px; padding: 0 8px; flex: none; display: grid; place-items: center; border-radius: 6px; background: var(--sign); color: var(--sign-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.plate.none { background: none; color: var(--muted); border: 1px dashed var(--muted); }
+.faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; }
+.face { color: inherit; text-decoration: none; min-width: 0; }
+.face .pic { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; font-size: 28px; }
+.face b, .face small { display: block; overflow-wrap: anywhere; line-height: 1.3; }
+.face b { margin-top: 7px; font-weight: 600; }
+.face small { color: var(--muted); font-size: 14px; }
+
+.hero { display: flex; gap: 16px; align-items: center; margin-bottom: 20px; }
+.hero .pic { width: 128px; height: 128px; border-radius: 14px; font-size: 38px; }
+.hero > div:last-child { min-width: 0; flex: 1; }
+.hero .btn { margin-top: 10px; }
+.cover { display: block; width: 100%; max-height: 340px; object-fit: cover; border-radius: 12px; margin-bottom: 16px; }
+dl { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+dl > div { padding: 11px 14px; }
+dl > div + div { border-top: 1px solid var(--line); }
+dt { color: var(--muted); font-size: 14px; }
+dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.note { background: var(--soft); border-radius: 12px; padding: 13px 14px; margin-bottom: 16px; }
+.note p:last-child { margin: 0; }
+.empty { text-align: center; padding: 36px 16px; color: var(--muted); }
+
+form { display: grid; gap: 18px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field > label, legend { font-weight: 600; padding: 0; }
+.field input, .field select, .field textarea { width: 100%; min-width: 0; min-height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 10px 12px; }
+.field textarea { min-height: 110px; resize: vertical; }
+legend { margin-bottom: 8px; }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; min-width: 0; }
+.sub { display: grid; gap: 12px; padding-left: 12px; border-left: 3px solid var(--line); }
+.pair { display: flex; gap: 8px; }
+.pair input { flex: 1; }
+.check { display: flex; gap: 12px; align-items: center; min-height: 44px; }
+.check input { width: 24px; height: 24px; accent-color: var(--sign); flex: none; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts label { position: relative; }
+.opts input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; }
+.opts span { display: block; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.opts input:checked + span { background: var(--soft); border-color: var(--link); color: var(--link); font-weight: 600; }
+.opts input:focus-visible + span { outline: 3px solid var(--link); outline-offset: 2px; }
+.lic { flex: none; display: inline-block; padding: 1px 8px; border: 2px solid var(--link); border-radius: 5px; background: var(--card); color: var(--link); font: 700 14px/1.5 ui-monospace, Consolas, monospace; letter-spacing: .04em; white-space: nowrap; }
+.wealth { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 0; }
+button.row { width: 100%; background: none; border: 0; text-align: left; }
+#treelist { max-height: 45vh; overflow: auto; margin-top: 12px; }
+.tree { overflow-x: auto; margin: 14px -16px 0; padding: 4px 16px 20px; }
+.tree-in { width: max-content; min-width: 100%; display: flex; flex-direction: column; align-items: center; --wire: color-mix(in srgb, var(--link) 45%, var(--bg)); }
+.gen { display: flex; justify-content: center; }
+.gen-name { font-size: 14px; font-weight: 600; color: var(--link); background: var(--soft); border-radius: 13px; padding: 3px 14px; }
+.gen:not(.up) { padding-top: 12px; }
+.stem { width: 2px; height: 14px; background: var(--wire); }
+.node { position: relative; display: flex; flex-direction: column; align-items: center; width: 84px; padding: 0 5px; background: none; border: 0; color: inherit; text-decoration: none; text-align: center; }
+.node .pic { width: 66px; height: 66px; border-radius: 50%; border: 3px solid var(--card); outline: 2px solid var(--link); font-size: 22px; }
+.node b { font-weight: 600; font-size: 14px; line-height: 1.25; margin-top: 8px; width: 100%; overflow-wrap: anywhere; }
+.node.spot .pic { outline: 2px dashed var(--muted); color: var(--muted); background: none; font-weight: 400; }
+.node.spot b { color: var(--muted); }
+.up .node { padding-top: 20px; } .down .node { padding-bottom: 22px; }
+.up .node::before, .down .node::after { content: ""; position: absolute; left: calc(50% - 1px); width: 2px; background: var(--wire); }
+.up .node::before { top: 0; height: 18px; } .down .node::after { bottom: 0; height: 14px; }
+.node i { position: absolute; left: 0; right: 0; height: 2px; background: var(--wire); }
+.node i.t { top: 0; } .node i.d { bottom: 0; }
+.node:first-child i { left: calc(50% - 1px); } .node:last-child i { right: calc(50% - 1px); }
+@media (min-width: 700px) { .node { width: 112px; } .node .pic { width: 88px; height: 88px; } }
+a.chip { display: inline-flex; align-items: center; color: var(--link); text-decoration: none; }
+.chip.add { border-style: dashed; color: var(--muted); }
+#tagbox { display: grid; gap: 10px; }
+.cat { border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.cat summary { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px; cursor: pointer; list-style: none; }
+.cat summary::-webkit-details-marker { display: none; }
+.cat summary::after { content: ""; flex: none; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); margin-top: -4px; }
+.cat[open] summary::after { transform: rotate(225deg); margin-top: 4px; }
+.cat summary b { font-weight: 600; } .cat summary small { flex: 1; min-width: 0; text-align: right; color: var(--muted); font-size: 14px; }
+.cat .in { display: grid; gap: 12px; padding: 4px 14px 14px; }
+.pair input { min-width: 0; min-height: 46px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 8px 12px; }
+.photo { display: flex; align-items: center; gap: 16px; }
+.photo .pic { width: 104px; height: 104px; border-radius: 12px; font-size: 14px; }
+.photo .acts { display: grid; gap: 4px; justify-items: start; }
+.filebtn { position: relative; overflow: hidden; }
+.filebtn input { position: absolute; inset: 0; opacity: 0; font-size: 100px; cursor: pointer; }
+.filebtn:focus-within { outline: 3px solid var(--link); outline-offset: 2px; }
+.err { color: var(--bad); font-weight: 600; margin: 0; }
+
+dialog { border: 0; border-radius: 16px; padding: 22px; width: min(380px, calc(100vw - 32px)); background: var(--card); color: var(--ink); }
+dialog::backdrop { background: rgba(0,0,0,.5); }
+dialog h2 { margin: 0 0 8px; font-size: 19px; }
+#toast { position: fixed; z-index: 9; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 10px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: calc(100vw - 32px); }
+#toast.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+</style>
+</head>
+<body>
+<header><div class="bar" id="bar"></div></header>
+<main id="main" tabindex="-1"><p class="muted">Opening Builder City...</p></main>
+<nav id="nav" aria-label="Main"><div>
+  <a href="#/people"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>People</a>
+  <a href="#/families"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><circle cx="17" cy="10" r="2.4"/><path d="M2 20c0-3.600 2.600-6 6-6s6 2.400 6 6M16 15.200c3.200-.4 6 1.600 6 4.800"/></svg>Families</a>
+  <a href="#/homes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500M5.500 10v10h13V10M10 20v-5.500h4V20"/></svg>Homes</a>
+  <a href="#/vehicles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-4l2.500-5.500h11L20 12l1 .5V16zM3.500 12H20"/><circle cx="7.500" cy="17" r="2"/><circle cx="16.500" cy="17" r="2"/></svg>Vehicles</a>
+  <a href="#/more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</a>
+</div></nav>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const money = n => '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+const FOODS = ['Pizza','Spaghetti','Tacos','Cheeseburgers','Hot dogs','Sushi','Pancakes','Waffles','Mac and cheese','Grilled cheese','Chicken wings','Fried chicken','Poutine','Ramen','Lasagna','Burritos','Nachos','Steak','Fish and chips','Meatballs','Chicken nuggets','French fries','Tomato soup','Chili','Dumplings','Fried rice','Pad thai','Butter chicken','Shawarma','Falafel','Caesar salad','Club sandwich','Bagels','Croissants','Bacon and eggs','Omelettes','Cereal','Oatmeal','Watermelon','Strawberries','Apples','Mangoes','Corn on the cob','Baked potatoes','Popcorn','Pretzels','Donuts','Chocolate chip cookies','Brownies','Apple pie','Cheesecake','Ice cream','Cupcakes','Cinnamon rolls','Maple candy','Blueberry muffins','Shrimp','Lobster','Turkey dinner','Pickles'];
+const randomFood = not => { let f; do f = FOODS[Math.floor(Math.random() * FOODS.length)]; while (f === not); return f; };
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2600); }
+function ask(title, text, yes, bad) {
+  return new Promise(done => {
+    const d = $('#dlg');
+    d.innerHTML = `<h2>${esc(title)}</h2><p>${esc(text)}</p><button class="btn wide ${bad ? 'bad' : 'main'}" value="yes">${esc(yes)}</button><button class="btn wide" value="no">Cancel</button>`;
+    d.returnValue = 'no';
+    d.querySelectorAll('button').forEach(b => b.onclick = () => d.close(b.value));
+    d.onclose = () => done(d.returnValue === 'yes');
+    d.showModal();
+  });
+}
+
+/* ---------- saving (everything stays on this device) ---------- */
+const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags'];
+const STORES = [...KINDS, 'photos'];
+const data = Object.fromEntries(KINDS.map(k => [k, new Map()]));
+let idb;
+function starterTags() {
+  const out = { groups: [], tags: [] };
+  for (const [g, name, tags] of [['hair', 'Hair colour', ['Blonde', 'Brown', 'Black', 'Red', 'Grey', 'Bald']], ['age', 'Age', ['Baby', 'Child', 'Teen', 'Adult', 'Senior']], ['other', 'Other', ['Owns vehicle']]]) {
+    out.groups.push({ id: 'group-' + g, name });
+    for (const t of tags) out.tags.push({ id: `tag-${g}-${t.toLowerCase().replace(/ /g, '-')}`, name: t, groupId: 'group-' + g });
+  }
+  return out;
+}
+const wait = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function openDb() {
+  const r = indexedDB.open('builder-city', 2);
+  r.onupgradeneeded = e => {
+    STORES.forEach(s => r.result.objectStoreNames.contains(s) || r.result.createObjectStore(s, { keyPath: 'id' }));
+    if (e.oldVersion < 2) for (const [k, xs] of Object.entries(starterTags())) xs.forEach(x => r.transaction.objectStore(k).put(x));
+  };
+  idb = await wait(r);
+  idb.onversionchange = () => idb.close();
+  await loadAll();
+}
+async function loadAll() {
+  for (const k of KINDS) data[k] = new Map((await wait(idb.transaction(k).objectStore(k).getAll())).map(x => [x.id, x]));
+}
+// Saves a group of changes together: either all of them save, or none do.
+function commit(ops, wipe) {
+  return new Promise((ok, no) => {
+    const tx = idb.transaction(STORES, 'readwrite');
+    if (wipe) STORES.forEach(s => tx.objectStore(s).clear());
+    for (const o of ops) o.put ? tx.objectStore(o.in).put(o.put) : tx.objectStore(o.in).delete(o.del);
+    tx.oncomplete = () => {
+      if (wipe) KINDS.forEach(k => data[k].clear());
+      for (const o of ops) if (o.in !== 'photos') o.put ? data[o.in].set(o.put.id, o.put) : data[o.in].delete(o.del);
+      ok();
+    };
+    tx.onerror = tx.onabort = () => no(tx.error || new Error('Could not save'));
+  });
+}
+const getPhoto = id => wait(idb.transaction('photos').objectStore('photos').get(id));
+const bumpChanges = () => localStorage.setItem('bc-changes', 1 + Number(localStorage.getItem('bc-changes') || 0));
+
+/* ---------- looking things up ---------- */
+const all = k => [...data[k].values()];
+const people = () => all('people').sort(byName);
+const famName = f => /family$/i.test(f.name) ? f.name : f.name + ' family';
+const famOf = p => data.families.get(p.familyId);
+const vehName = v => v.name + (v.plate ? ' (' + v.plate + ')' : '');
+const lic = v => v.plate ? `<span class="lic">${esc(v.plate)}</span>` : '';
+const houseName = h => { const s = data.streets.get(h.streetId)?.name || 'No street'; return h.number ? h.number + ' ' + s : s + ' (no number yet)'; };
+const houseSort = (a, b) => (a.number ? 0 : 1) - (b.number ? 0 : 1) || String(a.number).localeCompare(String(b.number), undefined, { numeric: true });
+function homeText(p) {
+  if (p.homeType === 'house') { const h = data.houses.get(p.homeId); return h ? houseName(h) : 'Not filled in yet'; }
+  if (p.homeType === 'vehicle') { const v = data.vehicles.get(p.homeId); return v ? 'In a vehicle: ' + v.name : 'Not filled in yet'; }
+  if (p.homeType === 'work') return 'At work' + (p.workplace ? ': ' + p.workplace : '');
+  return p.homeType === 'none' ? 'No home' : 'Not filled in yet';
+}
+const groups = () => all('groups').sort(byName);
+const tagsIn = g => all('tags').filter(t => t.groupId === g).sort(byName);
+const tagsOf = p => (p.tagIds || []).map(id => data.tags.get(id)).filter(Boolean);
+const searchText = p => [p.age != null && 'age ' + p.age, ...tagsOf(p).map(t => t.name), p.homeType === 'house' && data.houses.get(p.homeId)?.desc, p.name, famOf(p) && famName(famOf(p)), p.job, p.workplace, homeText(p), data.vehicles.get(p.vehicleId)?.name, data.vehicles.get(p.vehicleId)?.plate, p.food, p.notes].filter(Boolean).join(' ').toLowerCase();
+const matches = (text, q) => q.toLowerCase().split(/\s+/).every(w => text.includes(w));
+
+/* ---------- small pieces of page ---------- */
+const initials = n => n.split(/\s+/).filter(Boolean).map(w => [...w][0]).slice(0, 2).join('').toUpperCase();
+const pic = x => x.thumb ? `<img class="pic" src="${esc(x.thumb)}" alt="">` : `<span class="pic" aria-hidden="true">${esc(initials(x.name))}</span>`;
+const personRow = p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc([p.job, famOf(p) && famName(famOf(p))].filter(Boolean).join(', ') || 'No details yet')}</small></span></a></li>`;
+const faces = ps => `<div class="faces">${ps.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(p.job)}</small></a>`).join('')}</div>`;
+const listOf = rows => `<ul class="list">${rows.join('')}</ul>`;
+const empty = t => `<div class="empty">${esc(t)}</div>`;
+const pageTop = (title, href, label) => `<div class="head"><h1>${title}</h1>${href ? `<a class="btn main" href="${href}">${label}</a>` : ''}</div>`;
+const line = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+const blank = '<span class="muted">Not filled in yet</span>';
+
+/* ---------- pages ---------- */
+const ui = { tree: '', tag: '', q: '', fq: '', filter: 'all' };
+const FILTERS = { all: ['Everyone', () => true], nohome: ['No home', p => p.homeType === 'none'], vehicle: ['Lives in a vehicle', p => p.homeType === 'vehicle'], work: ['Lives at work', p => p.homeType === 'work'], nofam: ['No family', p => !famOf(p)], nophoto: ['Needs a photo', p => !p.thumb] };
+
+function peopleResults() {
+  const found = people().filter(p => FILTERS[ui.filter][1](p) && (!data.tags.has(ui.tag) || p.tagIds?.includes(ui.tag)) && matches(searchText(p), ui.q.trim()));
+  if (!data.people.size) return empty('Nobody lives here yet. Tap Add person to start.');
+  return `<p class="muted">${count(found.length, 'person', 'people')}</p>` + (found.length ? listOf(found.map(personRow)) : empty('No one matches that.'));
+}
+function familyResults() {
+  const fs = all('families').sort(byName).filter(f => matches(famName(f).toLowerCase(), ui.fq.trim()));
+  if (!data.families.size) return empty('No families yet. Tap Add family to start.');
+  const size = new Map(); for (const p of data.people.values()) size.set(p.familyId, (size.get(p.familyId) || 0) + 1);
+  return fs.length ? listOf(fs.map(f => `<li><a class="row" href="#/family/${f.id}">${pic(f)}<span><b>${esc(famName(f))}</b><small>${count(size.get(f.id) || 0, 'person', 'people')}</small></span></a></li>`)) : empty('No families match that.');
+}
+function soloRow() {
+  const n = people().filter(p => !famOf(p)).length;
+  return `<ul class="list" style="margin-bottom:14px"><li><a class="row" href="#/solo"><span class="plate none">${n}</span><span><b>On their own</b><small>People with no family</small></span></a></li></ul>`;
+}
+const onIphoneSafari = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
+function notices() {
+  let h = '';
+  if (onIphoneSafari()) h += `<div class="note"><p><b>Add this to your home screen first.</b></p><p>Tap Share, then Add to Home Screen. The home screen app keeps its own records, so don't add your real citizens here in Safari.</p></div>`;
+  if (Number(localStorage.getItem('bc-changes') || 0) >= 25) h += `<div class="note"><p>You've made a lot of changes since your last backup. <a href="#/more">Make a backup</a></p></div>`;
+  return h;
+}
+const pages = {
+  people: () => notices() + pageTop('People', '#/new/person', 'Add person') +
+    `<input class="search" type="search" id="q" placeholder="Name, tag, family, job, street..." aria-label="Search people" value="${esc(ui.q)}" autocomplete="off">
+     <div class="chips">${Object.entries(FILTERS).map(([k, f]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${ui.filter === k}">${f[0]}</button>`).join('')}</div>
+     <select class="search" id="tagpick" aria-label="Show people with a tag" style="margin-bottom:12px"><option value="">Any tag</option>${groups().map(g => `<optgroup label="${esc(g.name)}">${options(tagsIn(g.id), t => t.name, ui.tag)}</optgroup>`).join('')}</select>
+     <div id="results">${peopleResults()}</div>`,
+  families: () => pageTop('Families', '#/new/family', 'Add family') +
+    `<input class="search" type="search" id="fq" placeholder="Search families" aria-label="Search families" value="${esc(ui.fq)}" autocomplete="off" style="margin-bottom:14px">${soloRow()}<div id="results">${familyResults()}</div>`,
+  solo() {
+    const ps = people().filter(p => !famOf(p));
+    return `<h1>On their own</h1><p class="muted">${count(ps.length, 'person', 'people')} with no family</p>${ps.length ? `<div class="faces">${ps.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(p.job)}</small>${p.wealth == null ? '' : `<small>${esc(money(p.wealth))}</small>`}</a>`).join('')}</div>` : empty('Everyone has a family right now.')}
+      <a class="btn wide" style="margin-top:18px" href="#/new/person">Add someone on their own</a>`;
+  },
+  homes() {
+    const n = new Map(); for (const p of data.people.values()) if (p.homeType === 'house') n.set(p.homeId, (n.get(p.homeId) || 0) + 1);
+    const elsewhere = ['vehicle', 'work', 'nohome'].map(k => [k, people().filter(FILTERS[k][1]).length]).filter(x => x[1]);
+    return pageTop('Homes', '#/new/house', 'Add house') +
+      (all('streets').sort(byName).map(s => {
+        const hs = all('houses').filter(h => h.streetId === s.id).sort(houseSort);
+        return `<h2>${esc(s.name)}</h2>` + (hs.length ? listOf(hs.map(h => `<li><a class="row" href="#/house/${h.id}"><span class="plate ${h.number ? '' : 'none'}">${esc(h.number || 'No #')}</span><span><b>${esc(h.nick || houseName(h))}</b><small>${count(n.get(h.id) || 0, 'person', 'people')}</small></span></a></li>`)) : '<p class="muted">No houses on this street yet.</p>');
+      }).join('') || empty('No streets yet. Tap Add house to start.')) +
+      (elsewhere.length ? `<h2>Living somewhere else</h2>` + listOf(elsewhere.map(([k, c]) => `<li><a class="row" href="#/people" data-act="jump" data-v="${k}"><span class="plate none">${c}</span><span><b>${FILTERS[k][0]}</b></span></a></li>`)) : '') +
+      `<p style="margin-top:20px"><a class="btn" href="#/streets">Edit street names</a></p>`;
+  },
+  vehicles() {
+    const vs = all('vehicles').sort(byName);
+    return pageTop('Vehicles', '#/new/vehicle', 'Add vehicle') + (vs.length ? listOf(vs.map(v => {
+      const d = people().filter(p => p.vehicleId === v.id).map(p => p.name);
+      return `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}</b><small>${esc(d.length ? 'Driven by ' + d.join(', ') : 'No driver')}</small></span>${lic(v)}</a></li>`;
+    })) : empty('No vehicles yet. Tap Add vehicle to start.'));
+  },
+  streets: () => pageTop('Streets') + (data.streets.size ? listOf(all('streets').sort(byName).map(s => `<li><a class="row" href="#/edit/street/${s.id}"><span class="plate none">${all('houses').filter(h => h.streetId === s.id).length}</span><span><b>${esc(s.name)}</b><small>Tap to rename</small></span></a></li>`)) : '') + `<a class="btn main wide" href="#/new/street">Add street</a>`,
+  tags: () => pageTop('Tags') + '<p class="muted">Tap a tag to rename, move or delete it.</p>' + groups().map(g => `<div class="head" style="margin:22px 0 8px"><h2 style="margin:0">${esc(g.name)}</h2><a class="textbtn" href="#/edit/group/${g.id}" aria-label="Edit category ${esc(g.name)}">Edit</a></div><div class="chips" style="margin:0">${tagsIn(g.id).map(t => `<a class="chip tag" href="#/edit/tag/${t.id}">${esc(t.name)}</a>`).join('')}<a class="chip tag add" href="#/new/tag?group=${g.id}">+ New tag</a></div>`).join('') + '<a class="btn main wide" style="margin-top:26px" href="#/new/group">Add category</a>',
+  more() {
+    const last = localStorage.getItem('bc-backup'), samples = KINDS.some(k => all(k).some(x => x.sample));
+    return pageTop('More') +
+      `<dl>${line('Citizens', data.people.size)}${line('Families', data.families.size)}${line('Houses', data.houses.size)}${line('Vehicles', data.vehicles.size)}</dl>
+      ${['people', 'families', 'houses', 'vehicles', 'streets'].every(k => !data[k].size) ? `<h2>Just want to try it?</h2><p>This adds some made-up people to play with. You can clear them later.</p><button class="btn" data-act="add-samples">Add pretend citizens</button>` : ''}
+      ${samples ? `<h2>Pretend citizens</h2><p>This clears the made-up people and keeps anything you added or changed.</p><button class="btn" data-act="clear-samples">Clear the pretend citizens</button>` : ''}
+      <h2>Tags</h2><p>Rename, move or delete your tags and categories.</p><a class="btn" href="#/tags">Edit tags</a>
+      <h2>Backup</h2><p>Your city is only saved on this device. A backup is one file with everything in it, photos too. Keep it somewhere safe, like iCloud Drive.</p>
+      <p class="muted">Last backup: ${last ? esc(new Date(last).toLocaleDateString(undefined, { dateStyle: 'long' })) : 'never'}</p>
+      <div id="backup"><button class="btn main" data-act="backup">Make a backup</button></div>
+      <p style="margin-top:12px"><label class="btn filebtn">Load a backup<input type="file" id="restore" accept=".json,application/json"></label></p>
+      <h2>Offline</h2><p id="offline">Checking...</p>`;
+  },
+  person(id) {
+    const p = data.people.get(id); if (!p) return missing();
+    const f = famOf(p), v = data.vehicles.get(p.vehicleId);
+    const home = p.homeType === 'house' && data.houses.has(p.homeId) ? `<a href="#/house/${p.homeId}">${esc(homeText(p))}</a>${data.houses.get(p.homeId).desc ? `\n<span class="muted">${esc(data.houses.get(p.homeId).desc)}</span>` : ''}`
+      : p.homeType === 'vehicle' && data.vehicles.has(p.homeId) ? `<a href="#/vehicle/${p.homeId}">${esc(homeText(p))}</a>`
+      : homeText(p) === 'Not filled in yet' ? blank : esc(homeText(p));
+    return `<div class="hero"><div data-photo="${id}">${pic(p)}</div><div><h1>${esc(p.name)}</h1><div class="muted">${esc(p.job)}</div>${f ? `<a class="btn" href="#/family/${f.id}">${esc(famName(f))}</a>` : ''}</div></div>
+      <dl>${line('Age', p.age == null ? blank : esc(p.age))}${line('Job', p.job ? esc(p.job) : blank)}${line('Workplace', p.workplace ? esc(p.workplace) : blank)}${line('Lives at', home)}${line('Vehicle', v ? `<a href="#/vehicle/${v.id}">${esc(v.name)}</a> ${lic(v)}` : 'None')}${f ? line('Family wealth', f.wealth == null ? blank : esc(money(f.wealth))) : line('Wealth', p.wealth == null ? blank : esc(money(p.wealth)))}${line('Tags', tagsOf(p).length ? `<div class="chips" style="margin:6px 0 2px">${groups().flatMap(g => tagsOf(p).filter(t => t.groupId === g.id)).map(t => `<a class="chip tag" href="#/people" data-act="jump-tag" data-v="${t.id}">${esc(t.name)}</a>`).join('')}</div>` : '<span class="muted">No tags</span>')}${line('Favourite food', p.food ? esc(p.food) : blank)}${line('Notes', p.notes ? esc(p.notes) : '<span class="muted">No notes</span>')}</dl>`;
+  },
+  family(id) {
+    const f = data.families.get(id); if (!f) return missing();
+    const ps = people().filter(p => p.familyId === id), first = xs => xs.map(p => p.name.split(' ')[0]).join(', ');
+    const inHouse = h => ps.filter(p => p.homeType === 'house' && p.homeId === h.id);
+    const hs = all('houses').filter(h => h.ownerId === id || inHouse(h).length).sort((a, b) => inHouse(b).length - inHouse(a).length || houseSort(a, b));
+    const inVeh = v => ps.filter(p => p.homeType === 'vehicle' && p.homeId === v.id), drives = v => ps.filter(p => p.vehicleId === v.id);
+    const vs = all('vehicles').filter(v => v.ownerId === id || drives(v).length || inVeh(v).length).sort(byName);
+    const other = [['work', 'At work'], ['none', 'No home']].map(([k, l]) => [l, ps.filter(p => p.homeType === k)]).filter(x => x[1].length);
+    const homes = [...hs.map(h => `<li><a class="row" href="#/house/${h.id}"><span class="plate ${h.number ? '' : 'none'}">${esc(h.number || 'No #')}</span><span><b>${esc(houseName(h))}</b><small>${esc(inHouse(h).length ? 'Home of ' + first(inHouse(h)) : 'Nobody in the family lives here now')}</small></span></a></li>`),
+      ...vs.filter(v => inVeh(v).length).map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>In a vehicle: ${esc(v.name)}</b><small>Home of ${esc(first(inVeh(v)))}</small></span></a></li>`),
+      ...other.map(([l, xs]) => `<li><div class="row"><span class="plate none">${xs.length}</span><span><b>${l}</b><small>${esc(first(xs))}</small></span></div></li>`)];
+    return `<div class="head" style="align-items:flex-start"><div><h1>${esc(famName(f))}</h1><p class="muted" style="margin:0">${count(ps.length, 'person', 'people')}</p></div><a class="btn main" style="flex:none" href="#/tree/${id}">Family tree</a></div>
+      ${f.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}
+      ${ps.length ? faces(ps) : empty('Nobody is in this family yet.')}
+      <a class="btn wide" style="margin-top:18px" href="#/new/person?family=${id}">Add someone to this family</a>
+      <h2>Family wealth</h2><p class="wealth">${f.wealth == null ? blank : esc(money(f.wealth))}</p>
+      <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">${homes.length > 1 ? 'Homes' : 'Home'}</h2><a class="textbtn" href="#/new/house?family=${id}">Add house</a></div>${homes.length ? listOf(homes) : '<p class="muted">No home filled in yet.</p>'}
+      <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">Vehicles</h2><a class="textbtn" href="#/new/vehicle?family=${id}">Add vehicle</a></div>${vs.length ? listOf(vs.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}</b><small>${esc(drives(v).length ? 'Driven by ' + first(drives(v)) : 'Nobody in the family drives it')}</small></span>${lic(v)}</a></li>`)) : '<p class="muted">No vehicles yet.</p>'}
+      ${f.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(f.notes)}</p>` : ''}`;
+  },
+  tree(id) {
+    const f = data.families.get(id); if (!f) return missing();
+    const left = unplaced(f), any = ROWS.some(([k]) => treeRow(f, k).length), edit = ui.tree === id || !any;
+    const rows = ROWS.filter(([k]) => edit || treeRow(f, k).length);
+    return `<div class="head"><h1>${esc(famName(f))} tree</h1>${any ? `<button class="btn ${edit ? 'main' : ''}" style="flex:none" data-act="tree-edit" data-id="${id}">${edit ? 'Done' : 'Change'}</button>` : ''}</div>
+      ${edit ? `<p class="muted">Tap a plus to put someone in that spot. Tap a person to move them.</p>${left.some(stage) ? `<button class="btn" data-act="tree-fill" data-id="${id}">Fill it in by age</button>` : ''}` : left.length ? `<p class="muted">Not in the tree yet: ${esc(left.map(p => p.name).join(', '))}</p>` : ''}
+      <div class="tree"><div class="tree-in">${rows.map(([k, label], i) => {
+        const bus = (i ? '<i class="t"></i>' : '') + (i < rows.length - 1 ? '<i class="d"></i>' : '');
+        const nodes = treeRow(f, k).map(p => edit ? `<button class="node" data-act="tree-person" data-id="${id}" data-row="${k}" data-p="${p.id}">${bus}${pic(p)}<b>${esc(p.name)}</b></button>` : `<a class="node" href="#/person/${p.id}">${bus}${pic(p)}<b>${esc(p.name)}</b></a>`);
+        if (edit) nodes.push(`<button class="node spot" data-act="tree-add" data-id="${id}" data-row="${k}" aria-label="Add to ${label}">${bus}<span class="pic">+</span><b>Add</b></button>`);
+        return `${i ? '<div class="stem"></div>' : ''}<div class="gen-name">${label}</div>${i ? '<div class="stem"></div>' : ''}<div class="gen ${i ? 'up' : ''} ${i < rows.length - 1 ? 'down' : ''}">${nodes.join('')}</div>`;
+      }).join('')}</div></div>`;
+  },
+  house(id) {
+    const h = data.houses.get(id); if (!h) return missing();
+    const ps = people().filter(p => p.homeType === 'house' && p.homeId === id);
+    return `${h.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(houseName(h))}</h1>${h.nick ? `<p class="muted">${esc(h.nick)}</p>` : ''}${owner(h)}${h.desc ? `<p style="white-space:pre-line">${esc(h.desc)}</p>` : ''}<h2>Who lives here</h2>${ps.length ? faces(ps) : empty('Nobody lives here yet.')}
+      <a class="btn wide" style="margin:18px 0" href="#/new/person?house=${id}">Add someone to this house</a>${h.notes ? `<dl>${line('Notes', esc(h.notes))}</dl>` : ''}`;
+  },
+  vehicle(id) {
+    const v = data.vehicles.get(id); if (!v) return missing();
+    const d = people().filter(p => p.vehicleId === id), l = people().filter(p => p.homeType === 'vehicle' && p.homeId === id);
+    return `${v.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(v.name)}</h1><p style="margin-top:8px">${lic(v) || '<span class="muted">No license plate yet</span>'}</p>${owner(v)}<h2>Who drives it</h2>${d.length ? faces(d) : empty('No driver yet.')}${l.length ? `<h2>Who lives in it</h2>${faces(l)}` : ''}${v.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(v.notes)}</p>` : ''}`;
+  }
+};
+const owner = x => data.families.has(x.ownerId) ? `<p>Owned by the <a href="#/family/${x.ownerId}">${esc(famName(data.families.get(x.ownerId)))}</a></p>` : '';
+const missing = () => empty("That page isn't here anymore.");
+
+/* ---------- family tree ---------- */
+const ROWS = [['grand', 'Grandparents'], ['parents', 'Parents'], ['kids', 'Kids'], ['grandkids', 'Grandkids']];
+const treeIds = (f, k) => Array.isArray(f.tree?.[k]) ? f.tree[k] : [];
+const treeRow = (f, k) => treeIds(f, k).map(id => data.people.get(id)).filter(Boolean);
+const unplaced = f => { const on = new Set(ROWS.flatMap(([k]) => treeIds(f, k))); return people().filter(p => p.familyId === f.id && !on.has(p.id)); };
+function stage(p) {
+  const t = (p.age != null ? tagsForAge([], p.age) : p.tagIds || []).find(x => AGE_TAGS.includes(x));
+  return { 'tag-age-senior': 'grand', 'tag-age-adult': 'parents', 'tag-age-teen': 'kids', 'tag-age-child': 'kids', 'tag-age-baby': 'kids' }[t];
+}
+async function saveTree(id, change) {
+  const { sample, ...f } = data.families.get(id);
+  f.tree = Object.fromEntries(ROWS.map(([k]) => [k, treeRow(f, k).map(p => p.id)]));
+  change(f.tree);
+  try { await commit([{ in: 'families', put: f }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
+  ui.tree = id; closeDlg(); render();
+}
+const takeOut = (t, p) => { for (const k in t) t[k] = t[k].filter(x => x !== p); };
+const closeDlg = () => { const d = $('#dlg'); if (d.open) d.close(); };
+function openDlg(html) { const d = $('#dlg'); d.onclose = null; d.innerHTML = html + '<button class="btn wide" data-act="close-dlg">Cancel</button>'; d.showModal(); }
+function treeChoices(id, row, q) {
+  const f = data.families.get(id), on = new Set(ROWS.flatMap(([k]) => treeIds(f, k)));
+  const ps = q ? people().filter(p => !on.has(p.id) && matches(searchText(p), q)).slice(0, 30) : unplaced(f);
+  return ps.length ? listOf(ps.map(p => `<li><button class="row" data-act="tree-put" data-id="${id}" data-row="${row}" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(famOf(p) ? famName(famOf(p)) : 'No family')}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one matches that.' : 'Everyone in this family is already in the tree. Search to add someone else.'}</p>`;
+}
+
+/* ---------- forms ---------- */
+const PLURAL = { person: 'people', family: 'families', house: 'houses', vehicle: 'vehicles', street: 'streets', group: 'groups', tag: 'tags' };
+const LABEL = { group: 'category' };
+let form = null; // { kind, rec, isNew, photo: undefined | null | {full, thumb}, dirty }
+const field = (label, inner, forId) => `<div class="field"><label for="${forId}">${label}</label>${inner}</div>`;
+const text = (id, label, v, extra = '') => field(label, `<input id="${id}" name="${id}" value="${esc(v)}" maxlength="200" autocomplete="off" ${extra}>`, id);
+const options = (items, label, sel) => items.map(x => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${esc(label(x))}</option>`).join('');
+const known = key => [...new Set(all('people').map(p => p[key]).filter(Boolean))].sort().map(v => `<option value="${esc(v)}">`).join('');
+function photoPick(rec) {
+  return `<div class="photo"><div id="preview">${rec.thumb ? `<img class="pic" src="${esc(rec.thumb)}" alt="Current photo">` : '<span class="pic">No photo</span>'}</div><div class="acts"><label class="btn filebtn">Take or choose photo<input type="file" id="photo" accept="image/*"></label><button type="button" class="textbtn" data-act="no-photo" id="nophoto" ${rec.thumb ? '' : 'hidden'}>Remove photo</button></div></div>`;
+}
+const streetPick = sel => field('Street', `<select id="streetId" name="streetId"><option value="">Pick a street</option>${options(all('streets').sort(byName), s => s.name, sel)}<option value="new">+ New street</option></select>`, 'streetId') + `<div data-when="streetId=new">${text('newStreet', 'New street name', '')}</div>`;
+const plateBox = (id, v) => text(id, 'License plate (can be blank)', v, 'autocapitalize="characters" placeholder="Like BRK 123"');
+const ownerPick = v => field('Family that owns it', `<select id="ownerId" name="ownerId"><option value="">No family</option>${options(all('families').sort(byName), famName, v)}</select>`, 'ownerId');
+const descBox = v => field('Description of house (can be blank)', `<textarea id="desc" name="desc" placeholder="Like Two floors, red roof, big garage">${esc(v)}</textarea>`, 'desc');
+const notesBox = v => field('Notes', `<textarea id="notes" name="notes">${esc(v)}</textarea>`, 'notes');
+
+const addRow = (attr, label, act) => `<div class="pair"><input ${attr} aria-label="${esc(label)}" placeholder="${esc(label)}" maxlength="60" autocomplete="off" autocapitalize="sentences"><button type="button" class="btn" data-act="${act}">Add</button></div>`;
+const tagBox = (on, open = []) => groups().map(g => {
+  const ts = tagsIn(g.id);
+  return `<details class="cat" data-group="${g.id}" ${open.includes(g.id) ? 'open' : ''}><summary><b>${esc(g.name)}</b><small>${esc(ts.filter(t => on.includes(t.id)).map(t => t.name).join(', ') || 'None picked')}</small></summary><div class="in"><div class="opts">${ts.map(t => `<label><input type="checkbox" name="tag" value="${t.id}" ${on.includes(t.id) ? 'checked' : ''}><span>${esc(t.name)}</span></label>`).join('')}</div>${addRow('data-newtag', 'New tag for ' + g.name, 'add-tag')}</div></details>`;
+}).join('') + addRow('id="newgroup"', 'New category', 'add-group');
+// Child 0 to 12, Teen 13 to 18, Adult 19 to 59, Senior 60 and up. A Baby tag picked by hand stays until 12.
+const AGE_TAGS = ['baby', 'child', 'teen', 'adult', 'senior'].map(x => 'tag-age-' + x);
+function tagsForAge(ids, age) {
+  if (age <= 12 && ids.includes('tag-age-baby')) return ids.filter(t => t === 'tag-age-baby' || !AGE_TAGS.includes(t));
+  const t = 'tag-age-' + (age <= 12 ? 'child' : age <= 18 ? 'teen' : age <= 59 ? 'adult' : 'senior');
+  return data.tags.has(t) ? [...ids.filter(x => !AGE_TAGS.includes(x)), t] : ids;
+}
+const showPicked = box => { box.querySelector('small').textContent = [...box.querySelectorAll('input:checked + span')].map(x => x.textContent).join(', ') || 'None picked'; };
+function ageTyped(v) {
+  if (!/^\d{1,4}$/.test(v.trim())) return;
+  const on = tagsForAge(pickedTags(), Number(v));
+  document.querySelectorAll('#tagbox [name=tag]').forEach(x => { x.checked = on.includes(x.value); });
+  document.querySelectorAll('#tagbox details').forEach(showPicked);
+}
+// Runs once, for people who already had an age but no age tag.
+// Wealth used to be saved on each person. This adds it up into one number for each family.
+async function moveWealth() {
+  const ops = all('families').filter(f => f.wealth === undefined).map(f => {
+    const ws = all('people').filter(p => p.familyId === f.id && p.wealth != null).map(p => p.wealth);
+    return { in: 'families', put: { ...f, wealth: ws.length ? ws.reduce((a, b) => a + b, 0) : null } };
+  });
+  if (ops.length) await commit(ops);
+}
+async function tagOldAges() {
+  if (localStorage.getItem('bc-agetags')) return;
+  const ops = all('people').filter(p => p.age != null && !p.tagIds?.some(t => AGE_TAGS.includes(t))).map(p => ({ in: 'people', put: { ...p, tagIds: tagsForAge(p.tagIds || [], p.age) } }));
+  if (ops.length) await commit(ops);
+  localStorage.setItem('bc-agetags', 1);
+}
+const pickedTags = () => [...document.querySelectorAll('#tagbox input:checked')].map(x => x.value);
+function redrawTags(picked, opened) {
+  const typed = [...document.querySelectorAll('[data-newtag]')].map(x => [x.closest('details').dataset.group, x.value]);
+  const open = [...document.querySelectorAll('#tagbox details[open]')].map(x => x.dataset.group);
+  $('#tagbox').innerHTML = tagBox([...pickedTags(), picked], [...open, opened]);
+  for (const [g, v] of typed) if (g !== opened) $(`[data-group="${g}"] [data-newtag]`).value = v;
+  form.dirty = true;
+}
+async function makeTag(el) {
+  const g = el.closest('details').dataset.group, name = el.previousElementSibling.value.trim(); if (!name) return;
+  let t = tagsIn(g).find(x => same(x.name, name));
+  try { if (!t) { t = { id: newId(), name, groupId: g }; await commit([{ in: 'tags', put: t }]); bumpChanges(); } } catch (e) { console.error(e); return toast("That tag didn't save. Try again."); }
+  redrawTags(t.id, g);
+}
+async function makeGroup() {
+  const name = $('#newgroup').value.trim(); if (!name) return;
+  let g = all('groups').find(x => same(x.name, name));
+  try { if (!g) { g = { id: newId(), name }; await commit([{ in: 'groups', put: g }]); bumpChanges(); } } catch (e) { console.error(e); return toast("That category didn't save. Try again."); }
+  redrawTags('', g.id); $(`[data-group="${g.id}"] [data-newtag]`).focus();
+}
+
+const forms = {
+  group: r => text('name', 'Category name', r.name, 'placeholder="Like Hair colour"'),
+  tag: r => text('name', 'Tag name', r.name) + field('Category', `<select id="groupId" name="groupId">${options(groups(), g => g.name, r.groupId)}</select>`, 'groupId'),
+  person(r) {
+    const hv = r.homeType === 'vehicle' ? (r.homeId === r.vehicleId ? 'same' : r.homeId) : 'same';
+    const vs = all('vehicles').sort(byName);
+    const hs = all('houses').sort((a, b) => houseName(a).replace(/^\S+ /, '').localeCompare(houseName(b).replace(/^\S+ /, '')) || houseSort(a, b));
+    const radio = (v, l) => `<label><input type="radio" name="homeType" value="${v}" ${(r.homeType || '') === v ? 'checked' : ''}><span>${l}</span></label>`;
+    return photoPick(r) + text('name', 'Name', r.name, 'autocapitalize="words"') +
+      field('Family', `<select id="familyId" name="familyId"><option value="">No family</option>${options(all('families').sort(byName), famName, r.familyId)}<option value="new">+ New family</option></select>`, 'familyId') +
+      `<div class="sub" data-when="familyId=new">${text('newFamily', 'New family name', '', 'autocapitalize="words" placeholder="Like Baker"')}</div>` +
+      text('age', 'Age', r.age ?? '', 'inputmode="numeric" placeholder="Like 34"') +
+      '<p class="muted" style="margin:-12px 0 0">This picks Child, Teen, Adult or Senior for you in Tags.</p>' +
+      text('job', 'Job', r.job, 'list="jobs"') + `<datalist id="jobs">${known('job')}</datalist>` +
+      text('workplace', 'Workplace', r.workplace, 'list="works" placeholder="Like City Hospital"') + `<datalist id="works">${known('workplace')}</datalist>` +
+      field('Vehicle they drive', `<select id="vehicleId" name="vehicleId"><option value="">None</option>${options(vs, vehName, r.vehicleId)}<option value="new">+ New vehicle</option></select>`, 'vehicleId') +
+      `<div class="sub" data-when="vehicleId=new">${text('newVehicle', 'New vehicle name', '', 'placeholder="Like Blue pickup truck"')}${plateBox('newPlate', '')}</div>
+      <fieldset><legend>Where they live</legend><div class="opts">${radio('', 'Not sure yet')}${radio('house', 'House')}${radio('vehicle', 'Vehicle')}${radio('work', 'At work')}${radio('none', 'No home')}</div>
+        <div class="sub" data-when="homeType=house">${field('House', `<select id="houseId" name="houseId"><option value="">Pick a house</option>${options(hs, houseName, r.homeId)}<option value="new">+ New house</option></select>`, 'houseId')}
+          <div class="sub" data-when="houseId=new">${streetPick('')}${text('number', 'House number (can be blank)', '')}${descBox('')}</div></div>
+        <div class="sub" data-when="homeType=vehicle">${field('Which vehicle', `<select id="homeVehicle" name="homeVehicle"><option value="same">Default</option>${options(vs.filter(v => v.id !== r.vehicleId || hv === v.id), vehName, hv)}</select>`, 'homeVehicle')}<p class="muted" data-when="homeVehicle=same" style="margin:0">Default means the same as the vehicle they drive.</p></div>
+        <p class="muted" data-when="homeType=work" style="margin:0">They live at the workplace you typed above.</p></fieldset>` +
+      `<div data-when="familyId=">${text('wealth', 'Wealth in dollars', r.wealth ?? '', 'inputmode="decimal" placeholder="Like 5000"')}</div>` +
+      `<fieldset><legend>Tags</legend><div id="tagbox">${tagBox(r.tagIds || [])}</div></fieldset>` +
+      field('Favourite food', `<div class="pair"><input id="food" name="food" value="${esc(r.food)}" maxlength="200" autocomplete="off"><button type="button" class="btn" data-act="roll">Random</button></div>`, 'food') + notesBox(r.notes);
+  },
+  family: r => photoPick(r) + text('name', 'Family name', r.name, 'autocapitalize="words" placeholder="Like Baker"') + text('wealth', 'Family wealth in dollars', r.wealth ?? '', 'inputmode="decimal" placeholder="Like 5000"') + notesBox(r.notes),
+  house: r => photoPick(r) + streetPick(r.streetId) + text('number', 'House number (can be blank)', r.number) + descBox(r.desc) + text('nick', 'Nickname (can be blank)', r.nick, 'placeholder="Like The big brick house"') + ownerPick(r.ownerId) + notesBox(r.notes),
+  vehicle: r => photoPick(r) + text('name', 'Vehicle name', r.name, 'placeholder="Like Blue pickup truck"') + plateBox('plate', r.plate) + ownerPick(r.ownerId) + notesBox(r.notes),
+  street: r => text('name', 'Street name', r.name, 'autocapitalize="words"')
+};
+function openForm(kind, id, query) {
+  const old = id && data[PLURAL[kind]]?.get(id);
+  if (!forms[kind] || (id && !old)) { $('#main').innerHTML = missing(); return; }
+  const rec = old ? { ...old } : { id: newId() };
+  if (!old && kind === 'person') {
+    rec.food = randomFood();
+    if (query.get('family')) rec.familyId = query.get('family');
+    if (query.get('house')) Object.assign(rec, { homeType: 'house', homeId: query.get('house') });
+  }
+  if (!old && (kind === 'house' || kind === 'vehicle')) rec.ownerId = query.get('family') || '';
+  if (!old && kind === 'tag') rec.groupId = query.get('group');
+  form = { kind, rec, isNew: !old, photo: undefined, dirty: false };
+  $('#main').innerHTML = `<h1 style="margin-bottom:18px">${old ? 'Edit' : 'Add'} ${LABEL[kind] || kind}</h1><form id="form" novalidate>${forms[kind](rec)}
+    <div><p class="err" id="err" role="alert"></p><button class="btn main wide" value="save">Save</button>
+    ${!old && kind === 'person' ? '<button class="btn wide" value="again">Save and add another</button>' : ''}
+    ${old ? `<button type="button" class="btn bad wide" data-act="delete">Delete ${LABEL[kind] || kind}</button>` : ''}</div></form>`;
+  showHide();
+}
+function showHide() {
+  const f = $('#form'); if (!f) return;
+  f.querySelectorAll('[data-when]').forEach(el => {
+    const [, k, not, v] = el.dataset.when.match(/^(\w+)(!?)=(.*)$/);
+    el.hidden = (f.elements[k].value === v) === !!not;
+  });
+}
+class Oops extends Error {}
+function build(kind, rec, v) {
+  const ops = [], need = (x, msg) => { if (!x) throw new Oops(msg); return x; };
+  const add = (k, r) => { const o = { id: newId(), ...r }; ops.push({ in: k, put: o }); return o.id; };
+  const named = (k, name) => all(k).find(x => same(x.name, name))?.id || add(k, k === 'families' ? { name, wealth: null } : { name });
+  const street = () => v('streetId') === 'new' ? named('streets', need(v('newStreet'), 'Type the new street name.')) : need(v('streetId'), 'Pick a street for the house.');
+  const twin = (st, num) => num && all('houses').find(h => h.id !== rec.id && h.streetId === st && same(h.number || '', num));
+  const dollars = () => {
+    const w = v('wealth').replace(/[$,\s]/g, '');
+    if (w !== '' && !Number.isFinite(Number(w))) throw new Oops('Wealth has to be a number, like 5000.');
+    return w === '' ? null : Number(w);
+  };
+  const plate = x => {
+    x = x.toUpperCase().replace(/\s+/g, ' ');
+    const bare = y => (y || '').replace(/[\s-]/g, ''), taken = x && all('vehicles').find(c => c.id !== rec.id && bare(c.plate) === bare(x));
+    if (taken) throw new Oops(`${taken.name} already has that license plate.`);
+    return x;
+  };
+  if (kind === 'person') {
+    rec.name = need(v('name'), 'Type a name first.');
+    rec.familyId = v('familyId') === 'new' ? named('families', need(v('newFamily').replace(/\s+family$/i, ''), 'Type the new family name.')) : v('familyId');
+    for (const k of ['job', 'workplace', 'food', 'notes']) rec[k] = v(k);
+    if (!rec.familyId) rec.wealth = dollars();
+    if (!/^\d{0,4}$/.test(v('age'))) throw new Oops('Age has to be a whole number, like 34.');
+    rec.age = v('age') === '' ? null : Number(v('age'));
+    rec.vehicleId = v('vehicleId') === 'new' ? add('vehicles', { name: need(v('newVehicle'), 'Type the new vehicle name.'), plate: plate(v('newPlate')) }) : v('vehicleId');
+    rec.homeType = v('homeType'); rec.homeId = '';
+    if (rec.homeType === 'house') {
+      if (v('houseId') === 'new') { const st = street(), num = v('number'); if (twin(st, num)) throw new Oops('That house is already in your city. Pick it from the House list.'); rec.homeId = add('houses', { streetId: st, number: num, desc: v('desc') }); }
+      else rec.homeId = need(v('houseId'), 'Pick which house they live in.');
+    }
+    if (rec.homeType === 'vehicle') rec.homeId = v('homeVehicle') === 'same' ? need(rec.vehicleId, 'Default needs a vehicle they drive. Pick one, or pick a different vehicle to live in.') : v('homeVehicle');
+    if (rec.homeType === 'work') need(rec.workplace, 'Type their workplace, since they live there.');
+    if ($('#newgroup').value.trim()) throw new Oops('Tap Add next to your new category, or erase it.');
+    rec.tagIds = pickedTags();
+    // A tag that was typed but not added yet still counts.
+    for (const el of document.querySelectorAll('[data-newtag]')) if (el.value.trim()) {
+      const g = el.closest('details').dataset.group, name = el.value.trim();
+      const id = tagsIn(g).find(t => same(t.name, name))?.id || add('tags', { name, groupId: g });
+      if (!rec.tagIds.includes(id)) rec.tagIds.push(id);
+    }
+  } else if (kind === 'tag') {
+    rec.name = need(v('name'), 'Type a name first.'); rec.groupId = need(v('groupId'), 'Pick a category.');
+    if (tagsIn(rec.groupId).some(t => t.id !== rec.id && same(t.name, rec.name))) throw new Oops('That category already has a tag with that name.');
+  } else if (kind === 'house') {
+    rec.streetId = street(); rec.number = v('number'); rec.nick = v('nick'); rec.desc = v('desc'); rec.ownerId = v('ownerId'); rec.notes = v('notes');
+    if (twin(rec.streetId, rec.number)) throw new Oops('There is already a house with that number on that street.');
+  } else {
+    rec.name = need(v('name'), 'Type a name first.');
+    if (kind === 'family') rec.name = rec.name.replace(/\s+family$/i, '') || rec.name;
+    if (kind === 'family') {
+      rec.wealth = dollars();
+    }
+    if (kind === 'vehicle') { rec.plate = plate(v('plate')); rec.ownerId = v('ownerId'); }
+    if (kind !== 'vehicle' && all(PLURAL[kind]).some(x => x.id !== rec.id && same(x.name, rec.name))) throw new Oops(`You already have a ${LABEL[kind] || kind} with that name.`);
+    if (kind !== 'street' && kind !== 'group') rec.notes = v('notes');
+  }
+  return ops;
+}
+let busy = false;
+async function save(again) {
+  if (busy) return; busy = true;
+  const el = $('#form').elements;
+  const v = k => { const e = el[k]; return e.type === 'checkbox' ? e.checked : e.value.trim(); };
+  try {
+    const { kind, photo, isNew } = form, rec = { ...form.rec };
+    const ops = build(kind, rec, v);
+    delete rec.sample;
+    if (photo) { rec.thumb = photo.thumb; ops.push({ in: 'photos', put: { id: rec.id, full: photo.full } }); }
+    if (photo === null) { delete rec.thumb; ops.push({ in: 'photos', del: rec.id }); }
+    ops.push({ in: PLURAL[kind], put: rec });
+    await commit(ops);
+    bumpChanges(); form = null;
+    toast((rec.name || houseName(rec)) + ' saved');
+    if (again) {
+      const q = new URLSearchParams();
+      if (rec.familyId) q.set('family', rec.familyId);
+      if (rec.homeType === 'house') q.set('house', rec.homeId);
+      swap('#/new/person?' + q);
+    } else if (kind === 'street') swap('#/streets');
+    else if (kind === 'tag' || kind === 'group') swap('#/tags');
+    else if (isNew) swap(`#/${kind}/${rec.id}`);
+    else goBack();
+  } catch (e) {
+    $('#err').textContent = e instanceof Oops ? e.message : "That didn't save. Your phone may be out of space.";
+    $('#err').scrollIntoView({ block: 'center' });
+    if (!(e instanceof Oops)) console.error(e);
+  } finally { busy = false; }
+}
+async function remove() {
+  const { kind, rec } = form, name = rec.name || houseName(rec);
+  const ops = [{ in: PLURAL[kind], del: rec.id }, { in: 'photos', del: rec.id }];
+  let text = "You can't undo this.";
+  if (kind === 'street') {
+    if (all('houses').some(h => h.streetId === rec.id)) { $('#err').textContent = 'This street still has houses. Move or delete those first.'; return; }
+  } else if (kind === 'group') {
+    if (tagsIn(rec.id).length) { $('#err').textContent = 'This category still has tags. Move or delete those first.'; return; }
+  } else if (kind === 'tag') {
+    text = "This takes the tag off everyone who has it. You can't undo this.";
+    for (const p of data.people.values()) if (p.tagIds?.includes(rec.id)) ops.push({ in: 'people', put: { ...p, tagIds: p.tagIds.filter(t => t !== rec.id) } });
+  } else if (kind !== 'person') {
+    text = "The people stay in your city, they just won't be linked to this anymore. You can't undo this.";
+    for (const p of data.people.values()) {
+      const n = { ...p };
+      if (kind === 'family' && p.familyId === rec.id) { n.familyId = ''; }
+      if (kind === 'vehicle' && p.vehicleId === rec.id) n.vehicleId = '';
+      if ((p.homeType === 'house' || p.homeType === 'vehicle') && p.homeId === rec.id) { n.homeType = ''; n.homeId = ''; }
+      if (['familyId', 'vehicleId', 'homeId'].some(k => n[k] !== p[k])) ops.push({ in: 'people', put: n });
+    }
+  }
+  if (kind === 'family') for (const k of ['houses', 'vehicles']) for (const x of data[k].values()) if (x.ownerId === rec.id) ops.push({ in: k, put: { ...x, ownerId: '' } });
+  if (!await ask(`Delete ${name}?`, text, 'Delete', true)) return;
+  try { await commit(ops); } catch (e) { console.error(e); $('#err').textContent = "That didn't work. Nothing was deleted."; return; }
+  bumpChanges(); form = null; toast(name + ' deleted');
+  swap({ person: '#/people', family: '#/families', house: '#/homes', vehicle: '#/vehicles', street: '#/streets', tag: '#/tags', group: '#/tags' }[kind]);
+}
+
+/* ---------- photos: made smaller so hundreds fit ---------- */
+async function shrink(file) {
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    img.src = url; await img.decode();
+    const W = img.naturalWidth, H = img.naturalHeight;
+    const draw = (w, h, ...from) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, ...from, 0, 0, w, h); return c.toDataURL('image/jpeg', .82); };
+    const s = Math.min(1, 1000 / Math.max(W, H)), m = Math.min(W, H);
+    return { full: draw(Math.max(1, Math.round(W * s)), Math.max(1, Math.round(H * s)), 0, 0, W, H), thumb: draw(240, 240, (W - m) / 2, (H - m) / 2, m, m) };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------- backup ---------- */
+let backupFile;
+async function makeBackup() {
+  const out = { app: 'builder-city', version: 3, made: new Date().toISOString() };
+  for (const s of STORES) out[s] = await wait(idb.transaction(s).objectStore(s).getAll());
+  backupFile = new File([JSON.stringify(out)], `builder-city-${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
+  $('#backup').innerHTML = `<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
+}
+async function saveBackup() {
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare?.({ files: [backupFile] })) {
+    try { await navigator.share({ files: [backupFile] }); } catch (e) { if (e.name !== 'AbortError') toast("That didn't work. Try again."); return; }
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(backupFile); a.download = backupFile.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  localStorage.setItem('bc-backup', new Date().toISOString()); localStorage.setItem('bc-changes', 0);
+  toast('Backup made'); render();
+}
+async function restore(file) {
+  let b;
+  try {
+    b = JSON.parse(await file.text());
+    const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
+    const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
+    if (b.app !== 'builder-city' || ![1, 2, 3].includes(b.version)) throw 0;
+    if (b.version === 1) Object.assign(b, starterTags());
+    for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && (x.tagIds === undefined || Array.isArray(x.tagIds)) && (['photos', 'houses'].includes(s) || typeof x.name === 'string'))) throw 0;
+  } catch { toast("That isn't a Builder City backup."); return; }
+  if (!await ask('Load this backup?', `It has ${count(b.people.length, 'citizen', 'citizens')}. It will replace everything in the app right now.`, 'Replace with backup', true)) return;
+  try { await commit(STORES.flatMap(s => b[s].map(x => ({ in: s, put: x }))), true); await moveWealth(); toast('Backup loaded'); } catch (e) { console.error(e); toast("That didn't load. Nothing was changed."); }
+  render();
+}
+
+/* ---------- pretend citizens ---------- */
+async function addSamples() {
+  const ops = [], add = (k, r) => { const o = { id: newId(), sample: true, ...r }; ops.push({ in: k, put: o }); return o.id; };
+  const [main, oak, harbor] = ['Main Street', 'Oak Avenue', 'Harbor Road'].map(name => add('streets', { name }));
+  const [baker, nguyen, stone] = [['Baker', 137000], ['Nguyen', 115000], ['Stone', 65500]].map(([name, wealth]) => add('families', { name, wealth }));
+  const h1 = add('houses', { streetId: main, number: '12', nick: 'The corner house' }), h2 = add('houses', { streetId: oak, number: '4' }), h3 = add('houses', { streetId: harbor, number: '' });
+  const [truck, van, cruiser, bike] = [['Blue pickup truck', 'BRK 123'], ['Old camper van', 'ROAD 1'], ['Police cruiser 7', 'PD 007'], ['Red bicycle', '']].map(([name, plate]) => add('vehicles', { name, plate }));
+  const H = id => ({ homeType: 'house', homeId: id });
+  const P = (name, familyId, job, workplace, home, vehicleId, food, notes = '') => add('people', { name, familyId, job, workplace, homeType: '', homeId: '', ...home, vehicleId, food, notes });
+  P('Tom Baker', baker, 'Baker', 'Main Street Bakery', H(h1), truck, 'Cinnamon rolls', 'Opens the shop at 5 every morning.');
+  P('Rosa Baker', baker, 'Doctor', 'City Hospital', H(h1), '', 'Sushi');
+  P('Max Baker', baker, 'Student', 'Builder City School', H(h1), bike, 'Pizza', 'Saving up for a skateboard.');
+  P('Linh Nguyen', nguyen, 'Police officer', 'Police Station', H(h2), cruiser, 'Dumplings');
+  P('Danny Nguyen', nguyen, 'Train driver', 'Central Station', H(h2), '', 'Tacos');
+  P('Walter Stone', stone, 'Fisher', 'Harbor Docks', H(h3), '', 'Fish and chips');
+  P('June Stone', stone, 'Firefighter', 'Fire Station', { homeType: 'work' }, '', 'Chili', 'Sleeps at the station.');
+  P('Gus Miller', '', 'Musician', 'Town Square', { homeType: 'vehicle', homeId: van }, van, 'Nachos', 'Lives in the camper van and loves it.');
+  P('Pip Carter', '', '', '', { homeType: 'none' }, '', 'Apple pie');
+  for (const o of ops) if (o.put.name === 'Gus Miller') o.put.wealth = 900; else if (o.put.name === 'Pip Carter') o.put.wealth = 12;
+  const A = { 'Tom Baker': 41, 'Rosa Baker': 39, 'Max Baker': 10, 'Linh Nguyen': 33, 'Danny Nguyen': 35, 'Walter Stone': 68, 'June Stone': 29, 'Gus Miller': 45 };
+  for (const o of ops) if (o.in === 'people' && A[o.put.name]) o.put.age = A[o.put.name];
+  const T = { 'Tom Baker': ['hair-brown', 'age-adult', 'other-owns-vehicle'], 'Rosa Baker': ['hair-black', 'age-adult'], 'Max Baker': ['hair-blonde', 'age-child'], 'Linh Nguyen': ['hair-black', 'age-adult'], 'Walter Stone': ['hair-grey', 'age-senior'], 'Gus Miller': ['hair-red', 'age-adult', 'other-owns-vehicle'] };
+  for (const o of ops) if (T[o.put.name]) o.put.tagIds = T[o.put.name].map(t => 'tag-' + t);
+  await commit(ops);
+}
+async function clearSamples() {
+  if (!await ask('Clear the pretend citizens?', 'Anything you added or changed yourself will stay.', 'Clear them', true)) return;
+  const keep = all('people').filter(p => !p.sample), gone = (k, used) => all(k).filter(x => x.sample && !used.has(x.id));
+  const hs = gone('houses', new Set(keep.map(p => p.homeId))), goneH = new Set(hs.map(h => h.id));
+  const drop = { people: all('people').filter(p => p.sample), houses: hs, families: gone('families', new Set([...keep.map(p => p.familyId), ...[...all('houses'), ...all('vehicles')].filter(x => !x.sample).map(x => x.ownerId)])), vehicles: gone('vehicles', new Set(keep.flatMap(p => [p.vehicleId, p.homeId]))), streets: gone('streets', new Set(all('houses').filter(h => !goneH.has(h.id)).map(h => h.streetId))) };
+  const ops = Object.entries(drop).flatMap(([k, xs]) => xs.map(x => ({ in: k, del: x.id })));
+  // Anything still in use belongs to the user's city now.
+  for (const k of KINDS) for (const x of data[k].values()) if (x.sample && !drop[k].includes(x)) { const { sample, ...rest } = x; ops.push({ in: k, put: rest }); }
+  try { await commit(ops); toast('Pretend citizens cleared'); } catch (e) { console.error(e); toast("That didn't work. Try again."); }
+  render();
+}
+
+/* ---------- moving between pages ---------- */
+let trail = [], scrolls = {}, now = '';
+function swap(hash) { trail.pop(); if (location.hash === hash) render(); else location.replace(hash); }
+function goBack() { trail.length > 1 ? history.back() : location.replace('#/people'); }
+async function leaveForm() { if (form?.dirty && !await ask('Leave without saving?', 'Your changes on this page will be lost.', 'Leave', true)) return; form = null; goBack(); }
+const PARENT = { people: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', homes: 'homes', house: 'homes', streets: 'homes', vehicles: 'vehicles', vehicle: 'vehicles', more: 'more', tags: 'more' };
+function render() {
+  const hash = location.hash || '#/people', [path, qs] = hash.slice(2).split('?'), [a, b, c] = path.split('/');
+  if (trail.at(-2) === hash) trail.pop(); else if (trail.at(-1) !== hash) trail.push(hash);
+  form = null; if (a !== 'tree') ui.tree = '';
+  const was = $('.tree'), middle = !was || Math.abs(was.scrollLeft - (was.scrollWidth - was.clientWidth) / 2) < 4, wasAt = was?.scrollLeft, isForm = a === 'new' || a === 'edit', isTab = ['people', 'families', 'homes', 'vehicles', 'more'].includes(a);
+  $('#nav').hidden = isForm;
+  document.querySelectorAll('#nav a').forEach(l => l.getAttribute('href') === '#/' + PARENT[a] ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'));
+  $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' : isTab ? '<span class="brand">Builder City</span>'
+    : '<button class="textbtn" data-act="back">Back</button>' + (data[PLURAL[a]]?.has(b) ? `<a class="textbtn" href="#/edit/${a}/${b}">Edit</a>` : '');
+  if (isForm) openForm(b, a === 'edit' ? c : null, new URLSearchParams(qs));
+  else $('#main').innerHTML = Object.hasOwn(pages, a) ? pages[a](b) : missing();
+  const moved = now !== hash; now = hash;
+  if (moved) closeDlg();
+  const tr = $('.tree'); if (tr) tr.scrollLeft = moved || middle ? (tr.scrollWidth - tr.clientWidth) / 2 : wasAt;
+  if (moved) { scrollTo(0, isForm ? 0 : scrolls[hash] || 0); $('#main').focus({ preventScroll: true }); }
+  fillPhotos(hash); if (a === 'more') offlineStatus();
+}
+async function fillPhotos(hash) {
+  for (const el of document.querySelectorAll('[data-photo]')) {
+    const ph = await getPhoto(el.dataset.photo); if (location.hash !== hash && now !== hash) return;
+    if (ph) el.innerHTML = `<img class="${'cover' in el.dataset ? 'cover' : 'pic'}" src="${esc(ph.full)}" alt="Photo">`;
+  }
+}
+async function offlineStatus() {
+  let ready = false;
+  try { ready = !!navigator.serviceWorker?.controller && !!await caches.match('index.html'); } catch {}
+  const el = $('#offline'); if (el) el.textContent = ready ? 'Ready. This app will open with no internet.' : 'Not ready yet. Close the app and open it again while you have internet.';
+}
+
+/* ---------- taps and typing ---------- */
+const acts = {
+  'close-dlg': closeDlg,
+  'tree-edit'(el) { ui.tree = ui.tree === el.dataset.id ? '' : el.dataset.id; render(); },
+  'tree-add'(el) {
+    const { id, row } = el.dataset;
+    openDlg(`<h2>Add to ${ROWS.find(r => r[0] === row)[1]}</h2><input class="search" type="search" id="treeq" data-id="${id}" data-row="${row}" placeholder="Search the whole city" aria-label="Search the whole city" autocomplete="off"><div id="treelist">${treeChoices(id, row, '')}</div>`);
+  },
+  'tree-put': ({ dataset: d }) => saveTree(d.id, t => { takeOut(t, d.p); t[d.row].push(d.p); }),
+  'tree-out': ({ dataset: d }) => saveTree(d.id, t => takeOut(t, d.p)),
+  'tree-slide': ({ dataset: d }) => saveTree(d.id, t => { const a = t[d.row], i = a.indexOf(d.p), j = i + Number(d.by); [a[i], a[j]] = [a[j], a[i]]; }),
+  'tree-fill': ({ dataset: d }) => saveTree(d.id, t => unplaced(data.families.get(d.id)).forEach(p => stage(p) && t[stage(p)].push(p.id))),
+  'tree-person'({ dataset: d }) {
+    const ids = treeRow(data.families.get(d.id), d.row).map(p => p.id), i = ids.indexOf(d.p), at = `data-id="${d.id}" data-p="${d.p}"`;
+    openDlg(`<h2>${esc(data.people.get(d.p).name)}</h2>${i > 0 ? `<button class="btn wide" data-act="tree-slide" ${at} data-row="${d.row}" data-by="-1">Move left</button>` : ''}${i < ids.length - 1 ? `<button class="btn wide" data-act="tree-slide" ${at} data-row="${d.row}" data-by="1">Move right</button>` : ''}${ROWS.filter(r => r[0] !== d.row).map(r => `<button class="btn wide" data-act="tree-put" ${at} data-row="${r[0]}">Move to ${r[1]}</button>`).join('')}<button class="btn bad wide" data-act="tree-out" ${at}>Take out of the tree</button>`);
+  },
+  back: goBack, cancel: leaveForm, delete: remove, backup: makeBackup, 'save-backup': saveBackup, 'clear-samples': clearSamples,
+  async 'add-samples'(el) { el.disabled = true; try { await addSamples(); await tagOldAges(); toast('Pretend citizens added'); } catch (e) { console.error(e); toast("That didn't work. Try again."); } render(); },
+  filter(el) { ui.filter = el.dataset.v; document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el)); $('#results').innerHTML = peopleResults(); },
+  jump(el) { ui.filter = el.dataset.v; ui.q = ui.tag = ''; },
+  'jump-tag'(el) { ui.filter = 'all'; ui.q = ''; ui.tag = el.dataset.v; scrolls['#/people'] = 0; },
+  'add-tag': el => makeTag(el), 'add-group': () => makeGroup(),
+  roll() { const f = $('#food'); f.value = randomFood(f.value); form.dirty = true; },
+  'no-photo'() { form.photo = null; form.dirty = true; $('#preview').innerHTML = '<span class="pic">No photo</span>'; $('#nophoto').hidden = true; }
+};
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) acts[el.dataset.act](el); });
+document.addEventListener('input', e => {
+  if (e.target.id === 'q') { ui.q = e.target.value; $('#results').innerHTML = peopleResults(); }
+  if (e.target.id === 'treeq') $('#treelist').innerHTML = treeChoices(e.target.dataset.id, e.target.dataset.row, e.target.value.trim());
+  if (e.target.id === 'tagpick') { ui.tag = e.target.value; $('#results').innerHTML = peopleResults(); }
+  if (e.target.name === 'tag') showPicked(e.target.closest('details'));
+  if (e.target.id === 'age') ageTyped(e.target.value);
+  if (e.target.id === 'fq') { ui.fq = e.target.value; $('#results').innerHTML = familyResults(); }
+  if (form && e.target.closest('#form')) { form.dirty = true; showHide(); }
+});
+document.addEventListener('change', async e => {
+  const file = e.target.files?.[0]; if (!file) return;
+  if (e.target.id === 'restore') { e.target.value = ''; return restore(file); }
+  if (e.target.id !== 'photo') return;
+  const mine = form;
+  try {
+    const p = await shrink(file); if (form !== mine) return;
+    form.photo = p; form.dirty = true; $('#preview').innerHTML = `<img class="pic" src="${p.thumb}" alt="New photo">`; $('#nophoto').hidden = false;
+  } catch { toast("That photo didn't open. Try another one."); }
+  e.target.value = '';
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-newtag], #newgroup')) { e.preventDefault(); e.target.nextElementSibling.click(); } });
+document.addEventListener('submit', e => { e.preventDefault(); save(e.submitter?.value === 'again'); });
+addEventListener('scroll', () => { if (now === (location.hash || '#/people')) scrolls[now] = scrollY; }, { passive: true });
+addEventListener('hashchange', render);
+addEventListener('beforeunload', e => { if (form?.dirty) e.preventDefault(); });
+history.scrollRestoration = 'manual';
+
+(async () => {
+  try {
+    await openDb();
+    await tagOldAges(); await moveWealth();
+    render();
+    navigator.storage?.persist?.();
+  } catch (e) { console.error(e); $('#main').innerHTML = empty("The app couldn't open its saved records. Close it and try again. If you're in a private tab, use a normal one."); }
+  navigator.serviceWorker?.register('sw.js').catch(console.error);
+  navigator.serviceWorker?.addEventListener('controllerchange', offlineStatus);
+})();
+</script>
+</body>
+</html>
