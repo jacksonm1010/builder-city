@@ -113,25 +113,27 @@ fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; min-width
 .lic { flex: none; display: inline-block; padding: 1px 8px; border: 2px solid var(--link); border-radius: 5px; background: var(--card); color: var(--link); font: 700 14px/1.5 ui-monospace, Consolas, monospace; letter-spacing: .04em; white-space: nowrap; }
 .wealth { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 0; }
 button.row { width: 100%; background: none; border: 0; text-align: left; }
-#treelist, #stafflist { max-height: 45vh; overflow: auto; margin-top: 12px; }
-.tree { overflow-x: auto; margin: 14px -16px 0; padding: 4px 16px 20px; }
-.tree-in { width: max-content; min-width: 100%; display: flex; flex-direction: column; align-items: center; --wire: color-mix(in srgb, var(--link) 45%, var(--bg)); }
-.gen { display: flex; justify-content: center; }
-.gen-name { font-size: 14px; font-weight: 600; color: var(--link); background: var(--soft); border-radius: 13px; padding: 3px 14px; }
-.gen:not(.up) { padding-top: 12px; }
-.stem { width: 2px; height: 14px; background: var(--wire); }
-.node { position: relative; display: flex; flex-direction: column; align-items: center; width: 84px; padding: 0 5px; background: none; border: 0; color: inherit; text-decoration: none; text-align: center; }
-.node .pic { width: 66px; height: 66px; border-radius: 50%; border: 3px solid var(--card); outline: 2px solid var(--link); font-size: 22px; }
-.node b { font-weight: 600; font-size: 14px; line-height: 1.25; margin-top: 8px; width: 100%; overflow-wrap: anywhere; }
-.node.spot .pic { outline: 2px dashed var(--muted); color: var(--muted); background: none; font-weight: 400; }
-.node.spot b { color: var(--muted); }
-.up .node { padding-top: 20px; } .down .node { padding-bottom: 22px; }
-.up .node::before, .down .node::after { content: ""; position: absolute; left: calc(50% - 1px); width: 2px; background: var(--wire); }
-.up .node::before { top: 0; height: 18px; } .down .node::after { bottom: 0; height: 14px; }
-.node i { position: absolute; left: 0; right: 0; height: 2px; background: var(--wire); }
-.node i.t { top: 0; } .node i.d { bottom: 0; }
-.node:first-child i { left: calc(50% - 1px); } .node:last-child i { right: calc(50% - 1px); }
-@media (min-width: 700px) { .node { width: 112px; } .node .pic { width: 88px; height: 88px; } }
+#linklist, #stafflist { max-height: 45vh; overflow: auto; margin-top: 12px; }
+.treebox { position: fixed; z-index: 1; left: 0; right: 0; overflow: hidden; background: var(--bg); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.treein { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.treein svg { position: absolute; left: 0; top: 0; overflow: visible; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.l0 { stroke: #2f9270; } .l1 { stroke: #c9762b; } .l2 { stroke: #5b7fd1; } .l3 { stroke: #b25fa8; } .l4 { stroke: #8f8a2c; } .l5 { stroke: #c65555; }
+.tnode { position: absolute; width: 96px; height: 106px; padding: 0; background: none; border: 0; display: flex; flex-direction: column; align-items: center; touch-action: none; }
+.tnode .pic { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--card); outline: 2px solid var(--link); font-size: 22px; pointer-events: none; }
+.tnode.far .pic { outline-color: var(--muted); }
+.tnode b { font-weight: 600; font-size: 14px; line-height: 1.25; margin-top: 6px; width: 100%; max-height: 2.5em; overflow: hidden; overflow-wrap: anywhere; }
+.treein p { position: absolute; margin: 0; white-space: nowrap; font-weight: 600; color: var(--muted); }
+.treename { position: absolute; left: 12px; top: 10px; max-width: calc(100% - 24px); pointer-events: none; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; }
+.treename h1 { font-size: 17px; } .treename p { margin: 0; font-size: 14px; color: var(--muted); }
+.treebtns { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 12px; pointer-events: none; }
+.treebtns .btn { pointer-events: auto; padding: 8px 14px; white-space: nowrap; }
+.prime { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+.prime > div { min-width: 0; }
+.prime .textbtn { padding: 0; }
+.prime a { display: block; color: inherit; text-decoration: none; }
+.prime .pic, .prime .cover { width: 100%; height: auto; max-height: none; aspect-ratio: 4 / 3; border-radius: 12px; margin: 0; font-size: 15px; }
+.prime small { display: block; color: var(--muted); font-size: 14px; margin-top: 7px; } .prime b { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.badge { display: inline-block; font-size: 12px; font-weight: 600; color: var(--link); background: var(--soft); border-radius: 9px; padding: 1px 8px; margin-left: 6px; }
 a.chip { display: inline-flex; align-items: center; color: var(--link); text-decoration: none; }
 .chip.add { border-style: dashed; color: var(--muted); }
 #tagbox { display: grid; gap: 10px; }
@@ -154,7 +156,7 @@ a.chip { display: inline-flex; align-items: center; color: var(--link); text-dec
 dialog { border: 0; border-radius: 16px; padding: 22px; width: min(380px, calc(100vw - 32px)); background: var(--card); color: var(--ink); }
 dialog::backdrop { background: rgba(0,0,0,.5); }
 dialog h2 { margin: 0 0 8px; font-size: 19px; }
-#toast { position: fixed; z-index: 9; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 10px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: calc(100vw - 32px); }
+#toast { position: fixed; z-index: 9; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 10px; opacity: 0; pointer-events: none; transition: opacity .2s; width: max-content; max-width: calc(100vw - 32px); }
 #toast.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 </style>
@@ -199,7 +201,7 @@ function ask(title, text, yes, bad) {
 }
 
 /* ---------- saving (everything stays on this device) ---------- */
-const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces'];
+const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples'];
 const STORES = [...KINDS, 'photos'];
 const data = Object.fromEntries(KINDS.map(k => [k, new Map()]));
 let idb;
@@ -213,7 +215,7 @@ function starterTags() {
 }
 const wait = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function openDb() {
-  const r = indexedDB.open('builder-city', 3);
+  const r = indexedDB.open('builder-city', 4);
   r.onupgradeneeded = e => {
     STORES.forEach(s => r.result.objectStoreNames.contains(s) || r.result.createObjectStore(s, { keyPath: 'id' }));
     if (e.oldVersion < 2) for (const [k, xs] of Object.entries(starterTags())) xs.forEach(x => r.transaction.objectStore(k).put(x));
@@ -246,6 +248,8 @@ const bumpChanges = () => localStorage.setItem('bc-changes', 1 + Number(localSto
 const all = k => [...data[k].values()];
 const people = () => all('people').sort(byName);
 const worksOf = p => (p.workIds || []).map(id => data.workplaces.get(id)).filter(Boolean);
+const schoolOf = p => data.workplaces.get(p.schoolId);
+const isYoung = p => p.age != null ? p.age <= 18 : ['baby', 'child', 'teen'].some(t => p.tagIds?.includes('tag-age-' + t));
 const ownedBy = id => all('workplaces').filter(w => w.ownerId === id).sort(byName);
 const workAddr = w => w.streetId || w.number ? houseName(w) : '';
 const famName = f => /family$/i.test(f.name) ? f.name : f.name + ' family';
@@ -253,6 +257,7 @@ const famOf = p => data.families.get(p.familyId);
 const vehName = v => v.name + (v.plate ? ' (' + v.plate + ')' : '');
 const lic = v => v.plate ? `<span class="lic">${esc(v.plate)}</span>` : '';
 const houseName = h => { const s = data.streets.get(h.streetId)?.name || 'No street'; return h.number ? h.number + ' ' + s : s + ' (no number yet)'; };
+const houseLabel = h => h.nick ? `${h.nick} (${houseName(h)})` : houseName(h);
 const houseSort = (a, b) => (a.number ? 0 : 1) - (b.number ? 0 : 1) || String(a.number).localeCompare(String(b.number), undefined, { numeric: true });
 function homeText(p) {
   if (p.homeType === 'house') { const h = data.houses.get(p.homeId); return h ? houseName(h) : 'Not filled in yet'; }
@@ -263,13 +268,13 @@ function homeText(p) {
 const groups = () => all('groups').sort(byName);
 const tagsIn = g => all('tags').filter(t => t.groupId === g).sort(byName);
 const tagsOf = p => (p.tagIds || []).map(id => data.tags.get(id)).filter(Boolean);
-const searchText = p => [p.age != null && 'age ' + p.age, ...tagsOf(p).map(t => t.name), p.homeType === 'house' && data.houses.get(p.homeId)?.desc, p.homeType === 'house' && data.houses.get(p.homeId)?.nick, p.name, famOf(p) && famName(famOf(p)), p.job, ...worksOf(p).map(w => w.name), ...ownedBy(p.id).map(w => w.name), homeText(p), data.vehicles.get(p.vehicleId)?.name, data.vehicles.get(p.vehicleId)?.plate, p.food, p.notes].filter(Boolean).join(' ').toLowerCase();
+const searchText = p => [p.age != null && 'age ' + p.age, ...tagsOf(p).map(t => t.name), p.homeType === 'house' && data.houses.get(p.homeId)?.desc, p.homeType === 'house' && data.houses.get(p.homeId)?.nick, p.name, famOf(p) && famName(famOf(p)), p.job, ...worksOf(p).map(w => w.name), schoolOf(p)?.name, ...ownedBy(p.id).map(w => w.name), homeText(p), data.vehicles.get(p.vehicleId)?.name, data.vehicles.get(p.vehicleId)?.plate, p.food, p.notes].filter(Boolean).join(' ').toLowerCase();
 const matches = (text, q) => q.toLowerCase().split(/\s+/).every(w => text.includes(w));
 
 /* ---------- small pieces of page ---------- */
 const initials = n => n.split(/\s+/).filter(Boolean).map(w => [...w][0]).slice(0, 2).join('').toUpperCase();
 const pic = x => x.thumb ? `<img class="pic" src="${esc(x.thumb)}" alt="">` : `<span class="pic" aria-hidden="true">${esc(initials(x.name))}</span>`;
-const personRow = p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc([p.job, famOf(p) && famName(famOf(p))].filter(Boolean).join(', ') || 'No details yet')}</small></span></a></li>`;
+const personRow = p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc([p.job || (schoolOf(p) && 'Goes to ' + schoolOf(p).name), famOf(p) && famName(famOf(p))].filter(Boolean).join(', ') || 'No details yet')}</small></span></a></li>`;
 const faces = ps => `<div class="faces">${ps.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(p.job)}</small></a>`).join('')}</div>`;
 const listOf = rows => `<ul class="list">${rows.join('')}</ul>`;
 const empty = t => `<div class="empty">${esc(t)}</div>`;
@@ -278,7 +283,7 @@ const line = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
 const blank = '<span class="muted">Not filled in yet</span>';
 
 /* ---------- pages ---------- */
-const ui = { hq: '', wq: '', tree: '', tag: '', q: '', fq: '', filter: 'all' };
+const ui = { hq: '', wq: '', view: null, hold: null, tag: '', q: '', fq: '', filter: 'all' };
 const FILTERS = { all: ['Everyone', () => true], nohome: ['No home', p => p.homeType === 'none'], vehicle: ['Lives in a vehicle', p => p.homeType === 'vehicle'], work: ['Lives at work', p => p.homeType === 'work'], nofam: ['No family', p => !famOf(p)], nophoto: ['Needs a photo', p => !p.thumb] };
 
 function peopleResults() {
@@ -292,9 +297,10 @@ function familyResults() {
   const size = new Map(); for (const p of data.people.values()) size.set(p.familyId, (size.get(p.familyId) || 0) + 1);
   return fs.length ? listOf(fs.map(f => `<li><a class="row" href="#/family/${f.id}">${pic(f)}<span><b>${esc(famName(f))}</b><small>${count(size.get(f.id) || 0, 'person', 'people')}</small></span></a></li>`)) : empty('No families match that.');
 }
+const TREE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.500V12M5 16.500V12h14v4.500"/></svg>';
 function soloRow() {
   const n = people().filter(p => !famOf(p)).length;
-  return `<ul class="list" style="margin-bottom:14px"><li><a class="row" href="#/solo"><span class="plate none">${n}</span><span><b>On their own</b><small>People with no family</small></span></a></li></ul>`;
+  return `<ul class="list" style="margin-bottom:14px"><li><a class="row" href="#/solo"><span class="plate none">${n}</span><span><b>On their own</b><small>People with no family</small></span></a></li>${data.couples.size ? `<li><a class="row" href="#/tree"><span class="plate none">${TREE_ICON}</span><span><b>All family trees</b><small>Every connected family at once</small></span></a></li>` : ''}</ul>`;
 }
 function homeResults() {
   const q = ui.hq.trim(), n = new Map(); for (const p of data.people.values()) if (p.homeType === 'house') n.set(p.homeId, (n.get(p.homeId) || 0) + 1);
@@ -311,9 +317,10 @@ function homeResults() {
 }
 function workResults() {
   if (!data.workplaces.size) return empty('No workplaces yet. Tap Add workplace to start.');
+  const pupils = new Map(); for (const p of data.people.values()) if (p.schoolId) pupils.set(p.schoolId, (pupils.get(p.schoolId) || 0) + 1);
   const staff = new Map(); for (const p of data.people.values()) for (const w of worksOf(p)) staff.set(w.id, [...(staff.get(w.id) || []), p]);
-  const ws = all('workplaces').sort(byName).filter(w => matches([w.name, workAddr(w), w.desc, data.people.get(w.ownerId)?.name, ...(staff.get(w.id) || []).flatMap(p => [p.name, p.job])].join(' ').toLowerCase(), ui.wq.trim()));
-  return ws.length ? listOf(ws.map(w => `<li><a class="row" href="#/workplace/${w.id}">${pic(w)}<span><b>${esc(w.name)}</b><small>${esc(workAddr(w) || 'No address yet')}</small><small>${count((staff.get(w.id) || []).filter(p => p.id !== w.ownerId).length, 'employee', 'employees')}</small></span></a></li>`)) : empty('No workplaces match that.');
+  const ws = all('workplaces').sort(byName).filter(w => matches([w.name, w.school && 'school education', workAddr(w), w.desc, data.people.get(w.ownerId)?.name, ...(staff.get(w.id) || []).flatMap(p => [p.name, p.job])].join(' ').toLowerCase(), ui.wq.trim()));
+  return ws.length ? listOf(ws.map(w => `<li><a class="row" href="#/workplace/${w.id}">${pic(w)}<span><b>${esc(w.name)}</b><small>${esc(workAddr(w) || 'No address yet')}</small><small>${count((staff.get(w.id) || []).filter(p => p.id !== w.ownerId).length, 'employee', 'employees')}${w.school ? ', ' + count(pupils.get(w.id) || 0, 'student', 'students') : ''}</small></span></a></li>`)) : empty('No workplaces match that.');
 }
 const onIphoneSafari = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
 function notices() {
@@ -341,11 +348,12 @@ const pages = {
     `<input class="search" type="search" id="wq" placeholder="Name, street, job or person" aria-label="Search workplaces" value="${esc(ui.wq)}" autocomplete="off" style="margin-bottom:14px"><div id="results">${workResults()}</div>`,
   workplace(id) {
     const w = data.workplaces.get(id); if (!w) return missing();
-    const boss = data.people.get(w.ownerId), staff = people().filter(p => p.workIds?.includes(id) && p !== boss), live = people().filter(p => p.homeType === 'work' && p.homeId === id);
+    const boss = data.people.get(w.ownerId), staff = people().filter(p => p.workIds?.includes(id) && p !== boss), live = people().filter(p => p.homeType === 'work' && p.homeId === id), pupils = people().filter(p => p.schoolId === id);
     const btn = (role, label) => `<button class="btn wide" style="margin-top:14px" data-act="staff-add" data-id="${id}" data-role="${role}">${label}</button>`;
     return `${w.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(w.name)}</h1><p class="muted">${esc(workAddr(w) || 'No address yet')}</p>${w.desc ? `<p style="white-space:pre-line">${esc(w.desc)}</p>` : ''}
       <h2>Owner</h2>${boss ? faces([boss]) : '<p class="muted">No owner yet.</p>'}${btn('owner', boss ? 'Change owner' : 'Pick an owner')}
       <h2>Employees (${staff.length})</h2>${staff.length ? faces(staff) : '<p class="muted">No employees yet.</p>'}${btn('employee', 'Add an employee')}
+      ${w.school ? `<h2>Students (${pupils.length})</h2>${pupils.length ? faces(pupils) : '<p class="muted">No students yet.</p>'}${btn('student', 'Add a student')}` : ''}
       ${live.length ? `<h2>Who lives here</h2>${faces(live)}` : ''}${w.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(w.notes)}</p>` : ''}`;
   },
   vehicles() {
@@ -378,7 +386,7 @@ const pages = {
       : p.homeType === 'work' && data.workplaces.has(p.homeId) ? `<a href="#/workplace/${p.homeId}">${esc(homeText(p))}</a>`
       : homeText(p) === 'Not filled in yet' ? blank : esc(homeText(p));
     return `<div class="hero"><div data-photo="${id}">${pic(p)}</div><div><h1>${esc(p.name)}</h1><div class="muted">${esc(p.job)}</div>${f ? `<a class="btn" href="#/family/${f.id}">${esc(famName(f))}</a>` : ''}</div></div>
-      <dl>${line('Age', p.age == null ? blank : esc(p.age))}${line('Job', p.job ? esc(p.job) : blank)}${line(works.length > 1 ? 'Workplaces' : 'Workplace', works.length ? works.map(w => `<a href="#/workplace/${w.id}">${esc(w.name)}</a>`).join('\n') : blank)}${owns.length ? line('Businesses owned', owns.map(w => `<a href="#/workplace/${w.id}">${esc(w.name)}</a>`).join('\n')) : ''}${line('Lives at', home)}${line('Vehicle', v ? `<a href="#/vehicle/${v.id}">${esc(v.name)}</a> ${lic(v)}` : 'None')}${f ? line('Family wealth', f.wealth == null ? blank : esc(money(f.wealth))) : line('Wealth', p.wealth == null ? blank : esc(money(p.wealth)))}${line('Tags', tagsOf(p).length ? `<div class="chips" style="margin:6px 0 2px">${groups().flatMap(g => tagsOf(p).filter(t => t.groupId === g.id)).map(t => `<a class="chip tag" href="#/people" data-act="jump-tag" data-v="${t.id}">${esc(t.name)}</a>`).join('')}</div>` : '<span class="muted">No tags</span>')}${line('Favourite food', p.food ? esc(p.food) : blank)}${line('Notes', p.notes ? esc(p.notes) : '<span class="muted">No notes</span>')}</dl>`;
+      <dl>${line('Age', p.age == null ? blank : esc(p.age))}${schoolOf(p) || isYoung(p) ? line('Place of education', schoolOf(p) ? `<a href="#/workplace/${p.schoolId}">${esc(schoolOf(p).name)}</a>` : blank) : ''}${line('Job', p.job ? esc(p.job) : blank)}${line(works.length > 1 ? 'Workplaces' : 'Workplace', works.length ? works.map(w => `<a href="#/workplace/${w.id}">${esc(w.name)}</a>`).join('\n') : blank)}${owns.length ? line('Businesses owned', owns.map(w => `<a href="#/workplace/${w.id}">${esc(w.name)}</a>`).join('\n')) : ''}${line('Lives at', home)}${line('Vehicle', v ? `<a href="#/vehicle/${v.id}">${esc(v.name)}</a> ${lic(v)}` : 'None')}${f ? line('Family wealth', f.wealth == null ? blank : esc(money(f.wealth))) : line('Wealth', p.wealth == null ? blank : esc(money(p.wealth)))}${line('Tags', tagsOf(p).length ? `<div class="chips" style="margin:6px 0 2px">${groups().flatMap(g => tagsOf(p).filter(t => t.groupId === g.id)).map(t => `<a class="chip tag" href="#/people" data-act="jump-tag" data-v="${t.id}">${esc(t.name)}</a>`).join('')}</div>` : '<span class="muted">No tags</span>')}${line('Favourite food', p.food ? esc(p.food) : blank)}${line('Notes', p.notes ? esc(p.notes) : '<span class="muted">No notes</span>')}</dl>`;
   },
   family(id) {
     const f = data.families.get(id); if (!f) return missing();
@@ -388,30 +396,28 @@ const pages = {
     const inVeh = v => ps.filter(p => p.homeType === 'vehicle' && p.homeId === v.id), drives = v => ps.filter(p => p.vehicleId === v.id);
     const vs = all('vehicles').filter(v => v.ownerId === id || drives(v).length || inVeh(v).length).sort(byName);
     const other = [['work', 'At work'], ['none', 'No home']].map(([k, l]) => [l, ps.filter(p => p.homeType === k)]).filter(x => x[1].length);
-    const homes = [...hs.map(h => `<li><a class="row" href="#/house/${h.id}"><span class="plate ${h.number ? '' : 'none'}">${esc(h.number || 'No #')}</span><span><b>${esc(h.nick || houseName(h))}</b>${h.nick ? `<small>${esc(houseName(h))}</small>` : ''}<small>${esc(inHouse(h).length ? 'Home of ' + first(inHouse(h)) : 'Nobody in the family lives here now')}</small></span></a></li>`),
-      ...vs.filter(v => inVeh(v).length).map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>In a vehicle: ${esc(v.name)}</b><small>Home of ${esc(first(inVeh(v)))}</small></span></a></li>`),
+    const pr = primary(f), star = (x, y) => x.id === y?.id ? '<span class="badge">Primary</span>' : '';
+    const card = (what, o, n) => `<div><a ${o ? `href="${o.href}"` : ''}>${o?.x.thumb ? `<div data-photo="${o.x.id}" data-cover>${pic(o.x)}</div>` : `<span class="pic">${o ? 'No photo yet' : 'None yet'}</span>`}<small>Primary ${what}</small>${o ? `<b>${esc(o.name)}</b>` : ''}</a>${n > 1 ? `<button class="textbtn" data-act="prime" data-id="${id}" data-what="${what}" aria-label="Change primary ${what}">Change</button>` : ''}</div>`;
+    const homes = [...hs.map(h => `<li><a class="row" href="#/house/${h.id}"><span class="plate ${h.number ? '' : 'none'}">${esc(h.number || 'No #')}</span><span><b>${esc(h.nick || houseName(h))}${star(h, pr.home?.x)}</b>${h.nick ? `<small>${esc(houseName(h))}</small>` : ''}<small>${esc(inHouse(h).length ? 'Home of ' + first(inHouse(h)) : 'Nobody in the family lives here now')}</small></span></a></li>`),
+      ...vs.filter(v => inVeh(v).length).map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>In a vehicle: ${esc(v.name)}${star(v, pr.home?.x)}</b><small>Home of ${esc(first(inVeh(v)))}</small></span></a></li>`),
       ...other.map(([l, xs]) => `<li><div class="row"><span class="plate none">${xs.length}</span><span><b>${l}</b><small>${esc(first(xs))}</small></span></div></li>`)];
     return `<div class="head" style="align-items:flex-start"><div><h1>${esc(famName(f))}</h1><p class="muted" style="margin:0">${count(ps.length, 'person', 'people')}</p></div><a class="btn main" style="flex:none" href="#/tree/${id}">Family tree</a></div>
       ${f.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}
+      ${pr.home || pr.vehicle ? `<div class="prime">${card('home', pr.home, pr.homes.length)}${card('vehicle', pr.vehicle, pr.vehicles.length)}</div>` : ''}
       ${ps.length ? faces(ps) : empty('Nobody is in this family yet.')}
       <a class="btn wide" style="margin-top:18px" href="#/new/person?family=${id}">Add someone to this family</a>
       <h2>Family wealth</h2><p class="wealth">${f.wealth == null ? blank : esc(money(f.wealth))}</p>
       <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">${homes.length > 1 ? 'Homes' : 'Home'}</h2><a class="textbtn" href="#/new/house?family=${id}">Add house</a></div>${homes.length ? listOf(homes) : '<p class="muted">No home filled in yet.</p>'}
-      <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">Vehicles</h2><a class="textbtn" href="#/new/vehicle?family=${id}">Add vehicle</a></div>${vs.length ? listOf(vs.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}</b><small>${esc(drives(v).length ? 'Driven by ' + first(drives(v)) : 'Nobody in the family drives it')}</small></span>${lic(v)}</a></li>`)) : '<p class="muted">No vehicles yet.</p>'}
+      <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">Vehicles</h2><a class="textbtn" href="#/new/vehicle?family=${id}">Add vehicle</a></div>${vs.length ? listOf(vs.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}${star(v, pr.vehicle?.x)}</b><small>${esc(drives(v).length ? 'Driven by ' + first(drives(v)) : 'Nobody in the family drives it')}</small></span>${lic(v)}</a></li>`)) : '<p class="muted">No vehicles yet.</p>'}
       ${f.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(f.notes)}</p>` : ''}`;
   },
   tree(id) {
-    const f = data.families.get(id); if (!f) return missing();
-    const left = unplaced(f), any = ROWS.some(([k]) => treeRow(f, k).length), edit = ui.tree === id || !any;
-    const rows = ROWS.filter(([k]) => edit || treeRow(f, k).length);
-    return `<div class="head"><h1>${esc(famName(f))} tree</h1>${any ? `<button class="btn ${edit ? 'main' : ''}" style="flex:none" data-act="tree-edit" data-id="${id}">${edit ? 'Done' : 'Change'}</button>` : ''}</div>
-      ${edit ? `<p class="muted">Tap a plus to put someone in that spot. Tap a person to move them.</p>${left.some(stage) ? `<button class="btn" data-act="tree-fill" data-id="${id}">Fill it in by age</button>` : ''}` : left.length ? `<p class="muted">Not in the tree yet: ${esc(left.map(p => p.name).join(', '))}</p>` : ''}
-      <div class="tree"><div class="tree-in">${rows.map(([k, label], i) => {
-        const bus = (i ? '<i class="t"></i>' : '') + (i < rows.length - 1 ? '<i class="d"></i>' : '');
-        const nodes = treeRow(f, k).map(p => edit ? `<button class="node" data-act="tree-person" data-id="${id}" data-row="${k}" data-p="${p.id}">${bus}${pic(p)}<b>${esc(p.name)}</b></button>` : `<a class="node" href="#/person/${p.id}">${bus}${pic(p)}<b>${esc(p.name)}</b></a>`);
-        if (edit) nodes.push(`<button class="node spot" data-act="tree-add" data-id="${id}" data-row="${k}" aria-label="Add to ${label}">${bus}<span class="pic">+</span><b>Add</b></button>`);
-        return `${i ? '<div class="stem"></div>' : ''}<div class="gen-name">${label}</div>${i ? '<div class="stem"></div>' : ''}<div class="gen ${i ? 'up' : ''} ${i < rows.length - 1 ? 'down' : ''}">${nodes.join('')}</div>`;
-      }).join('')}</div></div>`;
+    const f = data.families.get(id); if (id && !f) return missing();
+    const t = drawTree(f), title = f ? esc(famName(f)) + ' tree' : 'All family trees', quick = f && quickLink(f);
+    if (!t.n) return `<h1>${title}</h1>${empty(f ? 'Add someone to this family first.' : 'No one is connected yet. Open a family and tap Family tree.')}`;
+    return `<div class="treebox" id="treebox"><div class="treein" id="treein">${t.html}</div>
+      <div class="treename"><h1>${title}</h1><p>${t.linked ? count(t.linked, 'person', 'people') + ' connected. ' : ''}Tap someone to add family.</p></div>
+      <div class="treebtns">${quick ? `<button class="btn main" data-act="tree-quick" data-id="${id}">Fill it in by age</button>` : ''}<button class="btn" data-act="zoom" data-by="0.7" aria-label="Zoom out">&minus;</button><button class="btn" data-act="zoom" data-by="1.4" aria-label="Zoom in">+</button><button class="btn" data-act="zoom-all">See all</button>${f && t.others ? '<button class="btn" data-act="zoom-fam">This family</button>' : ''}</div></div>`;
   },
   house(id) {
     const h = data.houses.get(id); if (!h) return missing();
@@ -425,39 +431,377 @@ const pages = {
     return `${v.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(v.name)}</h1><p style="margin-top:8px">${lic(v) || '<span class="muted">No license plate yet</span>'}</p>${owner(v)}<h2>Who drives it</h2>${d.length ? faces(d) : empty('No driver yet.')}${l.length ? `<h2>Who lives in it</h2>${faces(l)}` : ''}${v.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(v.notes)}</p>` : ''}`;
   }
 };
+// The picked one wins. If nothing is picked, it's the one most of the family uses.
+function primary(f) {
+  const ps = all('people').filter(p => p.familyId === f.id), own = o => o.x.ownerId === f.id ? 0 : 1, most = (a, b) => b.n - a.n || own(a) - own(b) || a.name.localeCompare(b.name);
+  const list = (k, kind, uses, owned) => all(k).map(x => ({ x, n: ps.filter(p => uses(p, x.id)).length, name: k === 'houses' ? x.nick || houseName(x) : x.name, sub: k === 'houses' && x.nick ? houseName(x) : '', href: `#/${kind}/${x.id}` })).filter(o => o.n || (owned && o.x.ownerId === f.id));
+  const lives = type => (p, id) => p.homeType === type && p.homeId === id;
+  const homes = [...list('houses', 'house', lives('house'), true), ...list('vehicles', 'vehicle', lives('vehicle')), ...list('workplaces', 'workplace', lives('work'))].sort(most);
+  const vehicles = list('vehicles', 'vehicle', (p, id) => p.vehicleId === id, true).sort(most);
+  return { homes, vehicles, home: homes.find(o => o.x.id === f.mainHome) || homes[0], vehicle: vehicles.find(o => o.x.id === f.mainVehicle) || vehicles[0] };
+}
 const owner = x => data.families.has(x.ownerId) ? `<p>Owned by the <a href="#/family/${x.ownerId}">${esc(famName(data.families.get(x.ownerId)))}</a></p>` : '';
 const missing = () => empty("That page isn't here anymore.");
 
-/* ---------- family tree ---------- */
-const ROWS = [['grand', 'Grandparents'], ['parents', 'Parents'], ['kids', 'Kids'], ['grandkids', 'Grandkids']];
-const treeIds = (f, k) => Array.isArray(f.tree?.[k]) ? f.tree[k] : [];
-const treeRow = (f, k) => treeIds(f, k).map(id => data.people.get(id)).filter(Boolean);
-const unplaced = f => { const on = new Set(ROWS.flatMap(([k]) => treeIds(f, k))); return people().filter(p => p.familyId === f.id && !on.has(p.id)); };
+/* ---------- family tree: who belongs to whom ---------- */
+// Each "couple" is { who: up to 2 parents, kids: [...] }. With nobody in "who", the kids are brothers and sisters whose parents aren't known yet.
+// Links are between people, not families, so trees of different families join up by themselves.
+const upOf = (C, p) => C.find(c => c.kids.includes(p));
+const couplesOf = (C, p) => C.filter(c => c.who.includes(p));
+const firstName = id => (data.people.get(id)?.name || '').split(' ')[0];
+const names = ids => ids.map(id => data.people.get(id)?.name).filter(Boolean).join(' and ');
+const dropPerson = (C, p) => C.forEach(c => { c.who = c.who.filter(x => x !== p); c.kids = c.kids.filter(x => x !== p); });
+const cutKid = (C, p) => { const u = upOf(C, p); if (u) u.kids = u.kids.filter(x => x !== p); };
+const cutPartner = (C, u, p) => { const c = C.find(x => x.id === u); if (c) c.who = [p]; };
+const couple = (who, kids) => ({ id: newId(), who, kids });
+const copyOf = C => C.map(c => ({ ...c, who: [...c.who], kids: [...c.kids] }));
+function tidy(C) {
+  const by = new Map(), out = [];
+  for (const c of C) {
+    c.who = [...new Set(c.who)]; c.kids = [...new Set(c.kids)];
+    const key = [...c.who].sort().join(), old = key && by.get(key);
+    if (old) old.kids = [...new Set([...old.kids, ...c.kids])]; else { out.push(c); if (key) by.set(key, c); }
+  }
+  return out.filter(c => c.who.length + c.kids.length > 1);
+}
+// Partners share a row and kids sit below. If that can't work, someone would be their own ancestor.
+function loops(C) {
+  const top = new Map(), find = x => { while (top.has(x)) x = top.get(x); return x; };
+  for (const c of C) if (c.who.length === 2) { const [a, b] = c.who.map(find); if (a !== b) top.set(a, b); }
+  const next = new Map(), state = new Map();
+  for (const c of C) if (c.who.length) { const a = find(c.who[0]); next.set(a, [...(next.get(a) || []), ...c.kids.map(find)]); }
+  const bad = x => { if (state.get(x) === 1) return true; if (state.get(x)) return false; state.set(x, 1); const r = (next.get(x) || []).some(bad); state.set(x, 2); return r; };
+  return [...next.keys()].some(bad);
+}
+function linkOps(change) {
+  const C = copyOf(all('couples')); change(C);
+  const out = tidy(C), keep = new Set(out.map(c => c.id));
+  if (loops(out)) throw new Oops("That can't work. Someone would end up being their own parent or grandparent.");
+  const was = c => data.couples.get(c.id), eq = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  return [...all('couples').filter(c => !keep.has(c.id)).map(c => ({ in: 'couples', del: c.id })), ...out.filter(c => !was(c) || !eq(was(c).who, c.who) || !eq(was(c).kids, c.kids)).map(put => ({ in: 'couples', put }))];
+}
+async function saveLinks(change, extra = [], hold) {
+  try {
+    const ops = [...extra, ...linkOps(change)];
+    if (hold) holdTree(hold);
+    if (ops.length) { await commit(ops); bumpChanges(); }
+  } catch (e) { if (!(e instanceof Oops)) console.error(e); toast(e instanceof Oops ? e.message : "That didn't save. Try again."); }
+  closeDlg(); render();
+}
+
 function stage(p) {
   const t = (p.age != null ? tagsForAge([], p.age) : p.tagIds || []).find(x => AGE_TAGS.includes(x));
   return { 'tag-age-senior': 'grand', 'tag-age-adult': 'parents', 'tag-age-teen': 'kids', 'tag-age-child': 'kids', 'tag-age-baby': 'kids' }[t];
 }
-async function saveTree(id, change) {
-  const { sample, ...f } = data.families.get(id);
-  f.tree = Object.fromEntries(ROWS.map(([k]) => [k, treeRow(f, k).map(p => p.id)]));
-  change(f.tree);
-  try { await commit([{ in: 'families', put: f }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
-  ui.tree = id; closeDlg(); render();
+// One or two adults plus kids, and nobody linked yet: easy to guess.
+function quickLink(f) {
+  const ps = all('people').filter(p => p.familyId === f.id), C = all('couples');
+  const who = ps.filter(p => stage(p) === 'parents').map(p => p.id), kids = ps.filter(p => stage(p) === 'kids').map(p => p.id);
+  if (!who.length || who.length > 2 || !kids.length || ps.some(p => upOf(C, p.id) || couplesOf(C, p.id).length)) return null;
+  return couple(who, kids);
 }
-const takeOut = (t, p) => { for (const k in t) t[k] = t[k].filter(x => x !== p); };
+// Trees used to be four rows of people. Only the links that are certain are made. The rest show up as "not connected yet".
+const OLD_ROWS = { grand: 'Grandparents', parents: 'Parents', kids: 'Kids', grandkids: 'Grandkids' };
+async function moveTree() {
+  const old = all('families').filter(f => f.tree !== undefined); if (!old.length) return;
+  let C = copyOf(all('couples')); const ops = [];
+  for (const { tree, ...f } of old) {
+    ops.push({ in: 'families', put: { ...f, oldTree: tree } });
+    const [g, p, k, gk] = Object.keys(OLD_ROWS).map(r => (Array.isArray(tree?.[r]) ? tree[r] : []).filter(id => data.people.has(id)));
+    const link = (who, kids) => { const next = tidy([...copyOf(C), couple(who, kids.filter(x => !upOf(C, x)))]); if (!loops(next)) C = next; };
+    if (p.length === 1 || p.length === 2) link(p, k);
+    if (p.length === 1 && (g.length === 1 || g.length === 2)) link(g, p);
+    if (k.length === 1 && gk.length) link(k, gk);
+  }
+  await commit([...ops, ...C.map(put => ({ in: 'couples', put }))]);
+}
+
+/* ---------- family tree: the menus ---------- */
 const closeDlg = () => { const d = $('#dlg'); if (d.open) d.close(); };
-function openDlg(html) { const d = $('#dlg'); d.onclose = null; d.innerHTML = html + '<button class="btn wide" data-act="close-dlg">Cancel</button>'; d.showModal(); }
-function treeChoices(id, row, q) {
-  const f = data.families.get(id), on = new Set(ROWS.flatMap(([k]) => treeIds(f, k)));
-  const ps = q ? people().filter(p => !on.has(p.id) && matches(searchText(p), q)).slice(0, 30) : unplaced(f);
-  return ps.length ? listOf(ps.map(p => `<li><button class="row" data-act="tree-put" data-id="${id}" data-row="${row}" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(famOf(p) ? famName(famOf(p)) : 'No family')}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one matches that.' : 'Everyone in this family is already in the tree. Search to add someone else.'}</p>`;
+function openDlg(html) { const d = $('#dlg'); d.onclose = null; d.innerHTML = html + '<button class="btn wide" data-act="close-dlg">Cancel</button>'; if (!d.open) d.showModal(); d.scrollTop = 0; }
+let linking = null; // { p, how, u, q, ops }: the link being made right now
+function personMenu(id) {
+  const p = data.people.get(id), C = all('couples'), up = upOf(C, id), cs = couplesOf(C, id), other = c => c.who.find(x => x !== id), pairs = cs.filter(other);
+  const b = (how, label, u = '') => `<button class="btn wide" data-act="tree-add" data-p="${id}" data-how="${how}" data-u="${u}">${esc(label)}</button>`;
+  const info = [up?.who.length && 'Parents: ' + names(up.who), pairs.length && 'Partner: ' + pairs.map(c => names([other(c)])).join(', '), cs.some(c => c.kids.length) && 'Kids: ' + cs.flatMap(c => c.kids).map(firstName).join(', ')].filter(Boolean);
+  openDlg(`<h2>${esc(p.name)}</h2><p class="muted" style="white-space:pre-line">${esc([famOf(p) ? famName(famOf(p)) : 'No family', ...info].join('\n'))}</p><a class="btn main wide" href="#/person/${id}">Open ${esc(firstName(id))}'s page</a>
+    ${!up || up.who.length < 2 ? b('parent', up?.who.length ? 'Add the other parent' : 'Add a parent') : ''}${b('sib', 'Add a brother or sister')}${b('partner', pairs.length ? 'Add another partner' : 'Add a partner')}
+    ${pairs.map(c => b('child', 'Add a child with ' + firstName(other(c)), c.id)).join('')}${b('child', pairs.length ? 'Add a child with someone else' : 'Add a child')}
+    ${up || cs.length ? `<button class="btn bad wide" data-act="tree-cut" data-p="${id}">Undo a link</button>` : ''}`);
+}
+function cutMenu(id) {
+  const C = all('couples'), up = upOf(C, id), me = firstName(id), b = (how, label, u = '') => `<button class="btn bad wide" data-act="tree-do" data-p="${id}" data-how="${how}" data-u="${u}">${esc(label)}</button>`;
+  openDlg(`<h2>Undo a link</h2><p>Nobody gets deleted. This only changes the tree.</p>${up ? b('up', up.who.length ? `${me} is not a child of ${names(up.who)}` : `${me} is not a brother or sister here`) : ''}
+    ${couplesOf(C, id).filter(c => c.who.length === 2).map(c => b('part', `${firstName(c.who.find(x => x !== id))} is not ${me}'s partner` + (c.kids.length ? ` (kids stay with ${me})` : ''), c.id)).join('')}${b('all', `Take ${me} out of the tree`)}`);
+}
+function pickRelative(p, how, u) {
+  linking = { p, how, u }; const f = famOf(data.people.get(p)), me = firstName(p);
+  openDlg(`<h2>${esc({ parent: `Add ${me}'s parent`, sib: `Add ${me}'s brother or sister`, partner: `Add ${me}'s partner`, child: `Add ${me}'s child` }[how])}</h2><input class="search" type="search" id="linkq" placeholder="Search, or type a new name" aria-label="Search, or type a new name" autocomplete="off" autocapitalize="words" maxlength="200">
+    ${f ? `<label class="check"><input type="checkbox" id="linkfam" checked><span>If I make someone new, put them in the ${esc(famName(f))}</span></label>` : ''}<div id="linklist">${linkChoices('')}</div>`);
+}
+function linkChoices(q) {
+  const { p, how } = linking, C = all('couples'), me = data.people.get(p), up = upOf(C, p), linked = id => C.some(c => c.who.includes(id) || c.kids.includes(id));
+  const no = new Set([p, ...(how === 'parent' ? up?.who || [] : how === 'sib' ? [...(up?.kids || []), ...(up?.who || [])] : couplesOf(C, p).flatMap(c => [...c.who, ...c.kids]))]);
+  const old = famOf(me)?.oldTree || {}, row = id => OLD_ROWS[Object.keys(OLD_ROWS).find(k => old[k]?.includes?.(id))];
+  const ps = people().filter(x => !no.has(x.id) && (q ? matches(searchText(x), q) : me.familyId && x.familyId === me.familyId)).sort((a, b) => linked(a.id) - linked(b.id)).slice(0, 40);
+  return (q ? `<button class="btn main wide" style="margin:0 0 12px" data-act="tree-new">Make a new person: ${esc(q)}</button>` : '') +
+    (ps.length ? listOf(ps.map(x => `<li><button class="row" data-act="tree-pick" data-q="${x.id}">${pic(x)}<span><b>${esc(x.name)}</b><small>${esc(famOf(x) ? famName(famOf(x)) : 'No family')}</small><small>${esc(linked(x.id) ? 'In a tree' : row(x.id) ? 'Was in ' + row(x.id) : 'Not connected yet')}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one in the city matches that.' : 'Type a name to search the whole city or make someone new.'}</p>`);
+}
+const question = (title, text, btns) => openDlg(`<h2>${esc(title)}</h2><p>${esc(text)}</p>${btns.map(([v, l]) => `<button class="btn wide" data-act="tree-ans" data-v="${v}">${esc(l)}</button>`).join('')}`);
+function picked(q, name) {
+  const L = linking, C = all('couples'), me = data.people.get(L.p); L.ops = [];
+  if (name) { const p = { id: newId(), name, familyId: $('#linkfam')?.checked ? me.familyId : '', food: randomFood(), wealth: null }; q = p.id; L.ops.push({ in: 'people', put: p }); }
+  L.q = q; const up = upOf(C, L.p), qUp = upOf(C, q), n = name || data.people.get(q).name, pairs = couplesOf(C, q).filter(c => c.who.length === 2);
+  if (L.how === 'parent' && !up?.who.length && pairs.length) return question('Who is the other parent?', `${n} has a partner.`, [...pairs.map(c => [c.id, names(c.who.filter(x => x !== q))]), ['', 'Someone else, or not known']]);
+  if (L.how === 'partner') {
+    const alone = [L.p, q].flatMap(x => couplesOf(C, x).filter(c => c.who.length === 1));
+    if (alone.length) return question('Are they both the parents?', 'Kids: ' + alone.flatMap(c => c.kids).map(firstName).join(', '), [['yes', 'Yes, both are'], ['no', 'No, just partners']]);
+  }
+  const target = L.how === 'child' ? C.find(c => c.id === L.u) : up, joins = L.how === 'child' ? !target && qUp?.who.length === 1 : !up?.who.length;
+  if ((L.how === 'child' || L.how === 'sib') && qUp?.who.length && !joins) return question(`Move ${n}?`, `${n} is a child of ${names(qUp.who)} right now. This gives ${firstName(q)} different parents.`, [['yes', 'Move']]);
+  return answer('');
+}
+function answer(v) {
+  const { p, q, how, u, ops } = linking;
+  return saveLinks(C => {
+    const up = upOf(C, p), qUp = upOf(C, q), drop = c => { c.who = []; c.kids = []; };
+    if (how === 'parent') {
+      const t = v && C.find(c => c.id === v);
+      if (t && !up?.who.length) { t.kids.push(...(up?.kids || [p])); if (up) drop(up); }
+      else if (up) up.who.push(q);
+      else C.push(couple([q], [p]));
+    } else if (how === 'partner') {
+      if (v === 'yes') for (const c of [p, q].flatMap(x => couplesOf(C, x).filter(c => c.who.length === 1))) c.who = [p, q];
+      else C.push(couple([p, q], []));
+    } else if (how === 'child') {
+      let t = u && C.find(c => c.id === u);
+      if (!t && qUp?.who.length === 1) { qUp.who.push(p); return; }
+      if (!t) C.push(t = couple([p], []));
+      if (qUp && !qUp.who.length) { t.kids.push(...qUp.kids); drop(qUp); } else { cutKid(C, q); t.kids.push(q); }
+    } else if (!up && !qUp) C.push(couple([], [p, q]));
+    else if (!qUp) up.kids.push(q);
+    else if (!up) qUp.kids.push(p);
+    else if (!qUp.who.length) { up.kids.push(...qUp.kids); drop(qUp); }
+    else if (!up.who.length) { qUp.kids.push(...up.kids); drop(up); }
+    else { cutKid(C, q); up.kids.push(q); }
+  }, ops, p);
+}
+
+/* ---------- family tree: working out where everyone goes ---------- */
+const NW = 96, NH = 106, PG = 20, BG = 26;
+function layTree(ids, C, age) {
+  const up = new Map(), down = new Map(ids.map(i => [i, []]));
+  for (const c of C) { c.kids.forEach(k => up.set(k, c)); c.who.forEach(w => down.get(w).push(c)); }
+  // Which row: partners together, kids one below.
+  const row = new Map([[ids[0], 0]]), line = [ids[0]], put = (i, r) => { if (!row.has(i)) { row.set(i, r); line.push(i); } };
+  for (const i of line) {
+    const r = row.get(i), u = up.get(i);
+    if (u) { u.who.forEach(w => put(w, r - 1)); u.kids.forEach(k => put(k, r)); }
+    for (const c of down.get(i)) { c.who.forEach(w => put(w, r)); c.kids.forEach(k => put(k, r + 1)); }
+  }
+  for (let go = true; go;) {
+    go = false;
+    for (const c of C) if (c.who.length) {
+      const t = Math.max(...c.who.map(w => row.get(w)));
+      for (const w of c.who) if (row.get(w) < t) { row.set(w, t); go = true; }
+      for (const k of c.kids) if (row.get(k) <= t) { row.set(k, t + 1); go = true; }
+    }
+  }
+  const low = Math.min(...row.values());
+  // Blocks: partners side by side.
+  const home = new Map(), blocks = [], mates = i => down.get(i).flatMap(c => c.who.filter(w => w !== i));
+  for (const i of [...ids].sort((a, b) => mates(a).length - mates(b).length)) if (!home.has(i)) {
+    const b = { m: [], row: row.get(i) - low, x: 0 }, walk = x => { if (home.has(x)) return; home.set(x, b); b.m.push(x); mates(x).forEach(walk); };
+    walk(i); blocks.push(b); b.w = b.m.length * NW + (b.m.length - 1) * PG;
+  }
+  for (const b of blocks) { b.cs = [...new Set(b.m.flatMap(i => down.get(i)))].filter(c => c.kids.length); b.ups = b.m.filter(i => up.has(i)); }
+  const at = i => home.get(i).m.indexOf(i) * (NW + PG) + NW / 2, X = i => home.get(i).x + at(i);
+  // Where a couple's line to the kids starts, counted from the left edge of its block.
+  const from = c => c.who.length === 2 ? Math.max(...c.who.map(at)) - (NW + PG) / 2 : at(c.who[0]);
+  const anchor = c => c.who.length ? home.get(c.who[0]).x + from(c) : c.kids.reduce((s, k) => s + X(k), 0) / c.kids.length;
+  // The gap a couple's lines run through: the one just under the parents.
+  const under = c => c.who.length ? home.get(c.who[0]).row : Math.min(...c.kids.map(k => home.get(k).row)) - 1;
+  // First guess: walk the tree, keeping each side's relatives on that side.
+  const rows = [], seen = new Set(), older = (a, b) => (age(b) ?? -1) - (age(a) ?? -1);
+  const kin = i => { const u = up.get(i); if (u) u.who.length ? visit(home.get(u.who[0])) : u.kids.forEach(k => visit(home.get(k))); };
+  function visit(b) {
+    if (seen.has(b)) return; seen.add(b);
+    const mid = Math.ceil(b.m.length / 2);
+    b.m.slice(0, mid).forEach(kin);
+    (rows[b.row] ||= []).push(b);
+    for (const c of b.cs) [...c.kids].sort(older).forEach((k, n, ks) => { const kb = home.get(k); if (!seen.has(kb) && kb.m.length > 1 && kb.m.at(n === 0 && ks.length > 1 ? 0 : -1) === k) kb.m.reverse(); visit(kb); });
+    b.m.slice(mid).forEach(kin);
+  }
+  visit(home.get(ids[0])); blocks.forEach(visit);
+  for (let r = 0; r < rows.length; r++) rows[r] ||= [];
+  // Slide each row so everyone sits as close as possible to their parents and kids without overlapping.
+  function slide(list) {
+    const st = []; let cum = 0;
+    for (const b of list) {
+      let sum = 0, n = 0;
+      for (const i of b.ups) { const u = up.get(i); if (u.who.length || u.kids.length > 1) { sum += (u.who.length ? anchor(u) : u.kids.filter(k => k !== i).reduce((s, k) => s + X(k), 0) / (u.kids.length - 1)) - at(i); n++; } }
+      for (const c of b.cs) { const f = from(c); for (const k of c.kids) { sum += X(k) - f; n++; } }
+      let g = { v: (n ? sum / n : b.x) - cum, n: n || .01, bs: [[b, cum]] };
+      while (st.length && st.at(-1).v > g.v) { const h = st.pop(); g = { v: (h.v * h.n + g.v * g.n) / (h.n + g.n), n: h.n + g.n, bs: [...h.bs, ...g.bs] }; }
+      st.push(g); cum += b.w + BG;
+    }
+    for (const g of st) for (const [b, c] of g.bs) b.x = g.v + c;
+  }
+  const settle = n => { while (n--) { for (const l of rows) slide(l); for (let r = rows.length; r--;) slide(rows[r]); } };
+  const span = c => { const xs = [...c.kids.map(X), anchor(c)]; return [Math.min(...xs), Math.max(...xs)]; };
+  const gaps = new Map(); for (const c of C) if (c.kids.length) gaps.set(under(c), [...(gaps.get(under(c)) || []), c]);
+  const cost = () => {
+    let t = 0;
+    for (const g of gaps.values()) {
+      const s = g.map(span);
+      g.forEach((c, i) => { const a = anchor(c); for (const k of c.kids) t += Math.abs(X(k) - a); for (let j = 0; j < i; j++) if (s[i][0] < s[j][1] && s[j][0] < s[i][1]) t += 90; });
+    }
+    return t;
+  };
+  for (const l of rows) { let x = 0; for (const b of l) { b.x = x; x += b.w + BG; } }
+  settle(20);
+  // Then try swapping neighbours and flipping couples, keeping whatever makes the lines shorter.
+  let best = cost(); const stop = performance.now() + 500;
+  const attempt = act => { const old = blocks.map(b => b.x); act(); settle(3); const c = cost(); if (c < best - 1) { best = c; return true; } act(); blocks.forEach((b, i) => { b.x = old[i]; }); return false; };
+  search: for (let better = true, n = 0; better && n < 12; n++) {
+    better = false;
+    for (const l of rows) for (let i = 0; i < l.length; i++) {
+      if (performance.now() > stop) break search;
+      const b = l[i];
+      if (b.m.length > 1 && attempt(() => b.m.reverse())) better = true;
+      if (i + 1 < l.length && attempt(() => { [l[i], l[i + 1]] = [l[i + 1], l[i]]; })) better = true;
+    }
+  }
+  settle(30);
+  // Lines that would run over each other get their own height and colour.
+  const lane = new Map(), lanes = new Map();
+  for (const [r, g] of gaps) {
+    const ends = [];
+    for (const [c, s] of g.map(c => [c, span(c)]).sort((a, b) => a[1][0] - b[1][0])) { let n = ends.findIndex(e => e + 10 < s[0]); if (n < 0) n = ends.length; ends[n] = s[1]; lane.set(c, n); }
+    lanes.set(r, ends.length);
+  }
+  const ys = []; let y = lanes.has(-1) ? 24 + lanes.get(-1) * 11 : 0;
+  for (let r = 0; r < rows.length; r++) { ys[r] = y; y += NH + 46 + Math.max(0, (lanes.get(r) || 1) - 1) * 11; }
+  const left = Math.min(...blocks.map(b => b.x)), right = Math.max(...blocks.map(b => b.x + b.w));
+  const spots = new Map(ids.map(i => [i, [X(i) - left - NW / 2, ys[home.get(i).row]]]));
+  const wires = C.map(c => {
+    const ax = anchor(c) - left, r = under(c); let d = '', top;
+    if (c.who.length === 2) {
+      const [a, b] = c.who.map(w => X(w) - left).sort((p, q) => p - q), yy = ys[r] + 34;
+      // Partners who aren't next to each other get an arch over whoever is between them.
+      d += b - a < NW + PG + 1 ? `M${a} ${yy}H${b}` : `M${a} ${yy - 20}C${a + 20} ${yy - 62} ${b - 20} ${yy - 62} ${b} ${yy - 20}M${ax} ${yy}H${b}`;
+      top = yy;
+    } else top = ys[r] + NH - 2;
+    if (c.kids.length) {
+      const by = (r < 0 ? 0 : ys[r] + NH) + 14 + lane.get(c) * 11, xs = [...c.kids.map(k => X(k) - left), ax];
+      if (c.who.length) d += `M${ax} ${top}V${by}`;
+      d += `M${Math.min(...xs)} ${by}H${Math.max(...xs)}` + c.kids.map(k => `M${X(k) - left} ${by}V${ys[home.get(k).row] - 1}`).join('');
+    }
+    return [(lane.get(c) || 0) % 6, d];
+  });
+  return { spots, wires, w: right - left, h: ys.at(-1) + NH };
+}
+
+/* ---------- family tree: drawing ---------- */
+let drawn = { key: '', parts: [] }, spot = new Map(), treeSize = [0, 0];
+function allParts() {
+  const here = l => l.filter(i => data.people.has(i)), C = all('couples').map(c => ({ who: here(c.who), kids: here(c.kids) })).filter(c => c.who.length + c.kids.length > 1);
+  const key = JSON.stringify([C, C.flatMap(c => c.kids).map(k => data.people.get(k).age)]);
+  if (drawn.key === key) return drawn.parts;
+  const of = new Map(); for (const c of C) for (const i of [...c.who, ...c.kids]) of.set(i, [...(of.get(i) || []), c]);
+  const parts = [], seen = new Set();
+  for (const start of of.keys()) if (!seen.has(start)) {
+    const ids = [start], cs = new Set(); seen.add(start);
+    for (const i of ids) for (const c of of.get(i)) { cs.add(c); for (const j of [...c.who, ...c.kids]) if (!seen.has(j)) { seen.add(j); ids.push(j); } }
+    parts.push({ ids, ...layTree(ids, [...cs], i => data.people.get(i).age) });
+  }
+  drawn = { key, parts: parts.sort((a, b) => b.ids.length - a.ids.length) };
+  return drawn.parts;
+}
+function drawTree(f) {
+  const mine = f ? people().filter(p => p.familyId === f.id) : [], ours = new Set(mine.map(p => p.id));
+  const every = allParts(), parts = f ? every.filter(t => t.ids.some(i => ours.has(i))) : every, linked = new Set(every.flatMap(t => t.ids)), loose = mine.filter(p => !linked.has(p.id));
+  const wide = Math.max(340, ...parts.map(t => t.w), Math.sqrt(parts.reduce((s, t) => s + (t.w + 70) * (t.h + 70), 0)) * 1.1);
+  let x = 0, y = 0, tall = 0, W = 0, html = '', svg = ''; spot = new Map();
+  const node = (p, a, b) => { spot.set(p.id, [a, b, !f || ours.has(p.id)]); html += `<button class="tnode ${f && !ours.has(p.id) ? 'far' : ''}" data-act="tree-tap" data-p="${p.id}" style="left:${a.toFixed(1)}px;top:${b.toFixed(1)}px">${pic(p)}<b>${esc(p.name)}</b></button>`; };
+  for (const t of parts) {
+    if (x && x + t.w > wide) { x = 0; y += tall + 70; tall = 0; }
+    svg += `<g transform="translate(${x.toFixed(1)} ${y})">${t.wires.map(([n, d]) => `<path class="l${n}" d="${d.replace(/\d+\.\d+/g, m => (+m).toFixed(1))}"/>`).join('')}</g>`;
+    for (const [i, [a, b]] of t.spots) node(data.people.get(i), x + a, y + b);
+    W = Math.max(W, x + t.w); x += t.w + 70; tall = Math.max(tall, t.h);
+  }
+  if (parts.length) y += tall;
+  if (loose.length) {
+    if (parts.length) y += 50;
+    html += `<p style="left:0;top:${y}px">Not connected yet</p>`; y += 36;
+    const per = Math.max(3, Math.floor(Math.max(W, 340) / (NW + 14)));
+    loose.forEach((p, n) => { const a = (n % per) * (NW + 14); node(p, a, y + Math.floor(n / per) * (NH + 12)); W = Math.max(W, a + NW); });
+    y += Math.ceil(loose.length / per) * (NH + 12);
+  }
+  treeSize = [W, y];
+  return { n: spot.size, linked: spot.size - loose.length, others: [...spot.values()].some(s => !s[2]), html: `<svg width="${W}" height="${y}" aria-hidden="true">${svg}</svg>` + html };
+}
+
+/* ---------- family tree: moving around and zooming ---------- */
+// After a change, the person who was tapped stays in the same place on the screen.
+function holdTree(p) { const s = spot.get(p), v = ui.view; if (s && v) ui.hold = { p, x: v.x + s[0] * v.s, y: v.y + s[1] * v.s }; }
+function boxTree() {
+  const b = $('#treebox'); if (!b) return null;
+  b.style.top = $('header').offsetHeight + 'px'; b.style.bottom = $('#nav').offsetHeight + 'px'; return b;
+}
+function showTree() {
+  const b = $('#treebox'), v = ui.view; if (!b || !v) return;
+  const keep = (at, size, box) => Math.min(box - 70, Math.max(70 - size * v.s, at));
+  v.x = keep(v.x, treeSize[0], b.clientWidth); v.y = keep(v.y, treeSize[1], b.clientHeight);
+  $('#treein').style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.s})`;
+}
+function fitTree(family) {
+  const b = $('#treebox'), xs = [...spot.values()].filter(s => !family || s[2]); if (!b || !xs.length) return;
+  const l = Math.min(...xs.map(s => s[0])), r = Math.max(...xs.map(s => s[0])) + NW, t = Math.min(...xs.map(s => s[1])), m = Math.max(...xs.map(s => s[1])) + NH;
+  const W = b.clientWidth - 28, H = b.clientHeight - 156, s = Math.max(.02, Math.min(1.1, W / (r - l), H / (m - t)));
+  ui.view = { key: now, s, x: 14 + (W - (r - l) * s) / 2 - l * s, y: 82 + (H - (m - t) * s) / 2 - t * s }; showTree();
+}
+function zoomBy(k, cx, cy) {
+  const b = $('#treebox'), v = ui.view; if (!b || !v) return;
+  cx ??= b.clientWidth / 2; cy ??= b.clientHeight / 2;
+  const s = Math.min(3, Math.max(.02, v.s * k)); v.x = cx - (cx - v.x) * s / v.s; v.y = cy - (cy - v.y) * s / v.s; v.s = s; showTree();
+}
+function startTree(key) {
+  const b = boxTree(), hold = ui.hold; ui.hold = null; if (!b) return;
+  if (ui.view?.key !== key) { fitTree(false); if (ui.view.s < .4 && [...spot.values()].some(s => !s[2])) fitTree(true); }
+  else { const s = hold && spot.get(hold.p); if (s) { ui.view.x = hold.x - s[0] * ui.view.s; ui.view.y = hold.y - s[1] * ui.view.s; } showTree(); }
+  const on = new Map(); let moved = false, start;
+  const spotOf = e => { const r = b.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  b.addEventListener('pointerdown', e => { if (!on.size) { moved = false; start = spotOf(e); } on.set(e.pointerId, spotOf(e)); });
+  b.addEventListener('pointermove', e => {
+    if (!on.has(e.pointerId)) return;
+    const was = on.get(e.pointerId), at = spotOf(e);
+    if (!moved && on.size === 1 && Math.hypot(at[0] - start[0], at[1] - start[1]) < 8) return;
+    if (!moved) { moved = true; for (const id of on.keys()) try { b.setPointerCapture(id); } catch {} }
+    const others = [...on].filter(([id]) => id !== e.pointerId); on.set(e.pointerId, at);
+    if (!others.length) { ui.view.x += at[0] - was[0]; ui.view.y += at[1] - was[1]; return showTree(); }
+    const o = others[0][1], gap = p => Math.max(1, Math.hypot(p[0] - o[0], p[1] - o[1]));
+    ui.view.x += (at[0] - was[0]) / 2; ui.view.y += (at[1] - was[1]) / 2;
+    zoomBy(gap(at) / gap(was), (at[0] + o[0]) / 2, (at[1] + o[1]) / 2);
+  });
+  for (const k of ['pointerup', 'pointercancel']) b.addEventListener(k, e => on.delete(e.pointerId));
+  b.addEventListener('pointerleave', e => { if (!moved) on.delete(e.pointerId); });
+  // Letting go after a drag is not a tap.
+  b.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  b.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * .0015), ...spotOf(e)); }, { passive: false });
+  for (const k of ['gesturestart', 'dragstart']) b.addEventListener(k, e => e.preventDefault());
+  // Moving with a keyboard brings the focused person into view.
+  b.addEventListener('focusin', e => {
+    b.scrollLeft = b.scrollTop = 0; const s = spot.get(e.target.dataset.p), v = ui.view; if (!s || !e.target.matches(':focus-visible')) return;
+    const x = v.x + s[0] * v.s, y = v.y + s[1] * v.s; if (x < 0 || y < 0 || x > b.clientWidth - 60 || y > b.clientHeight - 60) { v.x += b.clientWidth / 2 - x; v.y += b.clientHeight / 2 - y; showTree(); }
+  });
 }
 
 /* ---------- owners and employees ---------- */
 function staffChoices(id, role, q) {
-  const w = data.workplaces.get(id), can = p => role === 'owner' ? p.id !== w.ownerId : !p.workIds?.includes(id);
-  const ps = people().filter(p => can(p) && (q ? matches(searchText(p), q) : role === 'owner' ? p.workIds?.includes(id) : !worksOf(p).length)), shown = ps.slice(0, 40);
-  return (shown.length ? listOf(shown.map(p => `<li><button class="row" data-act="staff-put" data-id="${id}" data-role="${role}" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc([p.job, worksOf(p).length ? 'Works at ' + worksOf(p).map(w => w.name).join(', ') : 'No workplace'].filter(Boolean).join(', '))}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one matches that.' : 'Search to find someone.'}</p>`) + (ps.length > 40 ? '<p class="muted">Search to see more people.</p>' : '');
+  const w = data.workplaces.get(id), can = p => role === 'student' ? p.schoolId !== id : role === 'owner' ? p.id !== w.ownerId : !p.workIds?.includes(id);
+  const ps = people().filter(p => can(p) && (q ? matches(searchText(p), q) : role === 'student' ? isYoung(p) && !schoolOf(p) : role === 'owner' ? p.workIds?.includes(id) : !worksOf(p).length)), shown = ps.slice(0, 40);
+  return (shown.length ? listOf(shown.map(p => `<li><button class="row" data-act="staff-put" data-id="${id}" data-role="${role}" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc((role === 'student' ? [p.age != null && 'Age ' + p.age, schoolOf(p) ? 'Goes to ' + schoolOf(p).name : 'No school yet'] : [p.job, worksOf(p).length ? 'Works at ' + worksOf(p).map(w => w.name).join(', ') : 'No workplace']).filter(Boolean).join(', '))}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one matches that.' : 'Search to find someone.'}</p>`) + (ps.length > 40 ? '<p class="muted">Search to see more people.</p>' : '');
 }
 async function saveStaff(k, rec, change) {
   const { sample, ...x } = rec;
@@ -585,7 +929,7 @@ const forms = {
   person(r) {
     const hv = r.homeType === 'vehicle' ? (r.homeId === r.vehicleId ? 'same' : r.homeId) : 'same';
     const vs = all('vehicles').sort(byName);
-    const hs = all('houses').sort((a, b) => houseName(a).replace(/^\S+ /, '').localeCompare(houseName(b).replace(/^\S+ /, '')) || houseSort(a, b));
+    const hs = all('houses').sort((a, b) => (a.nick ? 0 : 1) - (b.nick ? 0 : 1) || (a.nick || '').localeCompare(b.nick || '', undefined, { numeric: true, sensitivity: 'base' }) || houseName(a).replace(/^\S+ /, '').localeCompare(houseName(b).replace(/^\S+ /, '')) || houseSort(a, b));
     const radio = (v, l) => `<label><input type="radio" name="homeType" value="${v}" ${(r.homeType || '') === v ? 'checked' : ''}><span>${l}</span></label>`;
     return photoPick(r) + text('name', 'Name', r.name, 'autocapitalize="words"') +
       field('Family', `<select id="familyId" name="familyId"><option value="">No family</option>${options(all('families').sort(byName), famName, r.familyId)}<option value="new">+ New family</option></select>`, 'familyId') +
@@ -593,12 +937,14 @@ const forms = {
       text('age', 'Age', r.age ?? '', 'inputmode="numeric" placeholder="Like 34"') +
       '<p class="muted" style="margin:-12px 0 0">This picks Child, Teen, Adult or Senior for you in Tags.</p>' +
       text('job', 'Job', r.job, 'list="jobs"') + `<datalist id="jobs">${known('job')}</datalist>` +
+      field('Place of education (can be blank)', `<select id="schoolId" name="schoolId"><option value="">None</option>${options(all('workplaces').filter(w => w.school).sort(byName), w => w.name, r.schoolId)}<option value="new">+ New place of education</option>${all('workplaces').some(w => !w.school) ? `<optgroup label="Make a workplace a school too">${options(all('workplaces').filter(w => !w.school).sort(byName), w => w.name, r.schoolId)}</optgroup>` : ''}</select>`, 'schoolId') +
+      `<div class="sub" data-when="schoolId=new">${text('newSchool', 'Name of the new place', '', 'autocapitalize="words" placeholder="Like Builder City School"')}</div>` +
       placeBox('works', 'Places they work', 'Pick a workplace', 'New workplace name', worksOf(r)) +
       placeBox('owns', 'Businesses they own', 'Pick a business', 'New business name', ownedBy(r.id)) +
       field('Vehicle they drive', `<select id="vehicleId" name="vehicleId"><option value="">None</option>${options(vs, vehName, r.vehicleId)}<option value="new">+ New vehicle</option></select>`, 'vehicleId') +
       `<div class="sub" data-when="vehicleId=new">${text('newVehicle', 'New vehicle name', '', 'placeholder="Like Blue pickup truck"')}${plateBox('newPlate', '')}</div>
       <fieldset><legend>Where they live</legend><div class="opts">${radio('', 'Not sure yet')}${radio('house', 'House')}${radio('vehicle', 'Vehicle')}${radio('work', 'At work')}${radio('none', 'No home')}</div>
-        <div class="sub" data-when="homeType=house">${field('House', `<select id="houseId" name="houseId"><option value="">Pick a house</option>${options(hs, houseName, r.homeId)}<option value="new">+ New house</option></select>`, 'houseId')}
+        <div class="sub" data-when="homeType=house">${field('House', `<select id="houseId" name="houseId"><option value="">Pick a house</option>${options(hs, houseLabel, r.homeId)}<option value="new">+ New house</option></select>`, 'houseId')}
           <div class="sub" data-when="houseId=new">${streetPick('')}${text('number', 'House number (can be blank)', '')}${descBox('')}</div></div>
         <div class="sub" data-when="homeType=vehicle">${field('Which vehicle', `<select id="homeVehicle" name="homeVehicle"><option value="same">Default</option>${options(vs.filter(v => v.id !== r.vehicleId || hv === v.id), vehName, hv)}</select>`, 'homeVehicle')}<p class="muted" data-when="homeVehicle=same" style="margin:0">Default means the same as the vehicle they drive.</p></div>
         <div class="sub" data-when="homeType=work">${field('Which workplace', `<select id="homeWork" name="homeWork"><option value="same">Default</option>${options(all('workplaces').sort(byName), w => w.name, r.homeType === 'work' && r.homeId !== r.workIds?.[0] ? r.homeId : '')}</select>`, 'homeWork')}<p class="muted" data-when="homeWork=same" style="margin:0">Default means the first place they work.</p></div></fieldset>` +
@@ -607,7 +953,7 @@ const forms = {
       field('Favourite food', `<div class="pair"><input id="food" name="food" value="${esc(r.food)}" maxlength="200" autocomplete="off"><button type="button" class="btn" data-act="roll">Random</button></div>`, 'food') + notesBox(r.notes);
   },
   family: r => photoPick(r) + text('name', 'Family name', r.name, 'autocapitalize="words" placeholder="Like Baker"') + text('wealth', 'Family wealth in dollars', r.wealth ?? '', 'inputmode="decimal" placeholder="Like 5000"') + notesBox(r.notes),
-  workplace: r => photoPick(r) + text('name', 'Workplace name', r.name, 'autocapitalize="words" placeholder="Like City Hospital"') + streetPick(r.streetId) + text('number', 'Building number (can be blank)', r.number) + descBox(r.desc, 'Description of workplace', 'Like Three floors with a helicopter pad') + notesBox(r.notes),
+  workplace: r => photoPick(r) + text('name', 'Workplace name', r.name, 'autocapitalize="words" placeholder="Like City Hospital"') + streetPick(r.streetId) + text('number', 'Building number (can be blank)', r.number) + descBox(r.desc, 'Description of workplace', 'Like Three floors with a helicopter pad') + `<label class="check"><input type="checkbox" name="school" ${r.school ? 'checked' : ''}><span>This is a place of education (it has students)</span></label>` + notesBox(r.notes),
   house: r => photoPick(r) + streetPick(r.streetId) + text('number', 'House number (can be blank)', r.number) + descBox(r.desc) + text('nick', 'Nickname (can be blank)', r.nick, 'placeholder="Like The big brick house"') + ownerPick(r.ownerId) + notesBox(r.notes),
   vehicle: r => photoPick(r) + text('name', 'Vehicle name', r.name, 'placeholder="Like Blue pickup truck"') + plateBox('plate', r.plate) + ownerPick(r.ownerId) + notesBox(r.notes),
   street: r => text('name', 'Street name', r.name, 'autocapitalize="words"')
@@ -619,6 +965,7 @@ function openForm(kind, id, query) {
   if (!old && kind === 'person') {
     rec.food = randomFood();
     if (query.get('work')) rec.workIds = [query.get('work')];
+    if (query.get('school')) rec.schoolId = query.get('school');
     if (query.get('family')) rec.familyId = query.get('family');
     if (query.get('house')) Object.assign(rec, { homeType: 'house', homeId: query.get('house') });
   }
@@ -664,16 +1011,18 @@ function build(kind, rec, v) {
     const place = o => {
       if (!o.startsWith('new:')) return data.workplaces.has(o) ? o : '';
       const name = o.slice(4);
-      return ops.find(x => x.in === 'workplaces' && same(x.put.name, name))?.put.id || add('workplaces', { name });
+      return findWork(name)?.id || ops.find(x => x.in === 'workplaces' && same(x.put.name, name))?.put.id || add('workplaces', { name });
     };
     rec.workIds = [...new Set(pickedPlaces('works', rec.id).map(place))].filter(Boolean);
     const owns = new Set(pickedPlaces('owns', rec.id).map(place).filter(Boolean));
-    for (const w of ownedBy(rec.id)) if (!owns.has(w.id)) { const { sample, ...x } = w; ops.push({ in: 'workplaces', put: { ...x, ownerId: '' } }); }
-    for (const id of owns) {
-      const fresh = ops.find(x => x.in === 'workplaces' && x.put.id === id), w = data.workplaces.get(id);
-      if (fresh) fresh.put.ownerId = rec.id;
-      else if (w.ownerId !== rec.id) { const { sample, ...x } = w; ops.push({ in: 'workplaces', put: { ...x, ownerId: rec.id } }); }
-    }
+    const touch = (id, change) => {
+      const o = ops.find(x => x.in === 'workplaces' && x.put.id === id), { sample, ...x } = data.workplaces.get(id) || {};
+      o ? Object.assign(o.put, change) : ops.push({ in: 'workplaces', put: { ...x, ...change } });
+    };
+    for (const w of ownedBy(rec.id)) if (!owns.has(w.id)) touch(w.id, { ownerId: '' });
+    for (const id of owns) if (data.workplaces.get(id)?.ownerId !== rec.id) touch(id, { ownerId: rec.id });
+    rec.schoolId = place(v('schoolId') === 'new' ? 'new:' + need(v('newSchool'), 'Type the name of the place of education.') : v('schoolId'));
+    if (rec.schoolId && !data.workplaces.get(rec.schoolId)?.school) touch(rec.schoolId, { school: true });
     if (!rec.familyId) rec.wealth = dollars();
     if (!/^\d{0,4}$/.test(v('age'))) throw new Oops('Age has to be a whole number, like 34.');
     rec.age = v('age') === '' ? null : Number(v('age'));
@@ -705,7 +1054,7 @@ function build(kind, rec, v) {
     if (kind === 'family') {
       rec.wealth = dollars();
     }
-    if (kind === 'workplace') { rec.streetId = v('streetId') ? street() : ''; rec.number = v('number'); rec.desc = v('desc'); }
+    if (kind === 'workplace') { rec.streetId = v('streetId') ? street() : ''; rec.number = v('number'); rec.desc = v('desc'); rec.school = v('school'); if (!rec.school && all('people').some(p => p.schoolId === rec.id)) throw new Oops('Students still go here. Move them to another school first.'); }
     if (kind === 'vehicle') { rec.plate = plate(v('plate')); rec.ownerId = v('ownerId'); }
     if (kind !== 'vehicle' && all(PLURAL[kind]).some(x => x.id !== rec.id && same(x.name, rec.name))) throw new Oops(`You already have a ${LABEL[kind] || kind} with that name.`);
     if (kind !== 'street' && kind !== 'group') rec.notes = v('notes');
@@ -760,10 +1109,12 @@ async function remove() {
       if (kind === 'family' && p.familyId === rec.id) { n.familyId = ''; }
       if (kind === 'vehicle' && p.vehicleId === rec.id) n.vehicleId = '';
       if (kind === 'workplace' && p.workIds?.includes(rec.id)) n.workIds = p.workIds.filter(x => x !== rec.id);
+      if (kind === 'workplace' && p.schoolId === rec.id) n.schoolId = '';
       if (['house', 'vehicle', 'work'].includes(p.homeType) && p.homeId === rec.id) { n.homeType = ''; n.homeId = ''; }
-      if (['familyId', 'vehicleId', 'homeId', 'workIds'].some(k => n[k] !== p[k])) ops.push({ in: 'people', put: n });
+      if (['familyId', 'vehicleId', 'homeId', 'workIds', 'schoolId'].some(k => n[k] !== p[k])) ops.push({ in: 'people', put: n });
     }
   }
+  if (kind === 'person') ops.push(...linkOps(C => dropPerson(C, rec.id)));
   if (kind === 'person') for (const w of ownedBy(rec.id)) ops.push({ in: 'workplaces', put: { ...w, ownerId: '' } });
   if (kind === 'family') for (const k of ['houses', 'vehicles']) for (const x of data[k].values()) if (x.ownerId === rec.id) ops.push({ in: k, put: { ...x, ownerId: '' } });
   if (!await ask(`Delete ${name}?`, text, 'Delete', true)) return;
@@ -787,7 +1138,7 @@ async function shrink(file) {
 /* ---------- backup ---------- */
 let backupFile;
 async function makeBackup() {
-  const out = { app: 'builder-city', version: 5, made: new Date().toISOString() };
+  const out = { app: 'builder-city', version: 6, made: new Date().toISOString() };
   for (const s of STORES) out[s] = await wait(idb.transaction(s).objectStore(s).getAll());
   backupFile = new File([JSON.stringify(out)], `builder-city-${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
   $('#backup').innerHTML = `<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
@@ -808,13 +1159,15 @@ async function restore(file) {
     b = JSON.parse(await file.text());
     const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
     const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
-    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5].includes(b.version)) throw 0;
+    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6].includes(b.version)) throw 0;
     if (b.version === 1) Object.assign(b, starterTags());
     if (b.version < 4) b.workplaces = [];
-    for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && [x.tagIds, x.workIds].every(l => l === undefined || Array.isArray(l)) && (['photos', 'houses'].includes(s) || typeof x.name === 'string'))) throw 0;
+    if (b.version < 6) b.couples = [];
+    if (!Array.isArray(b.couples) || !b.couples.every(c => [c?.who, c?.kids].every(l => Array.isArray(l) && l.every(x => typeof x === 'string')) && c.who.length <= 2)) throw 0;
+    for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && [x.tagIds, x.workIds].every(l => l === undefined || Array.isArray(l)) && (['photos', 'houses', 'couples'].includes(s) || typeof x.name === 'string'))) throw 0;
   } catch { toast("That isn't a Builder City backup."); return; }
   if (!await ask('Load this backup?', `It has ${count(b.people.length, 'citizen', 'citizens')}. It will replace everything in the app right now.`, 'Replace with backup', true)) return;
-  try { await commit(STORES.flatMap(s => b[s].map(x => ({ in: s, put: x }))), true); await moveWealth(); await moveWork(); toast('Backup loaded'); } catch (e) { console.error(e); toast("That didn't load. Nothing was changed."); }
+  try { await commit(STORES.flatMap(s => b[s].map(x => ({ in: s, put: x }))), true); await moveWealth(); await moveWork(); await moveTree(); toast('Backup loaded'); } catch (e) { console.error(e); toast("That didn't load. Nothing was changed."); }
   render();
 }
 
@@ -827,15 +1180,18 @@ async function addSamples() {
   const [truck, van, cruiser, bike] = [['Blue pickup truck', 'BRK 123'], ['Old camper van', 'ROAD 1'], ['Police cruiser 7', 'PD 007'], ['Red bicycle', '']].map(([name, plate]) => add('vehicles', { name, plate }));
   const H = id => ({ homeType: 'house', homeId: id });
   const P = (name, familyId, job, workplace, home, vehicleId, food, notes = '') => add('people', { name, familyId, job, workplace, homeType: '', homeId: '', ...home, vehicleId, food, notes });
-  P('Tom Baker', baker, 'Baker', 'Main Street Bakery', H(h1), truck, 'Cinnamon rolls', 'Opens the shop at 5 every morning.');
-  P('Rosa Baker', baker, 'Doctor', 'City Hospital', H(h1), '', 'Sushi');
-  P('Max Baker', baker, 'Student', 'Builder City School', H(h1), bike, 'Pizza', 'Saving up for a skateboard.');
-  P('Linh Nguyen', nguyen, 'Police officer', 'Police Station', H(h2), cruiser, 'Dumplings');
-  P('Danny Nguyen', nguyen, 'Train driver', 'Central Station', H(h2), '', 'Tacos');
-  P('Walter Stone', stone, 'Fisher', 'Harbor Docks', H(h3), '', 'Fish and chips');
-  P('June Stone', stone, 'Firefighter', 'Fire Station', { homeType: 'work' }, '', 'Chili', 'Sleeps at the station.');
+  const tom = P('Tom Baker', baker, 'Baker', 'Main Street Bakery', H(h1), truck, 'Cinnamon rolls', 'Opens the shop at 5 every morning.');
+  const rosa = P('Rosa Baker', baker, 'Doctor', 'City Hospital', H(h1), '', 'Sushi');
+  const max = P('Max Baker', baker, 'Student', '', H(h1), bike, 'Pizza', 'Saving up for a skateboard.');
+  const linh = P('Linh Nguyen', nguyen, 'Police officer', 'Police Station', H(h2), cruiser, 'Dumplings');
+  const danny = P('Danny Nguyen', nguyen, 'Train driver', 'Central Station', H(h2), '', 'Tacos');
+  const walter = P('Walter Stone', stone, 'Fisher', 'Harbor Docks', H(h3), '', 'Fish and chips');
+  const june = P('June Stone', stone, 'Firefighter', 'Fire Station', { homeType: 'work' }, '', 'Chili', 'Sleeps at the station.');
   P('Gus Miller', '', 'Musician', 'Town Square', { homeType: 'vehicle', homeId: van }, van, 'Nachos', 'Lives in the camper van and loves it.');
   P('Pip Carter', '', '', '', { homeType: 'none' }, '', 'Apple pie');
+  const school = add('workplaces', { name: 'Builder City School', school: true });
+  for (const o of ops) if (o.put.id === max) o.put.schoolId = school;
+  for (const c of [couple([tom, rosa], [max]), couple([walter], [rosa, june]), couple([linh, danny], [])]) ops.push({ in: 'couples', put: c });
   for (const o of ops) if (o.put.name === 'Gus Miller') o.put.wealth = 900; else if (o.put.name === 'Pip Carter') o.put.wealth = 12;
   const A = { 'Tom Baker': 41, 'Rosa Baker': 39, 'Max Baker': 10, 'Linh Nguyen': 33, 'Danny Nguyen': 35, 'Walter Stone': 68, 'June Stone': 29, 'Gus Miller': 45 };
   for (const o of ops) if (o.in === 'people' && A[o.put.name]) o.put.age = A[o.put.name];
@@ -847,9 +1203,10 @@ async function clearSamples() {
   if (!await ask('Clear the pretend citizens?', 'Anything you added or changed yourself will stay.', 'Clear them', true)) return;
   const keep = all('people').filter(p => !p.sample), gone = (k, used) => all(k).filter(x => x.sample && !used.has(x.id));
   const hs = gone('houses', new Set(keep.map(p => p.homeId))), goneH = new Set(hs.map(h => h.id));
-  const ws = gone('workplaces', new Set(keep.flatMap(p => [...(p.workIds || []), p.homeId]))), goneW = new Set(ws.map(w => w.id));
+  const ws = gone('workplaces', new Set(keep.flatMap(p => [...(p.workIds || []), p.homeId, p.schoolId]))), goneW = new Set(ws.map(w => w.id));
   const drop = { workplaces: ws, people: all('people').filter(p => p.sample), houses: hs, families: gone('families', new Set([...keep.map(p => p.familyId), ...[...all('houses'), ...all('vehicles')].filter(x => !x.sample).map(x => x.ownerId)])), vehicles: gone('vehicles', new Set(keep.flatMap(p => [p.vehicleId, p.homeId]))), streets: gone('streets', new Set([...all('houses').filter(h => !goneH.has(h.id)), ...all('workplaces').filter(w => !goneW.has(w.id))].map(h => h.streetId))) };
   const ops = Object.entries(drop).flatMap(([k, xs]) => xs.map(x => ({ in: k, del: x.id })));
+  ops.push(...linkOps(C => drop.people.forEach(p => dropPerson(C, p.id))));
   // Anything still in use belongs to the user's city now.
   for (const k of KINDS) for (const x of data[k].values()) if (x.sample && !drop[k].includes(x)) { const { sample, ...rest } = x; ops.push({ in: k, put: rest }); }
   try { await commit(ops); toast('Pretend citizens cleared'); } catch (e) { console.error(e); toast("That didn't work. Try again."); }
@@ -865,8 +1222,8 @@ const PARENT = { people: 'people', person: 'people', families: 'families', famil
 function render() {
   const hash = location.hash || '#/people', [path, qs] = hash.slice(2).split('?'), [a, b, c] = path.split('/');
   if (trail.at(-2) === hash) trail.pop(); else if (trail.at(-1) !== hash) trail.push(hash);
-  form = null; if (a !== 'tree') ui.tree = '';
-  const was = $('.tree'), middle = !was || Math.abs(was.scrollLeft - (was.scrollWidth - was.clientWidth) / 2) < 4, wasAt = was?.scrollLeft, isForm = a === 'new' || a === 'edit', isTab = ['people', 'families', 'homes', 'vehicles', 'workplaces', 'more'].includes(a);
+  form = null;
+  const isForm = a === 'new' || a === 'edit', isTab = ['people', 'families', 'homes', 'vehicles', 'workplaces', 'more'].includes(a);
   $('#nav').hidden = isForm;
   document.querySelectorAll('#nav a').forEach(l => l.getAttribute('href') === '#/' + PARENT[a] ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'));
   $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' : isTab ? '<span class="brand">Builder City</span>'
@@ -875,7 +1232,7 @@ function render() {
   else $('#main').innerHTML = Object.hasOwn(pages, a) ? pages[a](b) : missing();
   const moved = now !== hash; now = hash;
   if (moved) closeDlg();
-  const tr = $('.tree'); if (tr) tr.scrollLeft = moved || middle ? (tr.scrollWidth - tr.clientWidth) / 2 : wasAt;
+  startTree(hash);
   if (moved) { scrollTo(0, isForm ? 0 : scrolls[hash] || 0); $('#main').focus({ preventScroll: true }); }
   fillPhotos(hash); if (a === 'more') offlineStatus();
 }
@@ -896,23 +1253,25 @@ const acts = {
   'close-dlg': closeDlg,
   'add-place'(el) { const inp = el.previousElementSibling, name = inp.value.trim(); if (name) { inp.value = ''; return addPlace(inp.dataset.newplace, findWork(name), name); } },
   'staff-add'({ dataset: { id, role } }) {
-    openDlg(`<h2>${role === 'owner' ? 'Pick the owner' : 'Add an employee'}</h2><input class="search" type="search" id="staffq" data-id="${id}" data-role="${role}" placeholder="Search the whole city" aria-label="Search the whole city" autocomplete="off"><div id="stafflist">${staffChoices(id, role, '')}</div>${role === 'employee' ? `<a class="btn wide" href="#/new/person?work=${id}">Make a new person</a>` : data.people.has(data.workplaces.get(id).ownerId) ? `<button class="btn bad wide" data-act="owner-none" data-id="${id}">Remove the owner</button>` : ''}`);
+    openDlg(`<h2>${{ owner: 'Pick the owner', student: 'Add a student' }[role] || 'Add an employee'}</h2><input class="search" type="search" id="staffq" data-id="${id}" data-role="${role}" placeholder="Search the whole city" aria-label="Search the whole city" autocomplete="off"><div id="stafflist">${staffChoices(id, role, '')}</div>${role !== 'owner' ? `<a class="btn wide" href="#/new/person?${role === 'student' ? 'school' : 'work'}=${id}">Make a new person</a>` : data.people.has(data.workplaces.get(id).ownerId) ? `<button class="btn bad wide" data-act="owner-none" data-id="${id}">Remove the owner</button>` : ''}`);
   },
-  'staff-put': ({ dataset: d }) => d.role === 'owner' ? saveStaff('workplaces', data.workplaces.get(d.id), { ownerId: d.p }) : saveStaff('people', data.people.get(d.p), { workIds: [...(data.people.get(d.p).workIds || []), d.id] }),
+  'staff-put': ({ dataset: d }) => d.role === 'owner' ? saveStaff('workplaces', data.workplaces.get(d.id), { ownerId: d.p }) : d.role === 'student' ? saveStaff('people', data.people.get(d.p), { schoolId: d.id }) : saveStaff('people', data.people.get(d.p), { workIds: [...(data.people.get(d.p).workIds || []), d.id] }),
   'owner-none': ({ dataset: d }) => saveStaff('workplaces', data.workplaces.get(d.id), { ownerId: '' }),
-  'tree-edit'(el) { ui.tree = ui.tree === el.dataset.id ? '' : el.dataset.id; render(); },
-  'tree-add'(el) {
-    const { id, row } = el.dataset;
-    openDlg(`<h2>Add to ${ROWS.find(r => r[0] === row)[1]}</h2><input class="search" type="search" id="treeq" data-id="${id}" data-row="${row}" placeholder="Search the whole city" aria-label="Search the whole city" autocomplete="off"><div id="treelist">${treeChoices(id, row, '')}</div>`);
+  prime({ dataset: { id, what } }) {
+    const pr = primary(data.families.get(id)), xs = pr[what === 'home' ? 'homes' : 'vehicles'];
+    openDlg(`<h2>Pick the primary ${what}</h2>${listOf(xs.map(o => `<li><button class="row" data-act="prime-put" data-id="${id}" data-what="${what}" data-x="${o.x.id}">${pic({ thumb: o.x.thumb, name: o.name })}<span><b>${esc(o.name)}${o === pr[what] ? '<span class="badge">Primary</span>' : ''}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span></button></li>`))}`);
   },
-  'tree-put': ({ dataset: d }) => saveTree(d.id, t => { takeOut(t, d.p); t[d.row].push(d.p); }),
-  'tree-out': ({ dataset: d }) => saveTree(d.id, t => takeOut(t, d.p)),
-  'tree-slide': ({ dataset: d }) => saveTree(d.id, t => { const a = t[d.row], i = a.indexOf(d.p), j = i + Number(d.by); [a[i], a[j]] = [a[j], a[i]]; }),
-  'tree-fill': ({ dataset: d }) => saveTree(d.id, t => unplaced(data.families.get(d.id)).forEach(p => stage(p) && t[stage(p)].push(p.id))),
-  'tree-person'({ dataset: d }) {
-    const ids = treeRow(data.families.get(d.id), d.row).map(p => p.id), i = ids.indexOf(d.p), at = `data-id="${d.id}" data-p="${d.p}"`;
-    openDlg(`<h2>${esc(data.people.get(d.p).name)}</h2>${i > 0 ? `<button class="btn wide" data-act="tree-slide" ${at} data-row="${d.row}" data-by="-1">Move left</button>` : ''}${i < ids.length - 1 ? `<button class="btn wide" data-act="tree-slide" ${at} data-row="${d.row}" data-by="1">Move right</button>` : ''}${ROWS.filter(r => r[0] !== d.row).map(r => `<button class="btn wide" data-act="tree-put" ${at} data-row="${r[0]}">Move to ${r[1]}</button>`).join('')}<button class="btn bad wide" data-act="tree-out" ${at}>Take out of the tree</button>`);
-  },
+  'prime-put': ({ dataset: d }) => saveStaff('families', data.families.get(d.id), { [d.what === 'home' ? 'mainHome' : 'mainVehicle']: d.x }),
+  'tree-tap': ({ dataset: d }) => personMenu(d.p),
+  'tree-cut': ({ dataset: d }) => cutMenu(d.p),
+  'tree-add': ({ dataset: d }) => pickRelative(d.p, d.how, d.u),
+  'tree-pick': ({ dataset: d }) => picked(d.q),
+  'tree-new'() { const name = $('#linkq').value.trim(); if (name) return picked('', name); },
+  'tree-ans': ({ dataset: d }) => answer(d.v),
+  'tree-do': ({ dataset: d }) => saveLinks(C => d.how === 'all' ? dropPerson(C, d.p) : d.how === 'up' ? cutKid(C, d.p) : cutPartner(C, d.u, d.p), [], d.p),
+  'tree-quick'({ dataset: d }) { const c = quickLink(data.families.get(d.id)); if (c) { ui.view = null; return saveLinks(C => C.push(c)); } },
+  zoom: ({ dataset: d }) => zoomBy(Number(d.by)),
+  'zoom-all': () => fitTree(false), 'zoom-fam': () => fitTree(true),
   back: goBack, cancel: leaveForm, delete: remove, backup: makeBackup, 'save-backup': saveBackup, 'clear-samples': clearSamples,
   async 'add-samples'(el) { el.disabled = true; try { await addSamples(); await tagOldAges(); await moveWork(); toast('Pretend citizens added'); } catch (e) { console.error(e); toast("That didn't work. Try again."); } render(); },
   filter(el) { ui.filter = el.dataset.v; document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el)); $('#results').innerHTML = peopleResults(); },
@@ -925,7 +1284,7 @@ const acts = {
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) acts[el.dataset.act](el); });
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { ui.q = e.target.value; $('#results').innerHTML = peopleResults(); }
-  if (e.target.id === 'treeq') $('#treelist').innerHTML = treeChoices(e.target.dataset.id, e.target.dataset.row, e.target.value.trim());
+  if (e.target.id === 'linkq') $('#linklist').innerHTML = linkChoices(e.target.value.trim());
   if (e.target.id === 'tagpick') { ui.tag = e.target.value; $('#results').innerHTML = peopleResults(); }
   if (e.target.name === 'tag') showPicked(e.target.closest('details'));
   if (e.target.id === 'age') ageTyped(e.target.value);
@@ -951,13 +1310,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.ma
 document.addEventListener('submit', e => { e.preventDefault(); save(e.submitter?.value === 'again'); });
 addEventListener('scroll', () => { if (now === (location.hash || '#/people')) scrolls[now] = scrollY; }, { passive: true });
 addEventListener('hashchange', render);
+addEventListener('resize', () => { if (boxTree()) showTree(); });
 addEventListener('beforeunload', e => { if (form?.dirty) e.preventDefault(); });
 history.scrollRestoration = 'manual';
 
 (async () => {
   try {
     await openDb();
-    await tagOldAges(); await moveWealth(); await moveWork();
+    await tagOldAges(); await moveWealth(); await moveWork(); await moveTree();
     render();
     navigator.storage?.persist?.();
   } catch (e) { console.error(e); $('#main').innerHTML = empty("The app couldn't open its saved records. Close it and try again. If you're in a private tab, use a normal one."); }
