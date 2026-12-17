@@ -162,6 +162,46 @@ a.chip { display: inline-flex; align-items: center; color: var(--link); text-dec
 dialog { border: 0; border-radius: 16px; padding: 22px; width: min(380px, calc(100vw - 32px)); background: var(--card); color: var(--ink); }
 dialog::backdrop { background: rgba(0,0,0,.5); }
 dialog h2 { margin: 0 0 8px; font-size: 19px; }
+.field input[type=color] { padding: 4px; height: 48px; }
+.site { --muted: color-mix(in srgb, var(--sink) 68%, var(--sbg)); --link: var(--sink); --ink: var(--sink); --soft: color-mix(in srgb, var(--sink) 9%, var(--sbg)); --card: color-mix(in srgb, var(--sink) 5%, var(--sbg)); --line: color-mix(in srgb, var(--sink) 16%, var(--sbg));
+  margin: -20px -16px calc(-100px - env(safe-area-inset-bottom)); padding: 16px 16px calc(120px + env(safe-area-inset-bottom)); min-height: 100vh; background-color: var(--sbg); color: var(--sink); }
+.site h1, .site h2 { color: var(--sink); }
+.site-top { text-align: center; padding: 20px 14px 22px; border-radius: 16px; background: var(--sacc); color: var(--son); margin-bottom: 16px; }
+.site .site-top h1 { color: var(--son); font-size: 30px; }
+.site-icon { display: inline-grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; border: 2px solid currentColor; margin-bottom: 8px; }
+.site-icon svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.site-tag { margin: 6px 0 0; font-size: 17px; }
+.site-hours { display: inline-block; margin: 12px 0 0; padding: 3px 12px; border-radius: 12px; background: rgba(0,0,0,.2); font-size: 14px; }
+.site h2 { font-size: 21px; margin: 24px 0 10px; }
+.site-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.site-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.site-list b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.site-price { flex: none; font-weight: 700; padding: 1px 10px; border-radius: 8px; background: var(--sacc); color: var(--son); }
+.site-list small { flex-basis: 100%; color: var(--muted); font-size: 14px; }
+.site-addr { margin: 18px 0 0; text-align: center; color: var(--muted); }
+.site-behind { margin: 30px 0 0; padding-top: 14px; border-top: 2px solid var(--line); font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.font-serif { font-family: Georgia, "Times New Roman", serif; }
+.font-bold h1, .font-bold h2 { font-weight: 900; text-transform: uppercase; letter-spacing: .02em; }
+.font-round { font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", sans-serif; }
+.font-tall h1, .font-tall h2, .font-tall .site-price { font-family: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", sans-serif; font-stretch: condensed; text-transform: uppercase; letter-spacing: .07em; }
+.font-fancy h1, .font-fancy h2, .font-fancy .site-tag { font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+.look-restaurant .site-top { outline: 2px solid var(--son); outline-offset: -9px; }
+.look-restaurant .site-list li { background: none; border: 0; border-bottom: 2px dotted var(--line); border-radius: 0; }
+.look-fastfood .site-top { border-radius: 26px 26px 50% 50% / 26px 26px 22px 22px; padding-bottom: 30px; }
+.look-fastfood .site-price { font-size: 18px; border-radius: 20px; }
+.look-toys { background-image: radial-gradient(circle at 12% 18%, #ffd23f 0 6px, transparent 7px), radial-gradient(circle at 82% 8%, #3bceac 0 8px, transparent 9px), radial-gradient(circle at 64% 62%, #5aa9e6 0 5px, transparent 6px), radial-gradient(circle at 30% 82%, #ff8c42 0 7px, transparent 8px); background-size: 200px 200px; }
+.look-toys .site-top, .look-toys .site-list li { border-radius: 22px; }
+.look-gas .site-top { background: repeating-linear-gradient(135deg, var(--sacc) 0 18px, color-mix(in srgb, var(--sacc) 82%, #000) 18px 36px); }
+.look-gas .site-price { font-family: ui-monospace, Consolas, monospace; font-size: 20px; background: #000; color: #ffb347; letter-spacing: .05em; }
+.look-police .site-top, .look-fire .site-top { padding-bottom: 32px; background: linear-gradient(var(--sacc), var(--sacc)) top / 100% calc(100% - 12px) no-repeat, var(--stripe) bottom / 100% 12px no-repeat; }
+.look-police { --stripe: repeating-linear-gradient(90deg, #ffffff 0 14px, #c9a227 14px 28px); }
+.look-fire { --stripe: repeating-linear-gradient(135deg, #ffcc00 0 12px, #222222 12px 24px); }
+.look-hospital .site-list li { border-left: 5px solid var(--sacc); }
+.look-museum .site-top, .look-museum .site-list li { border-radius: 2px; }
+.look-museum .site-top h1 { text-transform: uppercase; letter-spacing: .12em; }
+.look-museum .site-list li { background: none; border: 4px double var(--line); }
+.look-jazz .site-top { background: radial-gradient(circle at 50% 0, color-mix(in srgb, var(--sacc) 35%, var(--sbg)), var(--sbg) 75%); color: var(--sacc); border: 1px solid var(--sacc); }
+.look-jazz .site-top h1 { color: var(--sacc); }
 #toast { position: fixed; z-index: 9; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 10px; opacity: 0; pointer-events: none; transition: opacity .2s; width: max-content; max-width: calc(100vw - 32px); }
 #toast.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
@@ -391,12 +431,12 @@ const pages = {
     const w = data.workplaces.get(id); if (!w) return missing();
     const bosses = ownersOf(w), staff = people().filter(p => p.workIds?.includes(id) && !bosses.includes(p)), live = people().filter(p => p.homeType === 'work' && p.homeId === id), pupils = people().filter(p => p.schoolId === id), cars = carsAt(id);
     const btn = (role, label) => `<button class="btn wide" style="margin-top:14px" data-act="staff-add" data-id="${id}" data-role="${role}">${label}</button>`, n = x => x ? ` (${x})` : '';
-    return `${w.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(w.name)}</h1><p class="muted">${esc([USES[useOf(w)] + ' property', workAddr(w)].filter(Boolean).join(', '))}</p>${w.desc ? `<p style="white-space:pre-line">${esc(w.desc)}</p>` : ''}
+    return siteWrap(w, `${siteHead(w)}
       <h2>${w.manyOwners || bosses.length > 1 ? 'Owners' + n(bosses.length) : 'Owner'}</h2>${bosses.length ? faces(bosses) : ''}${btn('owner', w.manyOwners ? (bosses.length ? 'Add or take off owners' : 'Add an owner') : bosses.length ? 'Change owner' : 'Pick an owner')}
       <h2>Employees${n(staff.length)}</h2>${staff.length ? faces(staff) : ''}${btn('employee', 'Add an employee')}
       <h2>Company vehicles${n(cars.length)}</h2>${cars.length ? listOf(cars.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}</b></span>${lic(v)}</a></li>`)) : ''}<button class="btn wide" style="margin-top:14px" data-act="car-add" data-id="${id}">Add a company vehicle</button>
       ${w.school ? `<h2>Students${n(pupils.length)}</h2>${pupils.length ? faces(pupils) : ''}${btn('student', 'Add a student')}` : ''}
-      ${live.length ? `<h2>Who lives here</h2>${faces(live)}` : ''}${w.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(w.notes)}</p>` : ''}`;
+      ${live.length ? `<h2>Who lives here</h2>${faces(live)}` : ''}${w.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(w.notes)}</p>` : ''}`);
   },
   vehicles() {
     const vs = all('vehicles').sort(byName);
@@ -431,6 +471,7 @@ const pages = {
       <p class="muted">Last backup: ${last ? esc(new Date(last).toLocaleDateString(undefined, { dateStyle: 'long' })) : 'never'}</p>
       <div id="backup"><button class="btn main" data-act="backup">Make a backup</button></div>
       <p style="margin-top:12px"><label class="btn filebtn">Load a backup<input type="file" id="restore" accept=".json,application/json"></label></p>
+      <h2>Space on this phone</h2><p id="space">Checking...</p>
       <h2>Offline</h2><p id="offline">Checking...</p>`;
   },
   person(id) {
@@ -541,6 +582,69 @@ function bondChoices(p, k, q) {
   const near = x => x.workIds?.some(w => me.workIds?.includes(w)) || (x.schoolId && x.schoolId === me.schoolId) || (houseOf(x) && houseOf(me) && houseOf(x).streetId === houseOf(me).streetId);
   const ps = people().filter(x => x.id !== p && now.get(x.id) !== k && (q ? matches(searchText(x), q) : near(x))).slice(0, 40);
   return ps.length ? listOf(ps.map(x => `<li><button class="row" data-act="bond-put" data-p="${p}" data-q="${x.id}" data-k="${k}">${pic(x)}<span><b>${esc(x.name)}</b><small>${esc(now.has(x.id) ? 'Now: ' + BONDS[now.get(x.id)][0] : famOf(x) ? famLabel(famOf(x)) : 'No family')}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one matches that.' : 'Type a name to search the whole city.'}</p>`;
+}
+/* ---------- property websites ---------- */
+// Each style is a starting point. The colours, letters and list can all be changed.
+const SITES = {
+  restaurant: { name: 'Restaurant', bg: '#fbf5ea', accent: '#8c2f1b', font: 'serif', title: 'Menu', like: 'Real food made fresh every day', icon: 'M7 3v7M5 3v4a2 2 0 0 0 4 0V3M7 10v11M17 21V3c-2 1.5-3 4-3 8h3', items: 'Spaghetti and meatballs, $14, Our family recipe\nMushroom risotto, $16\nGarden salad, $9\nTiramisu, $7' },
+  fastfood: { name: 'Fast food', bg: '#fff5d1', accent: '#d62300', font: 'bold', title: 'Menu', like: 'Hot, fast and tasty', icon: 'M4 10a8 5 0 0 1 16 0zM4 13h16M5 16h14a2 2 0 0 1-2 3H7a2 2 0 0 1-2-3z', items: 'Double cheeseburger combo, $9, Comes with fries and a drink\nChicken nuggets (10), $6\nLarge fries, $3\nMilkshake, $4' },
+  toys: { name: 'Toy store', bg: '#eef7ff', accent: '#e8457a', font: 'round', title: 'Toys we sell', like: 'Where every day is play day', icon: 'M4 10h16v10H4zM7 10V7h4v3M13 10V7h4v3', items: 'Rocket ship set, $40, Builds 3 ways\nRace car, $15\nCastle with drawbridge, $90\nMini figure pack, $5' },
+  gas: { name: 'Octane gas station', bg: '#12171f', accent: '#ff7a00', font: 'tall', title: 'Fuel prices', like: 'Fill up with Octane', icon: 'M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h14M7 7h6v4H7zM15 9l3 2v6a1.5 1.5 0 0 0 3 0V8l-2-3', items: 'Regular, $1.59\nPremium, $1.89\nDiesel, $1.75\nCar wash, $8, Soap and wax' },
+  police: { name: 'Police department', bg: '#eef2f8', accent: '#14295e', font: 'bold', title: 'How we help', like: 'Keeping Builder City safe', icon: 'M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z', items: 'Emergencies, Call 911\nReport something lost\nNeighbourhood watch, Every Tuesday night\nBike safety class, Saturdays' },
+  hospital: { name: 'Hospital', bg: '#f1fafa', accent: '#0d7a84', font: 'sans', title: 'Departments', like: 'Caring for Builder City', icon: 'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z', items: 'Emergency, Open all day and night\nKids care\nX-ray\nPharmacy' },
+  fire: { name: 'Fire station', bg: '#fff3ee', accent: '#c4122f', font: 'bold', title: 'Our trucks', like: 'Ready when you need us', icon: 'M12 21c-4 0-6-2.7-6-6 0-4 3-6 4-10 2 2 3 3.5 3 6 1-1 1.5-2 1.5-3 2 2 3.5 4.5 3.5 7 0 3.3-2 6-6 6z', items: 'Ladder truck 1\nPumper engine 7\nRescue boat\nFire safety visits, Free for schools' },
+  museum: { name: 'Museum', bg: '#f3efe6', accent: '#2b2620', font: 'serif', title: 'Exhibits', like: 'Discover the past', icon: 'M3 9l9-5 9 5M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 20h18', items: 'Dinosaur hall, Floor 1\nSpace and stars, Floor 2\nBuilder City history, Floor 3\nGift shop' },
+  jazz: { name: 'Jazz club', bg: '#16111f', accent: '#e6b04a', font: 'fancy', title: "Tonight's lineup", like: 'Smooth music, late nights', icon: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM20 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z', items: 'The Brick Street Trio, 8pm\nLate night jam, 10pm, Bring your own horn' },
+  custom: { name: 'My own style', bg: '#ffffff', accent: '#0a6847', font: 'sans', title: 'What we offer', like: 'Your slogan here', icon: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6', items: '' }
+};
+const FONTS = { sans: 'Clean', serif: 'Classic', bold: 'Big and bold', round: 'Rounded', tall: 'Tall', fancy: 'Fancy' };
+const hex = (x, or) => /^#[0-9a-f]{6}$/i.test(x || '') ? x.toLowerCase() : or;
+// Light background gets dark letters, dark background gets light letters.
+const isDark = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5; };
+function siteOf(w) {
+  const c = w.site, S = SITES[c?.style]; if (!S) return null;
+  return { ...c, bg: hex(c.bg, S.bg), accent: hex(c.accent, S.accent), font: Object.hasOwn(FONTS, c.font) ? c.font : S.font };
+}
+// One thing on each line. A part starting with $ is the price, the rest is a note.
+const siteItems = text => String(text || '').split('\n').map(l => l.split(',').map(x => x.trim()).filter(Boolean)).filter(l => l.length).map(([name, ...rest]) => ({ name, price: rest.find(x => x.startsWith('$')) || '', note: rest.filter(x => !x.startsWith('$')).join(', ') }));
+function siteHead(w) {
+  const c = siteOf(w), addr = [USES[useOf(w)] + ' property', workAddr(w)].filter(Boolean).join(', '), photo = w.thumb ? `<div data-photo="${w.id}" data-cover></div>` : '';
+  if (!c) return `${photo}<h1>${esc(w.name)}</h1><p class="muted">${esc(addr)}</p>${w.desc ? `<p style="white-space:pre-line">${esc(w.desc)}</p>` : ''}`;
+  const items = siteItems(c.items);
+  return `<div class="site-top"><span class="site-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SITES[c.style].icon}"/></svg></span><h1>${esc(w.name)}</h1>${c.tagline ? `<p class="site-tag">${esc(c.tagline)}</p>` : ''}${c.hours ? `<p class="site-hours">${esc(c.hours)}</p>` : ''}</div>${photo}
+    ${items.length ? `<h2>${esc(c.title || SITES[c.style].title)}</h2><ul class="site-list">${items.map(i => `<li><b>${esc(i.name)}</b>${i.price ? `<span class="site-price">${esc(i.price)}</span>` : ''}${i.note ? `<small>${esc(i.note)}</small>` : ''}</li>`).join('')}</ul>` : ''}
+    ${w.desc ? `<h2>About us</h2><p style="white-space:pre-line">${esc(w.desc)}</p>` : ''}<p class="site-addr">${esc(workAddr(w))}</p><p class="site-behind">Behind the scenes</p>`;
+}
+function siteWrap(w, html) {
+  const c = siteOf(w); if (!c) return html;
+  return `<div class="site look-${c.style} font-${c.font}" style="--sbg:${c.bg};--sink:${isDark(c.bg) ? '#f4f2ee' : '#1c1c1c'};--sacc:${c.accent};--son:${isDark(c.accent) ? '#ffffff' : '#141414'}">${html}</div>`;
+}
+function siteForm(r) {
+  const c = r.site || {}, S = SITES[c.style] || SITES.custom;
+  return `<fieldset><legend>Website look</legend><p class="muted" style="margin:0">Make this page look like its own website.</p>
+    ${field('Style', `<select id="siteStyle" name="siteStyle"><option value="">Plain, no website</option>${Object.entries(SITES).map(([k, x]) => `<option value="${k}" ${c.style === k ? 'selected' : ''}>${x.name}</option>`).join('')}</select>`, 'siteStyle')}
+    <div class="sub" data-when="siteStyle!=">${text('tagline', 'Slogan (can be blank)', c.tagline || '', `placeholder="Like ${esc(S.like)}"`)}${text('hours', 'Hours (can be blank)', c.hours || '', 'placeholder="Like Open 7am to 10pm"')}${text('listTitle', 'List title', c.title ?? S.title)}
+      ${field('List (can be blank)', `<textarea id="listItems" name="listItems" placeholder="Cheeseburger, $5, With pickles">${esc(c.items ?? '')}</textarea>`, 'listItems')}<p class="muted" style="margin:-6px 0 0">Put one thing on each line. Add a price with $ and a note after a comma, like: Cheeseburger, $5, With pickles</p>
+      <div class="pair">${field('Background', `<input type="color" id="siteBg" name="siteBg" value="${hex(c.bg, S.bg)}">`, 'siteBg')}${field('Main colour', `<input type="color" id="siteAccent" name="siteAccent" value="${hex(c.accent, S.accent)}">`, 'siteAccent')}</div>
+      ${field('Letters', `<select id="siteFont" name="siteFont">${Object.entries(FONTS).map(([k, l]) => `<option value="${k}" ${(Object.hasOwn(FONTS, c.font) ? c.font : S.font) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`, 'siteFont')}
+      <button type="button" class="btn" data-act="site-reset">Use the style's colours and letters again</button></div></fieldset>`;
+}
+// Picking a style fills in its colours, letters and starter list. Anything you typed yourself stays.
+function siteStyle(key, all) {
+  const S = SITES[key], f = $('#form')?.elements; if (!S || !f) return;
+  f.siteBg.value = S.bg; f.siteAccent.value = S.accent; f.siteFont.value = S.font;
+  if (!all) return;
+  const starter = x => !x.trim() || Object.values(SITES).some(o => o.title === x.trim() || o.items === x.trim());
+  if (starter(f.listTitle.value)) f.listTitle.value = S.title;
+  if (starter(f.listItems.value)) f.listItems.value = S.items;
+  f.tagline.placeholder = 'Like ' + S.like;
+}
+async function spaceStatus() {
+  const el = $('#space'); if (!el) return;
+  let used = '';
+  try { const e = await navigator.storage?.estimate?.(); if (e?.usage != null) used = `Builder City is using about ${(e.usage / 1e6).toFixed(1)} MB. `; } catch {}
+  const n = KINDS.reduce((s, k) => s + all(k).filter(x => x.thumb).length, 0);
+  if ($('#space')) $('#space').textContent = used + (n ? `You have ${count(n, 'photo', 'photos')}, and they take up almost all of it.` : 'You have no photos yet.');
 }
 const owner = x => data.families.has(x.ownerId) ? `<p>Owned by the <a href="#/family/${x.ownerId}">${esc(famLabel(data.families.get(x.ownerId)))}</a></p>` : '';
 const missing = () => empty("That page isn't here anymore.");
@@ -1096,7 +1200,7 @@ const forms = {
   },
   family: r => photoPick(r) + text('name', 'Family name', r.name, 'autocapitalize="words" placeholder="Like Baker"') + text('wealth', 'Family wealth in dollars', r.wealth ?? '', 'inputmode="decimal" placeholder="Like 5000"') + notesBox(r.notes),
   workplace: r => photoPick(r) + `<fieldset><legend>Type of property</legend><div class="opts">${['commercial', 'recreational'].map(k => `<label><input type="radio" name="use" value="${k}" ${useOf(r) === k ? 'checked' : ''}><span>${USES[k]}</span></label>`).join('')}</div></fieldset>` + text('name', 'Name', r.name, 'autocapitalize="words" placeholder="Like City Hospital or Central Park"') + streetPick(r.streetId) + text('number', 'Building number (can be blank)', r.number) + descBox(r.desc, 'Description', 'Like Three floors with a helicopter pad') + `<label class="check"><input type="checkbox" name="school" ${r.school ? 'checked' : ''}><span>This is a place of education (it has students)</span></label>` +
-    `<fieldset><legend>Owners</legend><div class="opts">${[['one', 'One owner'], ['many', 'More than one owner']].map(([k, l]) => `<label><input type="radio" name="owners" value="${k}" ${(r.manyOwners ? 'many' : 'one') === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>${ownersOf(r).length > 1 ? `<div class="sub" data-when="owners=one">${field('Who stays the owner?', `<select id="keepOwner" name="keepOwner">${options(ownersOf(r), p => p.name)}</select>`, 'keepOwner')}</div>` : ''}</fieldset>` + notesBox(r.notes),
+    `<fieldset><legend>Owners</legend><div class="opts">${[['one', 'One owner'], ['many', 'More than one owner']].map(([k, l]) => `<label><input type="radio" name="owners" value="${k}" ${(r.manyOwners ? 'many' : 'one') === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>${ownersOf(r).length > 1 ? `<div class="sub" data-when="owners=one">${field('Who stays the owner?', `<select id="keepOwner" name="keepOwner">${options(ownersOf(r), p => p.name)}</select>`, 'keepOwner')}</div>` : ''}</fieldset>` + siteForm(r) + notesBox(r.notes),
   house: r => photoPick(r) + streetPick(r.streetId) + text('number', 'House number (can be blank)', r.number) + descBox(r.desc) + text('nick', 'Nickname (can be blank)', r.nick, 'placeholder="Like The big brick house"') + ownerPick(r.ownerId) + text('rent', 'Rent a month in dollars (can be blank)', r.rent ?? '', 'inputmode="decimal" placeholder="Like 1200"') + '<p class="muted" style="margin:-12px 0 0">Only used when a family owns it and someone else lives there.</p>' + notesBox(r.notes),
   vehicle: r => photoPick(r) + text('name', 'Vehicle name', r.name, 'placeholder="Like Blue pickup truck"') + plateBox('plate', r.plate) + ownerPick(r.ownerId) + field('Company vehicle for', `<select id="workId" name="workId"><option value="">Not a company vehicle</option>${options(all('workplaces').sort(byName), w => w.name, r.workId)}</select>`, 'workId') + notesBox(r.notes),
   pet: r => photoPick(r) + text('name', 'Pet name', r.name, 'autocapitalize="words" placeholder="Like Biscuit"') + text('kind', 'What kind of animal', r.kind, 'list="animals" autocapitalize="sentences" placeholder="Like Dog"') +
@@ -1217,6 +1321,7 @@ function build(kind, rec, v) {
     if (kind === 'family') {
       rec.wealth = dollars();
     }
+    if (kind === 'workplace') { const st = v('siteStyle'); rec.site = { style: Object.hasOwn(SITES, st) ? st : '', tagline: v('tagline'), hours: v('hours'), title: v('listTitle'), items: v('listItems'), bg: hex(v('siteBg'), '#ffffff'), accent: hex(v('siteAccent'), '#0a6847'), font: Object.hasOwn(FONTS, v('siteFont')) ? v('siteFont') : 'sans' }; }
     if (kind === 'workplace') { rec.use = v('use'); rec.manyOwners = v('owners') === 'many'; if (!rec.manyOwners) rec.ownerIds = ownersOf(rec).length > 1 ? [v('keepOwner')] : ownersOf(rec).map(p => p.id); rec.streetId = v('streetId') ? street() : ''; rec.number = v('number'); rec.desc = v('desc'); rec.school = v('school'); if (!rec.school && all('people').some(p => p.schoolId === rec.id)) throw new Oops('Students still go here. Move them to another school first.'); }
     if (kind === 'vehicle') { rec.plate = plate(v('plate')); rec.ownerId = v('ownerId'); rec.workId = v('workId'); }
     if (kind === 'family') twinFam(rec.name);
@@ -1383,6 +1488,7 @@ async function addSamples() {
   P('Pip Carter', '', '', '', { homeType: 'none' }, '', 'Apple pie');
   const school = add('workplaces', { name: 'Builder City School', school: true, streetId: oak, number: '10' });
   add('vehicles', { name: 'School bus', plate: 'BUS 10', workId: school });
+  add('workplaces', { name: 'Octane', streetId: harbor, number: '2', site: { style: 'gas', tagline: 'Fill up with Octane', hours: 'Open all day and night', title: SITES.gas.title, items: SITES.gas.items, bg: SITES.gas.bg, accent: SITES.gas.accent, font: SITES.gas.font } });
   add('workplaces', { name: 'Central Park', use: 'recreational', streetId: main, number: '30' });
   for (const o of ops) if (o.put.id === max) o.put.schoolId = school;
   for (const o of ops) if (o.put.id === rosa) o.put.alsoFamilyIds = [stone];
@@ -1434,7 +1540,7 @@ function render() {
   if (moved) closeDlg();
   startTree(hash);
   if (moved) { scrollTo(0, isForm ? 0 : scrolls[hash] || 0); $('#main').focus({ preventScroll: true }); }
-  fillPhotos(hash); if (a === 'more') offlineStatus();
+  fillPhotos(hash); if (a === 'more') { offlineStatus(); spaceStatus(); }
 }
 async function fillPhotos(hash) {
   for (const el of document.querySelectorAll('[data-photo]')) {
@@ -1519,6 +1625,7 @@ const acts = {
     try { await commit(ps.map(({ sample, ...p }) => ({ in: 'people', put: { ...p, birthday: randomBday() } }))); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
     render();
   },
+  'site-reset'() { siteStyle($('#siteStyle').value, false); form.dirty = true; },
   'roll-bday'() { const [m, d] = randomBday().split('-').map(Number); $('#bmonth').value = m; $('#bday').value = d; form.dirty = true; },
   roll() { const f = $('#food'); f.value = randomFood(f.value); form.dirty = true; },
   'no-photo'() { form.photo = null; form.dirty = true; $('#preview').innerHTML = '<span class="pic">No photo</span>'; $('#nophoto').hidden = true; }
@@ -1533,6 +1640,7 @@ document.addEventListener('input', e => {
   if (e.target.dataset.pick) { const w = data.workplaces.get(e.target.value); e.target.value = ''; if (w) addPlace(e.target.dataset.pick, w); }
   if (e.target.id === 'pickfam') { const f = data.families.get(e.target.value), box = $('[data-fams] .opts'); e.target.value = ''; if (f) { const there = [...box.querySelectorAll('input')].find(x => x.value === f.id); if (there) there.checked = true; else box.insertAdjacentHTML('beforeend', placeChip('fam', f.id, famLabel(f))); } }
   if (e.target.id === 'bondq') $('#linklist').innerHTML = bondChoices(e.target.dataset.p, e.target.dataset.k, e.target.value.trim());
+  if (e.target.id === 'siteStyle') siteStyle(e.target.value, true);
   if (e.target.id === 'pickcar') { const v = data.vehicles.get(e.target.value); e.target.value = ''; if (v) carPicked(v); }
   if (e.target.id === 'carq') $('#stafflist').innerHTML = carChoices(e.target.dataset.id, e.target.value.trim());
   if (e.target.id === 'hq') { ui.hq = e.target.value; $('#results').innerHTML = propertyResults(); }
