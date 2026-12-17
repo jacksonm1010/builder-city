@@ -254,10 +254,24 @@ const people = () => all('people').sort(byName);
 const worksOf = p => (p.workIds || []).map(id => data.workplaces.get(id)).filter(Boolean);
 const schoolOf = p => data.workplaces.get(p.schoolId);
 const isYoung = p => p.age != null ? p.age <= 18 : ['baby', 'child', 'teen'].some(t => p.tagIds?.includes('tag-age-' + t));
-const ownedBy = id => all('workplaces').filter(w => w.ownerId === id).sort(byName);
+const ownedBy = id => all('workplaces').filter(w => w.ownerIds?.includes(id)).sort(byName);
 const workAddr = w => w.streetId || w.number ? houseName(w) : '';
 const famName = f => /family$/i.test(f.name) ? f.name : f.name + ' family';
 const famOf = p => data.families.get(p.familyId);
+const alsoOf = p => (p.alsoFamilyIds || []).map(id => data.families.get(id)).filter(Boolean);
+// Two families can have the same name. Then the oldest people's first names tell them apart.
+const famLabel = f => {
+  if (!all('families').some(x => x.id !== f.id && same(famName(x), famName(f)))) return famName(f);
+  const heads = all('people').filter(p => p.familyId === f.id).sort((a, b) => (b.age ?? -1) - (a.age ?? -1)).slice(0, 2).map(p => p.name.split(' ')[0]);
+  return famName(f) + ' (' + (heads.join(' and ') || 'nobody yet') + ')';
+};
+const ownersOf = w => (w.ownerIds || []).map(id => data.people.get(id)).filter(Boolean);
+const houseOf = p => p.homeType === 'house' ? data.houses.get(p.homeId) : null;
+const landlord = h => data.families.get(h?.ownerId);
+// A tenant lives in a house owned by a family that isn't theirs.
+const isTenant = p => { const f = landlord(houseOf(p)); return !!f && f.id !== p.familyId && !p.alsoFamilyIds?.includes(f.id); };
+const forRent = h => !!landlord(h) && !all('people').some(p => houseOf(p)?.id === h.id);
+const rentText = h => h.rent != null ? money(h.rent) + ' a month' : '';
 const carsOf = p => (p.vehicleIds || []).map(id => data.vehicles.get(id)).filter(Boolean);
 const carsAt = id => all('vehicles').filter(v => v.workId === id).sort(byName);
 const vehName = v => v.name + (v.plate ? ' (' + v.plate + ')' : '');
@@ -278,7 +292,7 @@ const jobList = () => { const n = new Map(); for (const p of data.people.values(
 const groups = () => all('groups').sort(byName);
 const tagsIn = g => all('tags').filter(t => t.groupId === g).sort(byName);
 const tagsOf = p => (p.tagIds || []).map(id => data.tags.get(id)).filter(Boolean);
-const searchText = p => [p.age != null && 'age ' + p.age, ...tagsOf(p).map(t => t.name), p.homeType === 'house' && data.houses.get(p.homeId)?.desc, p.homeType === 'house' && data.houses.get(p.homeId)?.nick, p.name, famOf(p) && famName(famOf(p)), p.job, ...worksOf(p).map(w => w.name), schoolOf(p)?.name, ...ownedBy(p.id).map(w => w.name), homeText(p), ...carsOf(p).flatMap(v => [v.name, v.plate]), p.food, p.notes].filter(Boolean).join(' ').toLowerCase();
+const searchText = p => [p.age != null && 'age ' + p.age, ...tagsOf(p).map(t => t.name), p.homeType === 'house' && data.houses.get(p.homeId)?.desc, p.homeType === 'house' && data.houses.get(p.homeId)?.nick, p.name, famOf(p) && famName(famOf(p)), ...alsoOf(p).map(famName), isTenant(p) && 'tenant renting', p.job, ...worksOf(p).map(w => w.name), schoolOf(p)?.name, ...ownedBy(p.id).map(w => w.name), homeText(p), ...carsOf(p).flatMap(v => [v.name, v.plate]), p.food, p.notes].filter(Boolean).join(' ').toLowerCase();
 const matches = (text, q) => q.toLowerCase().split(/\s+/).every(w => text.includes(w));
 
 /* ---------- small pieces of page ---------- */
@@ -293,8 +307,8 @@ const line = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
 const blank = '<span class="muted">Not filled in yet</span>';
 
 /* ---------- pages ---------- */
-const ui = { hq: '', use: 'all', view: null, hold: null, tag: '', q: '', fq: '', filter: 'all' };
-const FILTERS = { all: ['Everyone', () => true], nohome: ['No home', p => p.homeType === 'none'], vehicle: ['Lives in a vehicle', p => p.homeType === 'vehicle'], work: ['Lives at work', p => p.homeType === 'work'], nofam: ['No family', p => !famOf(p)], nophoto: ['Needs a photo', p => !p.thumb] };
+const ui = { hq: '', use: 'all', rent: false, view: null, hold: null, tag: '', q: '', fq: '', filter: 'all' };
+const FILTERS = { all: ['Everyone', () => true], nohome: ['No home', p => p.homeType === 'none'], vehicle: ['Lives in a vehicle', p => p.homeType === 'vehicle'], work: ['Lives at work', p => p.homeType === 'work'], nofam: ['No family', p => !famOf(p)], tenant: ['Tenants', p => isTenant(p)], nophoto: ['Needs a photo', p => !p.thumb] };
 
 function peopleResults() {
   const found = people().filter(p => FILTERS[ui.filter][1](p) && (!data.tags.has(ui.tag) || p.tagIds?.includes(ui.tag)) && matches(searchText(p), ui.q.trim()));
@@ -305,7 +319,7 @@ function familyResults() {
   const fs = all('families').sort(byName).filter(f => matches(famName(f).toLowerCase(), ui.fq.trim()));
   if (!data.families.size) return empty('No families yet. Tap Add family to start.');
   const size = new Map(); for (const p of data.people.values()) size.set(p.familyId, (size.get(p.familyId) || 0) + 1);
-  return fs.length ? listOf(fs.map(f => `<li><a class="row" href="#/family/${f.id}">${pic(f)}<span><b>${esc(famName(f))}</b><small>${count(size.get(f.id) || 0, 'person', 'people')}</small></span></a></li>`)) : empty('No families match that.');
+  return fs.length ? listOf(fs.map(f => `<li><a class="row" href="#/family/${f.id}">${pic(f)}<span><b>${esc(famLabel(f))}</b><small>${count(size.get(f.id) || 0, 'person', 'people')}</small></span></a></li>`)) : empty('No families match that.');
 }
 const TREE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.500V12M5 16.500V12h14v4.500"/></svg>';
 function soloRow() {
@@ -316,13 +330,14 @@ function propertyResults() {
   const q = ui.hq.trim(), tally = new Map(), bump = (k, id) => { if (id) tally.set(k + id, (tally.get(k + id) || 0) + 1); }, staff = new Map(), got = (k, id) => tally.get(k + id) || 0;
   for (const p of data.people.values()) {
     if (p.homeType === 'house') bump('lives', p.homeId);
+    if (isTenant(p)) bump('rent', p.homeId);
     bump('school', p.schoolId);
-    for (const w of worksOf(p)) { staff.set(w.id, [...(staff.get(w.id) || []), p]); if (w.ownerId !== p.id) bump('works', w.id); }
+    for (const w of worksOf(p)) { staff.set(w.id, [...(staff.get(w.id) || []), p]); if (!w.ownerIds?.includes(p.id)) bump('works', w.id); }
   }
   const found = [
-    ...all('houses').map(h => ({ x: h, use: 'residential', href: '#/house/' + h.id, name: h.nick || houseName(h), addr: h.nick ? houseName(h) : '', info: count(got('lives', h.id), 'person', 'people'), words: [h.nick, houseName(h), h.desc, 'residential'] })),
-    ...all('workplaces').map(w => ({ x: w, use: useOf(w), href: '#/workplace/' + w.id, name: w.name, addr: workAddr(w), info: [(useOf(w) === 'commercial' || got('works', w.id)) && count(got('works', w.id), 'employee', 'employees'), w.school && count(got('school', w.id), 'student', 'students')].filter(Boolean).join(', '), words: [w.name, workAddr(w), w.desc, useOf(w), w.school && 'school education', data.people.get(w.ownerId)?.name, ...carsAt(w.id).flatMap(v => [v.name, v.plate]), ...(staff.get(w.id) || []).flatMap(p => [p.name, p.job])] }))
-  ].filter(o => (ui.use === 'all' || o.use === ui.use) && matches(o.words.filter(Boolean).join(' ').toLowerCase(), q));
+    ...all('houses').map(h => ({ x: h, use: 'residential', href: '#/house/' + h.id, name: h.nick || houseName(h), addr: h.nick ? houseName(h) : '', rentable: forRent(h), info: [count(got('lives', h.id), 'person', 'people'), got('rent', h.id) && count(got('rent', h.id), 'tenant', 'tenants'), forRent(h) && 'For rent'].filter(Boolean).join(', '), words: [h.nick, houseName(h), h.desc, 'residential', forRent(h) && 'for rent', got('rent', h.id) && 'tenant', landlord(h) && famName(landlord(h))] })),
+    ...all('workplaces').map(w => ({ x: w, use: useOf(w), href: '#/workplace/' + w.id, name: w.name, addr: workAddr(w), info: [(useOf(w) === 'commercial' || got('works', w.id)) && count(got('works', w.id), 'employee', 'employees'), w.school && count(got('school', w.id), 'student', 'students')].filter(Boolean).join(', '), words: [w.name, workAddr(w), w.desc, useOf(w), w.school && 'school education', ...ownersOf(w).map(p => p.name), ...carsAt(w.id).flatMap(v => [v.name, v.plate]), ...(staff.get(w.id) || []).flatMap(p => [p.name, p.job])] }))
+  ].filter(o => (ui.use === 'all' || o.use === ui.use) && (!ui.rent || o.rentable) && matches(o.words.filter(Boolean).join(' ').toLowerCase(), q));
   found.sort((a, b) => houseSort(a.x, b.x) || byName(a, b));
   const row = o => `<li><a class="row" href="${o.href}"><span class="plate ${o.x.number ? '' : 'none'}">${esc(o.x.number || 'No #')}</span><span><b>${esc(o.name)}</b>${o.addr ? `<small>${esc(o.addr)}</small>` : ''}<small>${esc([ui.use === 'all' && USES[o.use], o.info].filter(Boolean).join(', ') || USES[o.use])}</small></span>${o.x.thumb ? pic(o.x) : ''}</a></li>`;
   const everything = ui.use === 'all' && !q, by = new Map(); for (const o of found) { const k = data.streets.has(o.x.streetId) ? o.x.streetId : ''; by.set(k, [...(by.get(k) || []), o]); }
@@ -353,19 +368,20 @@ const pages = {
     return `<h1>On their own</h1><p class="muted">${count(ps.length, 'person', 'people')} with no family</p>${ps.length ? `<div class="faces">${ps.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(p.job)}</small>${p.wealth == null ? '' : `<small>${esc(money(p.wealth))}</small>`}</a>`).join('')}</div>` : empty('Everyone has a family right now.')}
       <a class="btn wide" style="margin-top:18px" href="#/new/person">Add someone on their own</a>`;
   },
-  properties: () => `<div class="head"><h1>Properties</h1><button class="btn main" data-act="add-property">Add property</button></div>
+  properties: () => (all('houses').some(forRent) || (ui.rent = false), `<div class="head"><h1>Properties</h1><button class="btn main" data-act="add-property">Add property</button></div>
     <input class="search" type="search" id="hq" placeholder="Name, number, street or person" aria-label="Search properties" value="${esc(ui.hq)}" autocomplete="off">
     <div class="seg" role="group" aria-label="Type of property">${Object.entries({ all: 'All', ...USES }).map(([k, l]) => `<button class="chip" data-act="use" data-v="${k}" aria-pressed="${ui.use === k}">${l}</button>`).join('')}</div>
-    <div id="results">${propertyResults()}</div>`,
+    ${all('houses').some(forRent) ? `<div class="chips" style="margin-top:0"><button class="chip" data-act="forrent" aria-pressed="${ui.rent}">For rent only (${all('houses').filter(forRent).length})</button></div>` : ''}
+    <div id="results">${propertyResults()}</div>`),
   workplace(id) {
     const w = data.workplaces.get(id); if (!w) return missing();
-    const boss = data.people.get(w.ownerId), staff = people().filter(p => p.workIds?.includes(id) && p !== boss), live = people().filter(p => p.homeType === 'work' && p.homeId === id), pupils = people().filter(p => p.schoolId === id);
-    const btn = (role, label) => `<button class="btn wide" style="margin-top:14px" data-act="staff-add" data-id="${id}" data-role="${role}">${label}</button>`;
-    return `${w.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(w.name)}</h1><p class="muted">${esc([USES[useOf(w)] + ' property', workAddr(w) || 'No address yet'].join(', '))}</p>${w.desc ? `<p style="white-space:pre-line">${esc(w.desc)}</p>` : ''}
-      <h2>Owner</h2>${boss ? faces([boss]) : '<p class="muted">No owner yet.</p>'}${btn('owner', boss ? 'Change owner' : 'Pick an owner')}
-      <h2>Employees (${staff.length})</h2>${staff.length ? faces(staff) : '<p class="muted">No employees yet.</p>'}${btn('employee', 'Add an employee')}
-      <h2>Company vehicles (${carsAt(id).length})</h2>${carsAt(id).length ? listOf(carsAt(id).map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}</b></span>${lic(v)}</a></li>`)) : '<p class="muted">No company vehicles yet.</p>'}<button class="btn wide" style="margin-top:14px" data-act="car-add" data-id="${id}">Add a company vehicle</button>
-      ${w.school ? `<h2>Students (${pupils.length})</h2>${pupils.length ? faces(pupils) : '<p class="muted">No students yet.</p>'}${btn('student', 'Add a student')}` : ''}
+    const bosses = ownersOf(w), staff = people().filter(p => p.workIds?.includes(id) && !bosses.includes(p)), live = people().filter(p => p.homeType === 'work' && p.homeId === id), pupils = people().filter(p => p.schoolId === id), cars = carsAt(id);
+    const btn = (role, label) => `<button class="btn wide" style="margin-top:14px" data-act="staff-add" data-id="${id}" data-role="${role}">${label}</button>`, n = x => x ? ` (${x})` : '';
+    return `${w.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(w.name)}</h1><p class="muted">${esc([USES[useOf(w)] + ' property', workAddr(w)].filter(Boolean).join(', '))}</p>${w.desc ? `<p style="white-space:pre-line">${esc(w.desc)}</p>` : ''}
+      <h2>${w.manyOwners || bosses.length > 1 ? 'Owners' + n(bosses.length) : 'Owner'}</h2>${bosses.length ? faces(bosses) : ''}${btn('owner', w.manyOwners ? (bosses.length ? 'Add or take off owners' : 'Add an owner') : bosses.length ? 'Change owner' : 'Pick an owner')}
+      <h2>Employees${n(staff.length)}</h2>${staff.length ? faces(staff) : ''}${btn('employee', 'Add an employee')}
+      <h2>Company vehicles${n(cars.length)}</h2>${cars.length ? listOf(cars.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}</b></span>${lic(v)}</a></li>`)) : ''}<button class="btn wide" style="margin-top:14px" data-act="car-add" data-id="${id}">Add a company vehicle</button>
+      ${w.school ? `<h2>Students${n(pupils.length)}</h2>${pupils.length ? faces(pupils) : ''}${btn('student', 'Add a student')}` : ''}
       ${live.length ? `<h2>Who lives here</h2>${faces(live)}` : ''}${w.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(w.notes)}</p>` : ''}`;
   },
   vehicles() {
@@ -397,35 +413,62 @@ const pages = {
   },
   person(id) {
     const p = data.people.get(id); if (!p) return missing();
-    const f = famOf(p), cars = carsOf(p), owns = ownedBy(id), works = worksOf(p);
-    const home = p.homeType === 'house' && data.houses.has(p.homeId) ? `<a href="#/house/${p.homeId}">${esc(data.houses.get(p.homeId).nick || homeText(p))}</a>${data.houses.get(p.homeId).nick ? `\n<span class="muted">${esc(homeText(p))}</span>` : ''}${data.houses.get(p.homeId).desc ? `\n<span class="muted">${esc(data.houses.get(p.homeId).desc)}</span>` : ''}`
-      : p.homeType === 'vehicle' && data.vehicles.has(p.homeId) ? `<a href="#/vehicle/${p.homeId}">${esc(homeText(p))}</a>`
-      : p.homeType === 'work' && data.workplaces.has(p.homeId) ? `<a href="#/workplace/${p.homeId}">${esc(homeText(p))}</a>`
-      : homeText(p) === 'Not filled in yet' ? blank : esc(homeText(p));
-    return `<div class="hero"><div data-photo="${id}">${pic(p)}</div><div><h1>${esc(p.name)}</h1><div class="muted">${esc(p.job)}</div>${f ? `<a class="btn" href="#/family/${f.id}">${esc(famName(f))}</a>` : ''}</div></div>
-      <dl>${line('Age', p.age == null ? blank : esc(p.age))}${schoolOf(p) || isYoung(p) ? line('Place of education', schoolOf(p) ? `<a href="#/workplace/${p.schoolId}">${esc(schoolOf(p).name)}</a>` : blank) : ''}${line('Job', p.job ? esc(p.job) : blank)}${line(works.length > 1 ? 'Workplaces' : 'Workplace', works.length ? works.map(w => `<a href="#/workplace/${w.id}">${esc(w.name)}</a>`).join('\n') : blank)}${owns.length ? line('Businesses owned', owns.map(w => `<a href="#/workplace/${w.id}">${esc(w.name)}</a>`).join('\n')) : ''}${line('Lives at', home)}${line(cars.length > 1 ? 'Vehicles' : 'Vehicle', cars.map(v => `<a href="#/vehicle/${v.id}">${esc(v.name)}</a> ${lic(v)}`).join('\n') || 'None')}${f ? line('Family wealth', f.wealth == null ? blank : esc(money(f.wealth))) : line('Wealth', p.wealth == null ? blank : esc(money(p.wealth)))}${line('Tags', tagsOf(p).length ? `<div class="chips" style="margin:6px 0 2px">${groups().flatMap(g => tagsOf(p).filter(t => t.groupId === g.id)).map(t => `<a class="chip tag" href="#/people" data-act="jump-tag" data-v="${t.id}">${esc(t.name)}</a>`).join('')}</div>` : '<span class="muted">No tags</span>')}${line('Favourite food', p.food ? esc(p.food) : blank)}${line('Notes', p.notes ? esc(p.notes) : '<span class="muted">No notes</span>')}</dl>`;
+    const f = famOf(p), cars = carsOf(p), owns = ownedBy(id), works = worksOf(p), h = houseOf(p), also = alsoOf(p), link = (href, t) => `<a href="${href}">${esc(t)}</a>`;
+    const home = h ? link('#/house/' + h.id, h.nick || houseName(h)) + (isTenant(p) ? '<span class="badge">Tenant</span>' : '') + (h.nick ? `\n<span class="muted">${esc(houseName(h))}</span>` : '')
+        + (isTenant(p) ? `\n<span class="muted">${esc('Rents from the ' + famLabel(landlord(h)) + (h.rent != null ? ' for ' + rentText(h) : ''))}</span>` : '') + (h.desc ? `\n<span class="muted">${esc(h.desc)}</span>` : '')
+      : p.homeType === 'vehicle' && data.vehicles.has(p.homeId) ? link('#/vehicle/' + p.homeId, homeText(p))
+      : p.homeType === 'work' && data.workplaces.has(p.homeId) ? link('#/workplace/' + p.homeId, homeText(p))
+      : p.homeType === 'none' ? 'No home' : '';
+    const wealth = f ? f.wealth : p.wealth, tags = groups().flatMap(g => tagsOf(p).filter(t => t.groupId === g.id));
+    // Only what has been filled in shows up.
+    const rows = [
+      p.age != null && line('Age', esc(p.age)),
+      schoolOf(p) && line('Place of education', link('#/workplace/' + p.schoolId, schoolOf(p).name)),
+      p.job && line('Job', esc(p.job)),
+      works.length && line(works.length > 1 ? 'Workplaces' : 'Workplace', works.map(w => link('#/workplace/' + w.id, w.name)).join('\n')),
+      owns.length && line('Businesses owned', owns.map(w => link('#/workplace/' + w.id, w.name)).join('\n')),
+      also.length && line('Also part of', also.map(x => link('#/family/' + x.id, famLabel(x))).join('\n')),
+      home && line('Lives at', home),
+      cars.length && line(cars.length > 1 ? 'Vehicles' : 'Vehicle', cars.map(v => link('#/vehicle/' + v.id, v.name) + ' ' + lic(v)).join('\n')),
+      wealth != null && line(f ? 'Family wealth' : 'Wealth', esc(money(wealth))),
+      tags.length && line('Tags', `<div class="chips" style="margin:6px 0 2px">${tags.map(t => `<a class="chip tag" href="#/people" data-act="jump-tag" data-v="${t.id}">${esc(t.name)}</a>`).join('')}</div>`),
+      p.food && line('Favourite food', esc(p.food)),
+      p.notes && line('Notes', esc(p.notes))
+    ].filter(Boolean);
+    return `<div class="hero"><div data-photo="${id}">${pic(p)}</div><div><h1>${esc(p.name)}</h1>${p.job ? `<div class="muted">${esc(p.job)}</div>` : ''}${f ? `<a class="btn" href="#/family/${f.id}">${esc(famLabel(f))}</a>` : ''}</div></div>
+      ${rows.length ? `<dl>${rows.join('')}</dl>` : '<p class="muted">Tap Edit to add details.</p>'}`;
   },
   family(id) {
     const f = data.families.get(id); if (!f) return missing();
-    const ps = people().filter(p => p.familyId === id), first = xs => xs.map(p => p.name.split(' ')[0]).join(', ');
-    const inHouse = h => ps.filter(p => p.homeType === 'house' && p.homeId === h.id);
+    const ps = people().filter(p => p.familyId === id), out = people().filter(p => p.familyId !== id && p.alsoFamilyIds?.includes(id)), first = xs => xs.map(p => p.name.split(' ')[0]).join(', ');
+    const inHouse = h => ps.filter(p => houseOf(p)?.id === h.id), renters = h => people().filter(p => houseOf(p)?.id === h.id && isTenant(p));
     const hs = all('houses').filter(h => h.ownerId === id || inHouse(h).length).sort((a, b) => inHouse(b).length - inHouse(a).length || houseSort(a, b));
     const inVeh = v => ps.filter(p => p.homeType === 'vehicle' && p.homeId === v.id), drives = v => ps.filter(p => p.vehicleIds?.includes(v.id));
     const vs = all('vehicles').filter(v => v.ownerId === id || drives(v).length || inVeh(v).length).sort(byName);
     const other = [['work', 'At work'], ['none', 'No home']].map(([k, l]) => [l, ps.filter(p => p.homeType === k)]).filter(x => x[1].length);
     const pr = primary(f), star = (x, y) => x.id === y?.id ? '<span class="badge">Primary</span>' : '';
     const card = (what, o, n) => `<div><a ${o ? `href="${o.href}"` : ''}>${o?.x.thumb ? `<div data-photo="${o.x.id}" data-cover>${pic(o.x)}</div>` : `<span class="pic">${o ? 'No photo yet' : 'None yet'}</span>`}<small>Primary ${what}</small>${o ? `<b>${esc(o.name)}</b>` : ''}</a>${n > 1 ? `<button class="textbtn" data-act="prime" data-id="${id}" data-what="${what}" aria-label="Change primary ${what}">Change</button>` : ''}</div>`;
-    const homes = [...hs.map(h => `<li><a class="row" href="#/house/${h.id}"><span class="plate ${h.number ? '' : 'none'}">${esc(h.number || 'No #')}</span><span><b>${esc(h.nick || houseName(h))}${star(h, pr.home?.x)}</b>${h.nick ? `<small>${esc(houseName(h))}</small>` : ''}<small>${esc(inHouse(h).length ? 'Home of ' + first(inHouse(h)) : 'Nobody in the family lives here now')}</small></span></a></li>`),
+    const houseInfo = h => {
+      const mine = inHouse(h), r = h.ownerId === id ? renters(h) : [], paying = mine.some(isTenant), empty = h.ownerId === id && !mine.length && !r.length;
+      return [mine.length && 'Home of ' + first(mine), paying && 'Renting from the ' + famLabel(landlord(h)), r.length && 'Rented to ' + first(r), empty && 'For rent', h.rent != null && (paying || r.length || empty) && rentText(h)].filter(Boolean).join(', ');
+    };
+    const homes = [...hs.map(h => `<li><a class="row" href="#/house/${h.id}"><span class="plate ${h.number ? '' : 'none'}">${esc(h.number || 'No #')}</span><span><b>${esc(h.nick || houseName(h))}${star(h, pr.home?.x)}</b>${h.nick ? `<small>${esc(houseName(h))}</small>` : ''}${houseInfo(h) ? `<small>${esc(houseInfo(h))}</small>` : ''}</span></a></li>`),
       ...vs.filter(v => inVeh(v).length).map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>In a vehicle: ${esc(v.name)}${star(v, pr.home?.x)}</b><small>Home of ${esc(first(inVeh(v)))}</small></span></a></li>`),
       ...other.map(([l, xs]) => `<li><div class="row"><span class="plate none">${xs.length}</span><span><b>${l}</b><small>${esc(first(xs))}</small></span></div></li>`)];
-    return `<div class="head" style="align-items:flex-start"><div><h1>${esc(famName(f))}</h1><p class="muted" style="margin:0">${count(ps.length, 'person', 'people')}</p></div><a class="btn main" style="flex:none" href="#/tree/${id}">Family tree</a></div>
+    // Rent is counted once for each house, not once for each person in it.
+    const collect = all('houses').filter(h => h.ownerId === id && h.rent != null && renters(h).length).reduce((s, h) => s + h.rent, 0);
+    const pay = [...new Set(ps.filter(isTenant).map(houseOf))].filter(h => h.rent != null).reduce((s, h) => s + h.rent, 0);
+    const rent = [collect && line('Rent they collect', esc(money(collect) + ' a month')), pay && line('Rent they pay', esc(money(pay) + ' a month'))].filter(Boolean);
+    return `<div class="head" style="align-items:flex-start"><div><h1>${esc(famName(f))}</h1><p class="muted" style="margin:0">${count(ps.length, 'person', 'people')}${out.length ? `, ${out.length} moved out` : ''}</p></div><a class="btn main" style="flex:none" href="#/tree/${id}">Family tree</a></div>
       ${f.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}
-      ${pr.home || pr.vehicle ? `<div class="prime">${card('home', pr.home, pr.homes.length)}${card('vehicle', pr.vehicle, pr.vehicles.length)}</div>` : ''}
-      ${ps.length ? faces(ps) : empty('Nobody is in this family yet.')}
+      ${pr.home || pr.vehicle ? `<div class="prime">${pr.home ? card('home', pr.home, pr.homes.length) : ''}${pr.vehicle ? card('vehicle', pr.vehicle, pr.vehicles.length) : ''}</div>` : ''}
+      ${ps.length ? faces(ps) : ''}
       <a class="btn wide" style="margin-top:18px" href="#/new/person?family=${id}">Add someone to this family</a>
-      <h2>Family wealth</h2><p class="wealth">${f.wealth == null ? blank : esc(money(f.wealth))}</p>
-      <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">${homes.length > 1 ? 'Homes' : 'Home'}</h2><a class="textbtn" href="#/new/house?family=${id}">Add house</a></div>${homes.length ? listOf(homes) : '<p class="muted">No home filled in yet.</p>'}
-      <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">Vehicles</h2><a class="textbtn" href="#/new/vehicle?family=${id}">Add vehicle</a></div>${vs.length ? listOf(vs.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}${star(v, pr.vehicle?.x)}</b><small>${esc(drives(v).length ? 'Owned by ' + first(drives(v)) : v.ownerId === id ? 'Owned by the family' : 'Someone lives in it')}</small></span>${lic(v)}</a></li>`)) : '<p class="muted">No vehicles yet.</p>'}
+      ${out.length ? `<h2>Grown up and moved out</h2><div class="faces">${out.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(famOf(p) ? famLabel(famOf(p)) : p.job)}</small></a>`).join('')}</div>` : ''}
+      ${f.wealth != null ? `<h2>Family wealth</h2><p class="wealth">${esc(money(f.wealth))}</p>` : ''}
+      ${rent.length ? `<h2>Rent</h2><dl>${rent.join('')}</dl>` : ''}
+      <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">${homes.length > 1 ? 'Homes' : 'Home'}</h2><a class="textbtn" href="#/new/house?family=${id}">Add house</a></div>${homes.length ? listOf(homes) : ''}
+      <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">Vehicles</h2><a class="textbtn" href="#/new/vehicle?family=${id}">Add vehicle</a></div>${vs.length ? listOf(vs.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}${star(v, pr.vehicle?.x)}</b><small>${esc(drives(v).length ? 'Owned by ' + first(drives(v)) : v.ownerId === id ? 'Owned by the family' : 'Someone lives in it')}</small></span>${lic(v)}</a></li>`)) : ''}
       ${f.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(f.notes)}</p>` : ''}`;
   },
   tree(id) {
@@ -438,14 +481,15 @@ const pages = {
   },
   house(id) {
     const h = data.houses.get(id); if (!h) return missing();
-    const ps = people().filter(p => p.homeType === 'house' && p.homeId === id);
-    return `${h.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(h.nick || houseName(h))}</h1>${h.nick ? `<p class="muted">${esc(houseName(h))}</p>` : ''}${owner(h)}${h.desc ? `<p style="white-space:pre-line">${esc(h.desc)}</p>` : ''}<h2>Who lives here</h2>${ps.length ? faces(ps) : empty('Nobody lives here yet.')}
+    const ps = people().filter(p => houseOf(p)?.id === id), t = ps.filter(isTenant), own = ps.filter(p => !isTenant(p)), lf = landlord(h);
+    const who = t.length ? (own.length ? `<h2>Owners</h2>${faces(own)}` : '') + `<h2>Tenants</h2>${faces(t)}` : ps.length ? `<h2>Who lives here</h2>${faces(ps)}` : '';
+    return `${h.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(h.nick || houseName(h))}${forRent(h) ? '<span class="badge">For rent</span>' : ''}</h1>${h.nick ? `<p class="muted">${esc(houseName(h))}</p>` : ''}${owner(h)}${lf && h.rent != null ? `<p>Rent: ${esc(rentText(h))}</p>` : ''}${h.desc ? `<p style="white-space:pre-line">${esc(h.desc)}</p>` : ''}${who}
       <a class="btn wide" style="margin:18px 0" href="#/new/person?house=${id}">Add someone to this house</a>${h.notes ? `<dl>${line('Notes', esc(h.notes))}</dl>` : ''}`;
   },
   vehicle(id) {
     const v = data.vehicles.get(id); if (!v) return missing();
     const d = people().filter(p => p.vehicleIds?.includes(id)), l = people().filter(p => p.homeType === 'vehicle' && p.homeId === id);
-    return `${v.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(v.name)}</h1><p style="margin-top:8px">${lic(v) || '<span class="muted">No license plate yet</span>'}</p>${data.workplaces.has(v.workId) ? `<p>Company vehicle for <a href="#/workplace/${v.workId}">${esc(data.workplaces.get(v.workId).name)}</a></p>` : ''}${owner(v)}<h2>${d.length > 1 ? 'Owners' : 'Owner'}</h2>${d.length ? faces(d) : '<p class="muted">No person owns it yet. To add one, edit the person and pick this vehicle.</p>'}${l.length ? `<h2>Who lives in it</h2>${faces(l)}` : ''}${v.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(v.notes)}</p>` : ''}`;
+    return `${v.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(v.name)}</h1>${lic(v) ? `<p style="margin-top:8px">${lic(v)}</p>` : ''}${data.workplaces.has(v.workId) ? `<p>Company vehicle for <a href="#/workplace/${v.workId}">${esc(data.workplaces.get(v.workId).name)}</a></p>` : ''}${owner(v)}${d.length ? `<h2>${d.length > 1 ? 'Owners' : 'Owner'}</h2>${faces(d)}` : ''}${l.length ? `<h2>Who lives in it</h2>${faces(l)}` : ''}${v.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(v.notes)}</p>` : ''}`;
   }
 };
 // The picked one wins. If nothing is picked, it's the one most of the family uses.
@@ -457,7 +501,7 @@ function primary(f) {
   const vehicles = list('vehicles', 'vehicle', (p, id) => !!p.vehicleIds?.includes(id), true).sort(most);
   return { homes, vehicles, home: homes.find(o => o.x.id === f.mainHome) || homes[0], vehicle: vehicles.find(o => o.x.id === f.mainVehicle) || vehicles[0] };
 }
-const owner = x => data.families.has(x.ownerId) ? `<p>Owned by the <a href="#/family/${x.ownerId}">${esc(famName(data.families.get(x.ownerId)))}</a></p>` : '';
+const owner = x => data.families.has(x.ownerId) ? `<p>Owned by the <a href="#/family/${x.ownerId}">${esc(famLabel(data.families.get(x.ownerId)))}</a></p>` : '';
 const missing = () => empty("That page isn't here anymore.");
 
 /* ---------- family tree: who belongs to whom ---------- */
@@ -736,7 +780,7 @@ function allParts() {
   return drawn.parts;
 }
 function drawTree(f) {
-  const mine = f ? people().filter(p => p.familyId === f.id) : [], ours = new Set(mine.map(p => p.id));
+  const mine = f ? people().filter(p => p.familyId === f.id || p.alsoFamilyIds?.includes(f.id)) : [], ours = new Set(mine.map(p => p.id));
   const every = allParts(), parts = f ? every.filter(t => t.ids.some(i => ours.has(i))) : every, linked = new Set(every.flatMap(t => t.ids)), loose = mine.filter(p => !linked.has(p.id));
   const wide = Math.max(340, ...parts.map(t => t.w), Math.sqrt(parts.reduce((s, t) => s + (t.w + 70) * (t.h + 70), 0)) * 1.1);
   let x = 0, y = 0, tall = 0, W = 0, html = '', svg = ''; spot = new Map();
@@ -816,7 +860,7 @@ function startTree(key) {
 
 /* ---------- owners and employees ---------- */
 function staffChoices(id, role, q) {
-  const w = data.workplaces.get(id), can = p => role === 'student' ? p.schoolId !== id : role === 'owner' ? p.id !== w.ownerId : !p.workIds?.includes(id);
+  const w = data.workplaces.get(id), can = p => role === 'student' ? p.schoolId !== id : role === 'owner' ? !w.ownerIds?.includes(p.id) : !p.workIds?.includes(id);
   const ps = people().filter(p => can(p) && (q ? matches(searchText(p), q) : role === 'student' ? isYoung(p) && !schoolOf(p) : role === 'owner' ? p.workIds?.includes(id) : !worksOf(p).length)), shown = ps.slice(0, 40);
   return (shown.length ? listOf(shown.map(p => `<li><button class="row" data-act="staff-put" data-id="${id}" data-role="${role}" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc((role === 'student' ? [p.age != null && 'Age ' + p.age, schoolOf(p) ? 'Goes to ' + schoolOf(p).name : 'No school yet'] : [p.job, worksOf(p).length ? 'Works at ' + worksOf(p).map(w => w.name).join(', ') : 'No workplace']).filter(Boolean).join(', '))}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one matches that.' : 'Search to find someone.'}</p>`) + (ps.length > 40 ? '<p class="muted">Search to see more people.</p>' : '');
 }
@@ -824,6 +868,10 @@ function carChoices(id, q) {
   const at = v => data.workplaces.get(v.workId), who = v => all('people').filter(p => p.vehicleIds?.includes(v.id)).map(p => p.name);
   const vs = all('vehicles').filter(v => v.workId !== id && matches([v.name, v.plate, at(v)?.name, ...who(v)].join(' ').toLowerCase(), q)).sort((a, b) => !!at(a) - !!at(b) || byName(a, b));
   return (vs.length ? listOf(vs.slice(0, 40).map(v => `<li><button class="row" data-act="car-put" data-id="${id}" data-v="${v.id}">${pic(v)}<span><b>${esc(v.name)}</b><small>${esc(at(v) ? 'Moves here from ' + at(v).name : who(v).length ? 'Owned by ' + who(v).join(', ') : 'No owner')}</small></span>${lic(v)}</button></li>`)) : `<p class="muted">${q ? 'No vehicles match that.' : 'No other vehicles yet. Make a new one below.'}</p>`) + (vs.length > 40 ? '<p class="muted">Search to see more vehicles.</p>' : '');
+}
+function ownerOff(id) {
+  const w = data.workplaces.get(id), bs = ownersOf(w); if (!bs.length) return '';
+  return w.manyOwners ? '<h2 style="margin-top:20px">Take off an owner</h2>' + listOf(bs.map(p => `<li><button class="row" data-act="owner-off" data-id="${id}" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>Tap to take them off</small></span></button></li>`)) : `<button class="btn bad wide" data-act="owner-none" data-id="${id}">Remove the owner</button>`;
 }
 async function saveStaff(k, rec, change) {
   const { sample, ...x } = rec;
@@ -844,7 +892,7 @@ function photoPick(rec) {
 }
 const streetPick = sel => field('Street', `<select id="streetId" name="streetId"><option value="">Pick a street</option>${options(all('streets').sort(byName), s => s.name, sel)}<option value="new">+ New street</option></select>`, 'streetId') + `<div data-when="streetId=new">${text('newStreet', 'New street name', '')}</div>`;
 const plateBox = (id, v) => text(id, 'License plate (can be blank)', v, 'autocapitalize="characters" placeholder="Like BRK 123"');
-const ownerPick = v => field('Family that owns it', `<select id="ownerId" name="ownerId"><option value="">No family</option>${options(all('families').sort(byName), famName, v)}</select>`, 'ownerId');
+const ownerPick = v => field('Family that owns it', `<select id="ownerId" name="ownerId"><option value="">No family</option>${options(all('families').sort(byName), famLabel, v)}</select>`, 'ownerId');
 const descBox = (v, label = 'Description of house', like = 'Like Two floors, red roof, big garage') => field(label + ' (can be blank)', `<textarea id="desc" name="desc" placeholder="${like}">${esc(v)}</textarea>`, 'desc');
 const notesBox = v => field('Notes', `<textarea id="notes" name="notes">${esc(v)}</textarea>`, 'notes');
 
@@ -886,6 +934,11 @@ async function moveWork() {
     ops.push({ in: 'people', put: p });
   }
   if (ops.length) await commit([...[...made.values()].map(put => ({ in: 'workplaces', put })), ...ops]);
+}
+// A business used to have just one owner.
+async function moveOwners() {
+  const ops = all('workplaces').filter(w => w.ownerId !== undefined).map(({ ownerId, ...w }) => ({ in: 'workplaces', put: { ...w, ownerIds: [...new Set([...(w.ownerIds || []), ownerId])].filter(Boolean) } }));
+  if (ops.length) await commit(ops);
 }
 // People used to have just one vehicle.
 async function moveCars() {
@@ -950,7 +1003,7 @@ async function addPlace(role, w, name) {
   const mine = form, value = w ? w.id : 'new:' + name, box = $(`[data-places="${role}"]`);
   const there = [...box.querySelectorAll('.opts input')].find(x => same(x.value, value));
   if (there) { there.checked = true; return; }
-  const boss = role === 'owns' && w && w.ownerId !== form.rec.id && data.people.get(w.ownerId);
+  const boss = role === 'owns' && w && !w.manyOwners && ownersOf(w).find(p => p.id !== form.rec.id);
   if (boss && !await ask('Switch the owner?', `${boss.name} owns ${w.name} right now. When you save, ${$('#name').value.trim() || 'this person'} will own it instead.`, 'Switch owner')) return;
   if (form !== mine) return;
   box.querySelector('.opts').insertAdjacentHTML('beforeend', placeChip(role, value, w ? w.name : name)); form.dirty = true;
@@ -959,7 +1012,7 @@ function pickedPlaces(role, me) {
   const out = [...document.querySelectorAll(`[name="${role}"]:checked`)].map(x => x.value), typed = $(`[data-newplace="${role}"]`).value.trim();
   if (typed) {
     const w = findWork(typed);
-    if (role === 'owns' && w && w.ownerId !== me && data.people.has(w.ownerId)) throw new Oops('Someone already owns ' + w.name + '. Tap Add next to it to switch the owner, or erase it.');
+    if (role === 'owns' && w && !w.manyOwners && ownersOf(w).some(p => p.id !== me)) throw new Oops('Someone already owns ' + w.name + '. Tap Add next to it to switch the owner, or erase it.');
     out.push(w ? w.id : 'new:' + typed);
   }
   return [...new Set(out)];
@@ -974,8 +1027,10 @@ const forms = {
     const hs = all('houses').sort((a, b) => (a.nick ? 0 : 1) - (b.nick ? 0 : 1) || (a.nick || '').localeCompare(b.nick || '', undefined, { numeric: true, sensitivity: 'base' }) || houseName(a).replace(/^\S+ /, '').localeCompare(houseName(b).replace(/^\S+ /, '')) || houseSort(a, b));
     const radio = (v, l) => `<label><input type="radio" name="homeType" value="${v}" ${(r.homeType || '') === v ? 'checked' : ''}><span>${l}</span></label>`;
     return photoPick(r) + text('name', 'Name', r.name, 'autocapitalize="words"') +
-      field('Family', `<select id="familyId" name="familyId"><option value="">No family</option>${options(all('families').sort(byName), famName, r.familyId)}<option value="new">+ New family</option></select>`, 'familyId') +
+      field('Main family', `<select id="familyId" name="familyId"><option value="">No family</option>${options(all('families').sort(byName), famLabel, r.familyId)}<option value="new">+ New family</option></select>`, 'familyId') +
       `<div class="sub" data-when="familyId=new">${text('newFamily', 'New family name', '', 'autocapitalize="words" placeholder="Like Baker"')}</div>` +
+      '<p class="muted" style="margin:-12px 0 0">The family they live with now.</p>' +
+      `<fieldset data-fams><legend>Also part of</legend><div class="opts">${alsoOf(r).map(f => placeChip('fam', f.id, famLabel(f))).join('')}</div><p class="muted" style="margin:0">Like the family they grew up in. Tap one to take it off.</p><div class="field"><select id="pickfam" aria-label="Add a family"><option value="">Add a family</option>${options(all('families').sort(byName), famLabel)}</select></div></fieldset>` +
       text('age', 'Age', r.age ?? '', 'inputmode="numeric" placeholder="Like 34"') +
       '<p class="muted" style="margin:-12px 0 0">This picks Child, Teen, Adult or Senior for you in Tags.</p>' +
       text('job', 'Job', r.job, 'list="jobs"') + `<datalist id="jobs">${known('job')}</datalist>` +
@@ -997,8 +1052,9 @@ const forms = {
       field('Favourite food', `<div class="pair"><input id="food" name="food" value="${esc(r.food)}" maxlength="200" autocomplete="off"><button type="button" class="btn" data-act="roll">Random</button></div>`, 'food') + notesBox(r.notes);
   },
   family: r => photoPick(r) + text('name', 'Family name', r.name, 'autocapitalize="words" placeholder="Like Baker"') + text('wealth', 'Family wealth in dollars', r.wealth ?? '', 'inputmode="decimal" placeholder="Like 5000"') + notesBox(r.notes),
-  workplace: r => photoPick(r) + `<fieldset><legend>Type of property</legend><div class="opts">${['commercial', 'recreational'].map(k => `<label><input type="radio" name="use" value="${k}" ${useOf(r) === k ? 'checked' : ''}><span>${USES[k]}</span></label>`).join('')}</div></fieldset>` + text('name', 'Name', r.name, 'autocapitalize="words" placeholder="Like City Hospital or Central Park"') + streetPick(r.streetId) + text('number', 'Building number (can be blank)', r.number) + descBox(r.desc, 'Description', 'Like Three floors with a helicopter pad') + `<label class="check"><input type="checkbox" name="school" ${r.school ? 'checked' : ''}><span>This is a place of education (it has students)</span></label>` + notesBox(r.notes),
-  house: r => photoPick(r) + streetPick(r.streetId) + text('number', 'House number (can be blank)', r.number) + descBox(r.desc) + text('nick', 'Nickname (can be blank)', r.nick, 'placeholder="Like The big brick house"') + ownerPick(r.ownerId) + notesBox(r.notes),
+  workplace: r => photoPick(r) + `<fieldset><legend>Type of property</legend><div class="opts">${['commercial', 'recreational'].map(k => `<label><input type="radio" name="use" value="${k}" ${useOf(r) === k ? 'checked' : ''}><span>${USES[k]}</span></label>`).join('')}</div></fieldset>` + text('name', 'Name', r.name, 'autocapitalize="words" placeholder="Like City Hospital or Central Park"') + streetPick(r.streetId) + text('number', 'Building number (can be blank)', r.number) + descBox(r.desc, 'Description', 'Like Three floors with a helicopter pad') + `<label class="check"><input type="checkbox" name="school" ${r.school ? 'checked' : ''}><span>This is a place of education (it has students)</span></label>` +
+    `<fieldset><legend>Owners</legend><div class="opts">${[['one', 'One owner'], ['many', 'More than one owner']].map(([k, l]) => `<label><input type="radio" name="owners" value="${k}" ${(r.manyOwners ? 'many' : 'one') === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>${ownersOf(r).length > 1 ? `<div class="sub" data-when="owners=one">${field('Who stays the owner?', `<select id="keepOwner" name="keepOwner">${options(ownersOf(r), p => p.name)}</select>`, 'keepOwner')}</div>` : ''}</fieldset>` + notesBox(r.notes),
+  house: r => photoPick(r) + streetPick(r.streetId) + text('number', 'House number (can be blank)', r.number) + descBox(r.desc) + text('nick', 'Nickname (can be blank)', r.nick, 'placeholder="Like The big brick house"') + ownerPick(r.ownerId) + text('rent', 'Rent a month in dollars (can be blank)', r.rent ?? '', 'inputmode="decimal" placeholder="Like 1200"') + '<p class="muted" style="margin:-12px 0 0">Only used when a family owns it and someone else lives there.</p>' + notesBox(r.notes),
   vehicle: r => photoPick(r) + text('name', 'Vehicle name', r.name, 'placeholder="Like Blue pickup truck"') + plateBox('plate', r.plate) + ownerPick(r.ownerId) + field('Company vehicle for', `<select id="workId" name="workId"><option value="">Not a company vehicle</option>${options(all('workplaces').sort(byName), w => w.name, r.workId)}</select>`, 'workId') + notesBox(r.notes),
   food: r => text('name', 'Food', r.name, 'autocapitalize="sentences" placeholder="Like Pizza"'),
   street: r => text('name', 'Street name', r.name, 'autocapitalize="words"')
@@ -1037,11 +1093,16 @@ function build(kind, rec, v) {
   const ops = [], need = (x, msg) => { if (!x) throw new Oops(msg); return x; };
   const add = (k, r) => { const o = { id: newId(), ...r }; ops.push({ in: k, put: o }); return o.id; };
   const named = (k, name) => all(k).find(x => same(x.name, name))?.id || add(k, k === 'families' ? { name, wealth: null } : { name });
+  // A second family with the same name is fine, but only after asking.
+  const twinFam = name => {
+    const old = all('families').find(x => x.id !== rec.id && same(x.name, name));
+    if (old && form.sameOk !== name.toLowerCase()) { form.sameOk = name.toLowerCase(); throw new Oops(`You already have a ${famName(old)}. ${kind === 'person' ? 'To put them in that one, pick it from the Main family list. ' : ''}To make a second one with the same name, tap Save again.`); }
+  };
   const street = () => v('streetId') === 'new' ? named('streets', need(v('newStreet'), 'Type the new street name.')) : need(v('streetId'), 'Pick a street first.');
   const twin = (st, num) => num && all('houses').find(h => h.id !== rec.id && h.streetId === st && same(h.number || '', num));
-  const dollars = () => {
-    const w = v('wealth').replace(/[$,\s]/g, '');
-    if (w !== '' && !Number.isFinite(Number(w))) throw new Oops('Wealth has to be a number, like 5000.');
+  const dollars = (k = 'wealth', what = 'Wealth') => {
+    const w = v(k).replace(/[$,\s]/g, '');
+    if (w !== '' && !Number.isFinite(Number(w))) throw new Oops(what + ' has to be a number, like ' + (k === 'rent' ? 1200 : 5000) + '.');
     return w === '' ? null : Number(w);
   };
   const plate = x => {
@@ -1052,7 +1113,8 @@ function build(kind, rec, v) {
   };
   if (kind === 'person') {
     rec.name = need(v('name'), 'Type a name first.');
-    rec.familyId = v('familyId') === 'new' ? named('families', need(v('newFamily').replace(/\s+family$/i, ''), 'Type the new family name.')) : v('familyId');
+    rec.familyId = v('familyId') === 'new' ? (n => (twinFam(n), add('families', { name: n, wealth: null })))(need(v('newFamily').replace(/\s+family$/i, ''), 'Type the new family name.')) : v('familyId');
+    rec.alsoFamilyIds = [...document.querySelectorAll('[name=fam]:checked')].map(x => x.value).filter(x => x !== rec.familyId && data.families.has(x));
     for (const k of ['job', 'food', 'notes']) rec[k] = v(k);
     // A new name typed in both boxes is one workplace, not two.
     const place = o => {
@@ -1066,8 +1128,8 @@ function build(kind, rec, v) {
       const o = ops.find(x => x.in === 'workplaces' && x.put.id === id), { sample, ...x } = data.workplaces.get(id) || {};
       o ? Object.assign(o.put, change) : ops.push({ in: 'workplaces', put: { ...x, ...change } });
     };
-    for (const w of ownedBy(rec.id)) if (!owns.has(w.id)) touch(w.id, { ownerId: '' });
-    for (const id of owns) if (data.workplaces.get(id)?.ownerId !== rec.id) touch(id, { ownerId: rec.id });
+    for (const w of ownedBy(rec.id)) if (!owns.has(w.id)) touch(w.id, { ownerIds: w.ownerIds.filter(x => x !== rec.id) });
+    for (const id of owns) { const w = data.workplaces.get(id); if (!w?.ownerIds?.includes(rec.id)) touch(id, { ownerIds: w?.manyOwners ? [...(w.ownerIds || []), rec.id] : [rec.id] }); }
     rec.schoolId = place(v('schoolId') === 'new' ? 'new:' + need(v('newSchool'), 'Type the name of the place of education.') : v('schoolId'));
     if (rec.schoolId && !data.workplaces.get(rec.schoolId)?.school) touch(rec.schoolId, { school: true });
     if (!rec.familyId) rec.wealth = dollars();
@@ -1095,7 +1157,7 @@ function build(kind, rec, v) {
     rec.name = need(v('name'), 'Type a name first.'); rec.groupId = need(v('groupId'), 'Pick a category.');
     if (tagsIn(rec.groupId).some(t => t.id !== rec.id && same(t.name, rec.name))) throw new Oops('That category already has a tag with that name.');
   } else if (kind === 'house') {
-    rec.streetId = street(); rec.number = v('number'); rec.nick = v('nick'); rec.desc = v('desc'); rec.ownerId = v('ownerId'); rec.notes = v('notes');
+    rec.streetId = street(); rec.number = v('number'); rec.nick = v('nick'); rec.desc = v('desc'); rec.ownerId = v('ownerId'); rec.rent = dollars('rent', 'Rent'); rec.notes = v('notes');
     if (twin(rec.streetId, rec.number)) throw new Oops('There is already a house with that number on that street.');
   } else {
     rec.name = need(v('name'), 'Type a name first.');
@@ -1103,9 +1165,10 @@ function build(kind, rec, v) {
     if (kind === 'family') {
       rec.wealth = dollars();
     }
-    if (kind === 'workplace') { rec.use = v('use'); rec.streetId = v('streetId') ? street() : ''; rec.number = v('number'); rec.desc = v('desc'); rec.school = v('school'); if (!rec.school && all('people').some(p => p.schoolId === rec.id)) throw new Oops('Students still go here. Move them to another school first.'); }
+    if (kind === 'workplace') { rec.use = v('use'); rec.manyOwners = v('owners') === 'many'; if (!rec.manyOwners) rec.ownerIds = ownersOf(rec).length > 1 ? [v('keepOwner')] : ownersOf(rec).map(p => p.id); rec.streetId = v('streetId') ? street() : ''; rec.number = v('number'); rec.desc = v('desc'); rec.school = v('school'); if (!rec.school && all('people').some(p => p.schoolId === rec.id)) throw new Oops('Students still go here. Move them to another school first.'); }
     if (kind === 'vehicle') { rec.plate = plate(v('plate')); rec.ownerId = v('ownerId'); rec.workId = v('workId'); }
-    if (kind !== 'vehicle' && all(PLURAL[kind]).some(x => x.id !== rec.id && same(x.name, rec.name))) throw new Oops(`You already have a ${LABEL[kind] || kind} with that name.`);
+    if (kind === 'family') twinFam(rec.name);
+    if (kind !== 'vehicle' && kind !== 'family' && all(PLURAL[kind]).some(x => x.id !== rec.id && same(x.name, rec.name))) throw new Oops(`You already have a ${LABEL[kind] || kind} with that name.`);
     if (kind === 'food' && data.foods.has(rec.id)) { const was = data.foods.get(rec.id).name; for (const p of all('people')) if (p.food === was && was !== rec.name) ops.push({ in: 'people', put: { ...p, food: rec.name } }); }
     if (!['street', 'group', 'food'].includes(kind)) rec.notes = v('notes');
   }
@@ -1175,15 +1238,16 @@ async function remove() {
     for (const p of data.people.values()) {
       const n = { ...p };
       if (kind === 'family' && p.familyId === rec.id) { n.familyId = ''; }
+      if (kind === 'family' && p.alsoFamilyIds?.includes(rec.id)) n.alsoFamilyIds = p.alsoFamilyIds.filter(x => x !== rec.id);
       if (kind === 'vehicle' && p.vehicleIds?.includes(rec.id)) n.vehicleIds = p.vehicleIds.filter(x => x !== rec.id);
       if (kind === 'workplace' && p.workIds?.includes(rec.id)) n.workIds = p.workIds.filter(x => x !== rec.id);
       if (kind === 'workplace' && p.schoolId === rec.id) n.schoolId = '';
       if (['house', 'vehicle', 'work'].includes(p.homeType) && p.homeId === rec.id) { n.homeType = ''; n.homeId = ''; }
-      if (['familyId', 'vehicleIds', 'homeId', 'workIds', 'schoolId'].some(k => n[k] !== p[k])) ops.push({ in: 'people', put: n });
+      if (['familyId', 'alsoFamilyIds', 'vehicleIds', 'homeId', 'workIds', 'schoolId'].some(k => n[k] !== p[k])) ops.push({ in: 'people', put: n });
     }
   }
   if (kind === 'person') ops.push(...linkOps(C => dropPerson(C, rec.id)));
-  if (kind === 'person') for (const w of ownedBy(rec.id)) ops.push({ in: 'workplaces', put: { ...w, ownerId: '' } });
+  if (kind === 'person') for (const w of ownedBy(rec.id)) ops.push({ in: 'workplaces', put: { ...w, ownerIds: w.ownerIds.filter(x => x !== rec.id) } });
   if (kind === 'workplace') for (const v of carsAt(rec.id)) ops.push({ in: 'vehicles', put: { ...v, workId: '' } });
   if (kind === 'family') for (const k of ['houses', 'vehicles']) for (const x of data[k].values()) if (x.ownerId === rec.id) ops.push({ in: k, put: { ...x, ownerId: '' } });
   if (!await ask(`Delete ${name}?`, text, 'Delete', true)) return;
@@ -1207,7 +1271,7 @@ async function shrink(file) {
 /* ---------- backup ---------- */
 let backupFile;
 async function makeBackup() {
-  const out = { app: 'builder-city', version: 8, made: new Date().toISOString() };
+  const out = { app: 'builder-city', version: 9, made: new Date().toISOString() };
   for (const s of STORES) out[s] = await wait(idb.transaction(s).objectStore(s).getAll());
   backupFile = new File([JSON.stringify(out)], `builder-city-${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
   $('#backup').innerHTML = `<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
@@ -1228,16 +1292,16 @@ async function restore(file) {
     b = JSON.parse(await file.text());
     const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
     const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
-    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8].includes(b.version)) throw 0;
+    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(b.version)) throw 0;
     if (b.version === 1) Object.assign(b, starterTags());
     if (b.version < 4) b.workplaces = [];
     if (b.version < 6) b.couples = [];
     if (b.version < 8) b.foods = starterFoods();
     if (!Array.isArray(b.couples) || !b.couples.every(c => [c?.who, c?.kids].every(l => Array.isArray(l) && l.every(x => typeof x === 'string')) && c.who.length <= 2)) throw 0;
-    for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && [x.tagIds, x.workIds, x.vehicleIds].every(l => l === undefined || Array.isArray(l)) && (['photos', 'houses', 'couples'].includes(s) || typeof x.name === 'string'))) throw 0;
+    for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && [x.tagIds, x.workIds, x.vehicleIds, x.ownerIds, x.alsoFamilyIds].every(l => l === undefined || Array.isArray(l)) && (['photos', 'houses', 'couples'].includes(s) || typeof x.name === 'string'))) throw 0;
   } catch { toast("That isn't a Builder City backup."); return; }
   if (!await ask('Load this backup?', `It has ${count(b.people.length, 'citizen', 'citizens')}. It will replace everything in the app right now.`, 'Replace with backup', true)) return;
-  try { await commit(STORES.flatMap(s => b[s].map(x => ({ in: s, put: x }))), true); await moveWealth(); await moveWork(); await moveTree(); await moveCars(); toast('Backup loaded'); } catch (e) { console.error(e); toast("That didn't load. Nothing was changed."); }
+  try { await commit(STORES.flatMap(s => b[s].map(x => ({ in: s, put: x }))), true); await moveWealth(); await moveWork(); await moveTree(); await moveCars(); await moveOwners(); toast('Backup loaded'); } catch (e) { console.error(e); toast("That didn't load. Nothing was changed."); }
   render();
 }
 
@@ -1246,7 +1310,7 @@ async function addSamples() {
   const ops = [], add = (k, r) => { const o = { id: newId(), sample: true, ...r }; ops.push({ in: k, put: o }); return o.id; };
   const [main, oak, harbor] = ['Main Street', 'Oak Avenue', 'Harbor Road'].map(name => add('streets', { name }));
   const [baker, nguyen, stone] = [['Baker', 137000], ['Nguyen', 115000], ['Stone', 65500]].map(([name, wealth]) => add('families', { name, wealth }));
-  const h1 = add('houses', { streetId: main, number: '12', nick: 'The corner house' }), h2 = add('houses', { streetId: oak, number: '4' }), h3 = add('houses', { streetId: harbor, number: '' });
+  const h1 = add('houses', { streetId: main, number: '12', nick: 'The corner house', ownerId: baker }), h2 = add('houses', { streetId: oak, number: '4', ownerId: baker, rent: 1200 }), h3 = add('houses', { streetId: harbor, number: '' });
   const [truck, van, cruiser, bike] = [['Blue pickup truck', 'BRK 123'], ['Old camper van', 'ROAD 1'], ['Police cruiser 7', 'PD 007'], ['Red bicycle', '']].map(([name, plate]) => add('vehicles', { name, plate }));
   const H = id => ({ homeType: 'house', homeId: id });
   const P = (name, familyId, job, workplace, home, vehicleId, food, notes = '') => add('people', { name, familyId, job, workplace, homeType: '', homeId: '', ...home, vehicleId, food, notes });
@@ -1263,6 +1327,7 @@ async function addSamples() {
   add('vehicles', { name: 'School bus', plate: 'BUS 10', workId: school });
   add('workplaces', { name: 'Central Park', use: 'recreational', streetId: main, number: '30' });
   for (const o of ops) if (o.put.id === max) o.put.schoolId = school;
+  for (const o of ops) if (o.put.id === rosa) o.put.alsoFamilyIds = [stone];
   for (const c of [couple([tom, rosa], [max]), couple([walter], [rosa, june]), couple([linh, danny], [])]) ops.push({ in: 'couples', put: c });
   for (const o of ops) if (o.put.name === 'Gus Miller') o.put.wealth = 900; else if (o.put.name === 'Pip Carter') o.put.wealth = 12;
   const A = { 'Tom Baker': 41, 'Rosa Baker': 39, 'Max Baker': 10, 'Linh Nguyen': 33, 'Danny Nguyen': 35, 'Walter Stone': 68, 'June Stone': 29, 'Gus Miller': 45 };
@@ -1276,7 +1341,7 @@ async function clearSamples() {
   const keep = all('people').filter(p => !p.sample), gone = (k, used) => all(k).filter(x => x.sample && !used.has(x.id));
   const hs = gone('houses', new Set(keep.map(p => p.homeId))), goneH = new Set(hs.map(h => h.id));
   const ws = gone('workplaces', new Set([...keep.flatMap(p => [...(p.workIds || []), p.homeId, p.schoolId]), ...all('vehicles').filter(v => !v.sample).map(v => v.workId)])), goneW = new Set(ws.map(w => w.id));
-  const drop = { workplaces: ws, people: all('people').filter(p => p.sample), houses: hs, families: gone('families', new Set([...keep.map(p => p.familyId), ...[...all('houses'), ...all('vehicles')].filter(x => !x.sample).map(x => x.ownerId)])), vehicles: gone('vehicles', new Set(keep.flatMap(p => [...(p.vehicleIds || []), p.homeId]))), streets: gone('streets', new Set([...all('houses').filter(h => !goneH.has(h.id)), ...all('workplaces').filter(w => !goneW.has(w.id))].map(h => h.streetId))) };
+  const drop = { workplaces: ws, people: all('people').filter(p => p.sample), houses: hs, families: gone('families', new Set([...keep.flatMap(p => [p.familyId, ...(p.alsoFamilyIds || [])]), ...[...all('houses'), ...all('vehicles')].filter(x => !x.sample).map(x => x.ownerId)])), vehicles: gone('vehicles', new Set(keep.flatMap(p => [...(p.vehicleIds || []), p.homeId]))), streets: gone('streets', new Set([...all('houses').filter(h => !goneH.has(h.id)), ...all('workplaces').filter(w => !goneW.has(w.id))].map(h => h.streetId))) };
   const ops = Object.entries(drop).flatMap(([k, xs]) => xs.map(x => ({ in: k, del: x.id })));
   ops.push(...linkOps(C => drop.people.forEach(p => dropPerson(C, p.id))));
   // Anything still in use belongs to the user's city now.
@@ -1325,14 +1390,15 @@ const acts = {
   'close-dlg': closeDlg,
   'add-place'(el) { const inp = el.previousElementSibling, name = inp.value.trim(); if (name) { inp.value = ''; return addPlace(inp.dataset.newplace, findWork(name), name); } },
   'staff-add'({ dataset: { id, role } }) {
-    openDlg(`<h2>${{ owner: 'Pick the owner', student: 'Add a student' }[role] || 'Add an employee'}</h2><input class="search" type="search" id="staffq" data-id="${id}" data-role="${role}" placeholder="Search the whole city" aria-label="Search the whole city" autocomplete="off"><div id="stafflist">${staffChoices(id, role, '')}</div>${role !== 'owner' ? `<a class="btn wide" href="#/new/person?${role === 'student' ? 'school' : 'work'}=${id}">Make a new person</a>` : data.people.has(data.workplaces.get(id).ownerId) ? `<button class="btn bad wide" data-act="owner-none" data-id="${id}">Remove the owner</button>` : ''}`);
+    openDlg(`<h2>${{ owner: data.workplaces.get(id).manyOwners ? 'Add an owner' : 'Pick the owner', student: 'Add a student' }[role] || 'Add an employee'}</h2><input class="search" type="search" id="staffq" data-id="${id}" data-role="${role}" placeholder="Search the whole city" aria-label="Search the whole city" autocomplete="off"><div id="stafflist">${staffChoices(id, role, '')}</div>${role !== 'owner' ? `<a class="btn wide" href="#/new/person?${role === 'student' ? 'school' : 'work'}=${id}">Make a new person</a>` : ownerOff(id)}`);
   },
   'car-add'({ dataset: { id } }) {
     openDlg(`<h2>Add a company vehicle</h2><input class="search" type="search" id="carq" data-id="${id}" placeholder="Search vehicles" aria-label="Search vehicles" autocomplete="off"><div id="stafflist">${carChoices(id, '')}</div><a class="btn wide" href="#/new/vehicle?work=${id}">Make a new vehicle</a>`);
   },
   'car-put': ({ dataset: d }) => saveStaff('vehicles', data.vehicles.get(d.v), { workId: d.id }),
-  'staff-put': ({ dataset: d }) => d.role === 'owner' ? saveStaff('workplaces', data.workplaces.get(d.id), { ownerId: d.p }) : d.role === 'student' ? saveStaff('people', data.people.get(d.p), { schoolId: d.id }) : saveStaff('people', data.people.get(d.p), { workIds: [...(data.people.get(d.p).workIds || []), d.id] }),
-  'owner-none': ({ dataset: d }) => saveStaff('workplaces', data.workplaces.get(d.id), { ownerId: '' }),
+  'staff-put': ({ dataset: d }) => d.role === 'owner' ? (w => saveStaff('workplaces', w, { ownerIds: w.manyOwners ? [...(w.ownerIds || []), d.p] : [d.p] }))(data.workplaces.get(d.id)) : d.role === 'student' ? saveStaff('people', data.people.get(d.p), { schoolId: d.id }) : saveStaff('people', data.people.get(d.p), { workIds: [...(data.people.get(d.p).workIds || []), d.id] }),
+  'owner-none': ({ dataset: d }) => saveStaff('workplaces', data.workplaces.get(d.id), { ownerIds: [] }),
+  'owner-off': ({ dataset: d }) => (w => saveStaff('workplaces', w, { ownerIds: w.ownerIds.filter(x => x !== d.p) }))(data.workplaces.get(d.id)),
   prime({ dataset: { id, what } }) {
     const pr = primary(data.families.get(id)), xs = pr[what === 'home' ? 'homes' : 'vehicles'];
     openDlg(`<h2>Pick the primary ${what}</h2>${listOf(xs.map(o => `<li><button class="row" data-act="prime-put" data-id="${id}" data-what="${what}" data-x="${o.x.id}">${pic({ thumb: o.x.thumb, name: o.name })}<span><b>${esc(o.name)}${o === pr[what] ? '<span class="badge">Primary</span>' : ''}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span></button></li>`))}`);
@@ -1348,6 +1414,7 @@ const acts = {
   'tree-quick'({ dataset: d }) { const c = quickLink(data.families.get(d.id)); if (c) { ui.view = null; return saveLinks(C => C.push(c)); } },
   zoom: ({ dataset: d }) => zoomBy(Number(d.by)),
   'zoom-all': () => fitTree(false), 'zoom-fam': () => fitTree(true),
+  forrent(el) { ui.rent = !ui.rent; el.setAttribute('aria-pressed', ui.rent); $('#results').innerHTML = propertyResults(); },
   use(el) { ui.use = el.dataset.v; document.querySelectorAll('.seg .chip').forEach(c => c.setAttribute('aria-pressed', c === el)); $('#results').innerHTML = propertyResults(); },
   'add-property'() {
     const b = (href, name, like) => `<li><a class="row" href="${href}"><span class="plate none">+</span><span><b>${name}</b><small>${like}</small></span></a></li>`;
@@ -1361,7 +1428,7 @@ const acts = {
   'job-save'() { const i = $('#jobname'), to = i.value.trim(); if (to) return changeJob(i.dataset.v, to); },
   'job-none': () => changeJob($('#jobname').dataset.v, ''),
   back: goBack, cancel: leaveForm, delete: remove, backup: makeBackup, 'save-backup': saveBackup, 'clear-samples': clearSamples,
-  async 'add-samples'(el) { el.disabled = true; try { await addSamples(); await tagOldAges(); await moveWork(); await moveCars(); toast('Pretend citizens added'); } catch (e) { console.error(e); toast("That didn't work. Try again."); } render(); },
+  async 'add-samples'(el) { el.disabled = true; try { await addSamples(); await tagOldAges(); await moveWork(); await moveCars(); await moveOwners(); toast('Pretend citizens added'); } catch (e) { console.error(e); toast("That didn't work. Try again."); } render(); },
   filter(el) { ui.filter = el.dataset.v; document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el)); $('#results').innerHTML = peopleResults(); },
   jump(el) { ui.filter = el.dataset.v; ui.q = ui.tag = ''; },
   'jump-tag'(el) { ui.filter = 'all'; ui.q = ''; ui.tag = el.dataset.v; scrolls['#/people'] = 0; },
@@ -1378,6 +1445,7 @@ document.addEventListener('input', e => {
   if (e.target.name === 'tag') showPicked(e.target.closest('details'));
   if (e.target.id === 'age') ageTyped(e.target.value);
   if (e.target.dataset.pick) { const w = data.workplaces.get(e.target.value); e.target.value = ''; if (w) addPlace(e.target.dataset.pick, w); }
+  if (e.target.id === 'pickfam') { const f = data.families.get(e.target.value), box = $('[data-fams] .opts'); e.target.value = ''; if (f) { const there = [...box.querySelectorAll('input')].find(x => x.value === f.id); if (there) there.checked = true; else box.insertAdjacentHTML('beforeend', placeChip('fam', f.id, famLabel(f))); } }
   if (e.target.id === 'pickcar') { const v = data.vehicles.get(e.target.value); e.target.value = ''; if (v) carPicked(v); }
   if (e.target.id === 'carq') $('#stafflist').innerHTML = carChoices(e.target.dataset.id, e.target.value.trim());
   if (e.target.id === 'hq') { ui.hq = e.target.value; $('#results').innerHTML = propertyResults(); }
@@ -1410,7 +1478,7 @@ history.scrollRestoration = 'manual';
 (async () => {
   try {
     await openDb();
-    await tagOldAges(); await moveWealth(); await moveWork(); await moveTree(); await moveCars();
+    await tagOldAges(); await moveWealth(); await moveWork(); await moveTree(); await moveCars(); await moveOwners();
     render();
     navigator.storage?.persist?.();
   } catch (e) { console.error(e); $('#main').innerHTML = empty("The app couldn't open its saved records. Close it and try again. If you're in a private tab, use a normal one."); }
