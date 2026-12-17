@@ -105,6 +105,9 @@ fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; min-width
 .sub { display: grid; gap: 12px; padding-left: 12px; border-left: 3px solid var(--line); }
 .pair { display: flex; gap: 8px; }
 .pair input { flex: 1; }
+.pair select { min-width: 0; flex: 1; min-height: 46px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 8px 10px; }
+.pair select:first-child { flex: 1.6; }
+h3 { font-size: 15px; font-weight: 600; color: var(--muted); margin: 16px 0 8px; }
 .check { display: flex; gap: 12px; align-items: center; min-height: 44px; }
 .check input { width: 24px; height: 24px; accent-color: var(--sign); flex: none; }
 .opts { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -189,6 +192,15 @@ const money = n => '$' + Number(n).toLocaleString('en-US', { maximumFractionDigi
 const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 const FOODS = ['Pizza','Spaghetti','Tacos','Cheeseburgers','Hot dogs','Sushi','Pancakes','Waffles','Mac and cheese','Grilled cheese','Chicken wings','Fried chicken','Poutine','Ramen','Lasagna','Burritos','Nachos','Steak','Fish and chips','Meatballs','Chicken nuggets','French fries','Tomato soup','Chili','Dumplings','Fried rice','Pad thai','Butter chicken','Shawarma','Falafel','Caesar salad','Club sandwich','Bagels','Croissants','Bacon and eggs','Omelettes','Cereal','Oatmeal','Watermelon','Strawberries','Apples','Mangoes','Corn on the cob','Baked potatoes','Popcorn','Pretzels','Donuts','Chocolate chip cookies','Brownies','Apple pie','Cheesecake','Ice cream','Cupcakes','Cinnamon rolls','Maple candy','Blueberry muffins','Shrimp','Lobster','Turkey dinner','Pickles'];
 const starterFoods = () => FOODS.map(name => ({ id: 'food-' + name.toLowerCase().replace(/ /g, '-'), name }));
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const pad2 = n => String(n).padStart(2, '0');
+const bdayText = b => { const [m, d] = String(b || '').split('-').map(Number); return m >= 1 && m <= 12 && d >= 1 && d <= DAYS[m - 1] ? MONTHS[m - 1] + ' ' + d : ''; };
+const randomBday = () => { const m = Math.floor(Math.random() * 12), d = 1 + Math.floor(Math.random() * Math.min(28, DAYS[m])); return pad2(m + 1) + '-' + pad2(d); };
+const todayKey = () => { const d = new Date(); return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
+// Days until the next time this birthday comes around (0 means today).
+const daysTill = b => { const now = new Date(); now.setHours(0, 0, 0, 0); const [m, d] = b.split('-').map(Number); let x = new Date(now.getFullYear(), m - 1, d); if (x < now) x = new Date(now.getFullYear() + 1, m - 1, d); return Math.round((x - now) / 864e5); };
+const BONDS = { best: ['Best friend', 'Best friends'], friend: ['Friend', 'Friends'], rival: ['Rival', 'Rivals'] };
 const randomFood = not => { const fs = all('foods').map(f => f.name).filter(f => f !== not); return fs.length ? fs[Math.floor(Math.random() * fs.length)] : not || ''; };
 let toastTimer;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2600); }
@@ -204,7 +216,7 @@ function ask(title, text, yes, bad) {
 }
 
 /* ---------- saving (everything stays on this device) ---------- */
-const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods'];
+const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods', 'bonds', 'pets'];
 const STORES = [...KINDS, 'photos'];
 const data = Object.fromEntries(KINDS.map(k => [k, new Map()]));
 let idb;
@@ -218,7 +230,7 @@ function starterTags() {
 }
 const wait = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function openDb() {
-  const r = indexedDB.open('builder-city', 5);
+  const r = indexedDB.open('builder-city', 6);
   r.onupgradeneeded = e => {
     STORES.forEach(s => r.result.objectStoreNames.contains(s) || r.result.createObjectStore(s, { keyPath: 'id' }));
     if (e.oldVersion < 2) for (const [k, xs] of Object.entries(starterTags())) xs.forEach(x => r.transaction.objectStore(k).put(x));
@@ -292,7 +304,7 @@ const jobList = () => { const n = new Map(); for (const p of data.people.values(
 const groups = () => all('groups').sort(byName);
 const tagsIn = g => all('tags').filter(t => t.groupId === g).sort(byName);
 const tagsOf = p => (p.tagIds || []).map(id => data.tags.get(id)).filter(Boolean);
-const searchText = p => [p.age != null && 'age ' + p.age, ...tagsOf(p).map(t => t.name), p.homeType === 'house' && data.houses.get(p.homeId)?.desc, p.homeType === 'house' && data.houses.get(p.homeId)?.nick, p.name, famOf(p) && famName(famOf(p)), ...alsoOf(p).map(famName), isTenant(p) && 'tenant renting', p.job, ...worksOf(p).map(w => w.name), schoolOf(p)?.name, ...ownedBy(p.id).map(w => w.name), homeText(p), ...carsOf(p).flatMap(v => [v.name, v.plate]), p.food, p.notes].filter(Boolean).join(' ').toLowerCase();
+const searchText = p => [p.age != null && 'age ' + p.age, bdayText(p.birthday) && 'birthday ' + bdayText(p.birthday), ...tagsOf(p).map(t => t.name), p.homeType === 'house' && data.houses.get(p.homeId)?.desc, p.homeType === 'house' && data.houses.get(p.homeId)?.nick, p.name, famOf(p) && famName(famOf(p)), ...alsoOf(p).map(famName), isTenant(p) && 'tenant renting', p.job, ...worksOf(p).map(w => w.name), schoolOf(p)?.name, ...ownedBy(p.id).map(w => w.name), homeText(p), ...carsOf(p).flatMap(v => [v.name, v.plate]), p.food, p.notes].filter(Boolean).join(' ').toLowerCase();
 const matches = (text, q) => q.toLowerCase().split(/\s+/).every(w => text.includes(w));
 
 /* ---------- small pieces of page ---------- */
@@ -352,6 +364,8 @@ const onIphoneSafari = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !na
 function notices() {
   let h = '';
   if (onIphoneSafari()) h += `<div class="note"><p><b>Add this to your home screen first.</b></p><p>Tap Share, then Add to Home Screen. The home screen app keeps its own records, so don't add your real citizens here in Safari.</p></div>`;
+  const today = people().filter(p => p.birthday === todayKey());
+  if (today.length) h += `<div class="note"><p><b>Birthday today:</b> ${today.map(p => `<a href="#/person/${p.id}">${esc(p.name)}</a>`).join(', ')}</p></div>`;
   if (Number(localStorage.getItem('bc-changes') || 0) >= 25) h += `<div class="note"><p>You've made a lot of changes since your last backup. <a href="#/more">Make a backup</a></p></div>`;
   return h;
 }
@@ -396,15 +410,23 @@ const pages = {
     const js = jobList();
     return pageTop('Jobs') + '<p class="muted">Tap a job to rename it or take it away. It changes for everyone who has it.</p>' + (js.length ? listOf(js.map(([j, n]) => `<li><button class="row" data-act="job" data-v="${esc(j)}"><span class="plate none">${n}</span><span><b>${esc(j)}</b></span></button></li>`)) : empty('No jobs yet. Add one when you edit a person.'));
   },
+  birthdays() {
+    const ps = people().filter(p => bdayText(p.birthday)), none = data.people.size - ps.length, soon = ps.filter(p => daysTill(p.birthday) <= 30).sort((a, b) => daysTill(a.birthday) - daysTill(b.birthday) || byName(a, b));
+    const row = p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(bdayText(p.birthday) + ([', today', ', tomorrow'][daysTill(p.birthday)] || ''))}</small></span></a></li>`;
+    return pageTop('Birthdays') + '<p class="muted">Birthdays have no year, so nobody gets older.</p>' +
+      (none ? `<button class="btn wide" data-act="bday-all">Give random birthdays to the ${count(none, 'person', 'people')} without one</button>` : '') +
+      (soon.length ? '<h2>In the next 30 days</h2>' + listOf(soon.map(row)) : '') +
+      MONTHS.map((n, i) => { const xs = ps.filter(p => Number(p.birthday.slice(0, 2)) === i + 1).sort((a, b) => a.birthday.localeCompare(b.birthday) || byName(a, b)); return xs.length ? `<h2>${n}</h2>` + listOf(xs.map(row)) : ''; }).join('');
+  },
   foods: () => pageTop('Favourite foods', '#/new/food', 'Add food') + '<p class="muted">The Random button picks from this list. Tap a food to rename or delete it.</p>' + (data.foods.size ? `<div class="chips">${all('foods').sort(byName).map(f => `<a class="chip tag" href="#/edit/food/${f.id}">${esc(f.name)}</a>`).join('')}</div>` : empty('No foods yet.')),
   tags: () => pageTop('Tags') + '<p class="muted">Tap a tag to rename, move or delete it.</p>' + groups().map(g => `<div class="head" style="margin:22px 0 8px"><h2 style="margin:0">${esc(g.name)}</h2><a class="textbtn" href="#/edit/group/${g.id}" aria-label="Edit category ${esc(g.name)}">Edit</a></div><div class="chips" style="margin:0">${tagsIn(g.id).map(t => `<a class="chip tag" href="#/edit/tag/${t.id}">${esc(t.name)}</a>`).join('')}<a class="chip tag add" href="#/new/tag?group=${g.id}">+ New tag</a></div>`).join('') + '<a class="btn main wide" style="margin-top:26px" href="#/new/group">Add category</a>',
   more() {
     const last = localStorage.getItem('bc-backup'), samples = KINDS.some(k => all(k).some(x => x.sample));
     return pageTop('More') +
-      `<dl>${line('Citizens', data.people.size)}${line('Families', data.families.size)}${line('Residential properties', data.houses.size)}${line('Commercial properties', all('workplaces').filter(w => useOf(w) === 'commercial').length)}${line('Recreational properties', all('workplaces').filter(w => useOf(w) === 'recreational').length)}${line('Vehicles', data.vehicles.size)}</dl>
+      `<dl>${line('Citizens', data.people.size)}${line('Families', data.families.size)}${line('Residential properties', data.houses.size)}${line('Commercial properties', all('workplaces').filter(w => useOf(w) === 'commercial').length)}${line('Recreational properties', all('workplaces').filter(w => useOf(w) === 'recreational').length)}${line('Vehicles', data.vehicles.size)}${line('Pets', data.pets.size)}</dl>
       ${['people', 'families', 'houses', 'vehicles', 'streets', 'workplaces'].every(k => !data[k].size) ? `<h2>Just want to try it?</h2><p>This adds some made-up people to play with. You can clear them later.</p><button class="btn" data-act="add-samples">Add pretend citizens</button>` : ''}
       ${samples ? `<h2>Pretend citizens</h2><p>This clears the made-up people and keeps anything you added or changed.</p><button class="btn" data-act="clear-samples">Clear the pretend citizens</button>` : ''}
-      <h2>Customize your city</h2>${listOf([['tags', data.tags.size, 'Tags', 'Hair colour, age and your own'], ['streets', data.streets.size, 'Streets', 'Add, rename or delete streets'], ['jobs', jobList().length, 'Jobs', 'Fix or rename jobs for everyone'], ['foods', data.foods.size, 'Favourite foods', 'What the Random button can pick']].map(([k, n, l, t]) => `<li><a class="row" href="#/${k}"><span class="plate none">${n}</span><span><b>${l}</b><small>${t}</small></span></a></li>`))}
+      <h2>Customize your city</h2>${listOf([['tags', data.tags.size, 'Tags', 'Hair colour, age and your own'], ['streets', data.streets.size, 'Streets', 'Add, rename or delete streets'], ['jobs', jobList().length, 'Jobs', 'Fix or rename jobs for everyone'], ['foods', data.foods.size, 'Favourite foods', 'What the Random button can pick'], ['birthdays', people().filter(p => bdayText(p.birthday)).length, 'Birthdays', 'Who has a birthday coming up']].map(([k, n, l, t]) => `<li><a class="row" href="#/${k}"><span class="plate none">${n}</span><span><b>${l}</b><small>${t}</small></span></a></li>`))}
       <h2>Backup</h2><p>Your city is only saved on this device. A backup is one file with everything in it, photos too. Keep it somewhere safe, like iCloud Drive.</p>
       <p class="muted">Last backup: ${last ? esc(new Date(last).toLocaleDateString(undefined, { dateStyle: 'long' })) : 'never'}</p>
       <div id="backup"><button class="btn main" data-act="backup">Make a backup</button></div>
@@ -423,6 +445,7 @@ const pages = {
     // Only what has been filled in shows up.
     const rows = [
       p.age != null && line('Age', esc(p.age)),
+      bdayText(p.birthday) && line('Birthday', esc(bdayText(p.birthday)) + (p.birthday === todayKey() ? '<span class="badge">Today!</span>' : '')),
       schoolOf(p) && line('Place of education', link('#/workplace/' + p.schoolId, schoolOf(p).name)),
       p.job && line('Job', esc(p.job)),
       works.length && line(works.length > 1 ? 'Workplaces' : 'Workplace', works.map(w => link('#/workplace/' + w.id, w.name)).join('\n')),
@@ -436,7 +459,7 @@ const pages = {
       p.notes && line('Notes', esc(p.notes))
     ].filter(Boolean);
     return `<div class="hero"><div data-photo="${id}">${pic(p)}</div><div><h1>${esc(p.name)}</h1>${p.job ? `<div class="muted">${esc(p.job)}</div>` : ''}${f ? `<a class="btn" href="#/family/${f.id}">${esc(famLabel(f))}</a>` : ''}</div></div>
-      ${rows.length ? `<dl>${rows.join('')}</dl>` : '<p class="muted">Tap Edit to add details.</p>'}`;
+      ${rows.length ? `<dl>${rows.join('')}</dl>` : '<p class="muted">Tap Edit to add details.</p>'}${bondsBox(id)}`;
   },
   family(id) {
     const f = data.families.get(id); if (!f) return missing();
@@ -468,6 +491,7 @@ const pages = {
       ${f.wealth != null ? `<h2>Family wealth</h2><p class="wealth">${esc(money(f.wealth))}</p>` : ''}
       ${rent.length ? `<h2>Rent</h2><dl>${rent.join('')}</dl>` : ''}
       <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">${homes.length > 1 ? 'Homes' : 'Home'}</h2><a class="textbtn" href="#/new/house?family=${id}">Add house</a></div>${homes.length ? listOf(homes) : ''}
+      <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">Pets</h2><a class="textbtn" href="#/new/pet?family=${id}">Add pet</a></div>${(pets => pets.length ? `<div class="faces">${pets.map(x => `<a class="face" href="#/pet/${x.id}">${pic(x)}<b>${esc(x.name)}</b><small>${esc(x.kind)}</small></a>`).join('')}</div>` : '')(all('pets').filter(x => x.familyId === id).sort(byName))}
       <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">Vehicles</h2><a class="textbtn" href="#/new/vehicle?family=${id}">Add vehicle</a></div>${vs.length ? listOf(vs.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}${star(v, pr.vehicle?.x)}</b><small>${esc(drives(v).length ? 'Owned by ' + first(drives(v)) : v.ownerId === id ? 'Owned by the family' : 'Someone lives in it')}</small></span>${lic(v)}</a></li>`)) : ''}
       ${f.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(f.notes)}</p>` : ''}`;
   },
@@ -486,6 +510,11 @@ const pages = {
     return `${h.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(h.nick || houseName(h))}${forRent(h) ? '<span class="badge">For rent</span>' : ''}</h1>${h.nick ? `<p class="muted">${esc(houseName(h))}</p>` : ''}${owner(h)}${lf && h.rent != null ? `<p>Rent: ${esc(rentText(h))}</p>` : ''}${h.desc ? `<p style="white-space:pre-line">${esc(h.desc)}</p>` : ''}${who}
       <a class="btn wide" style="margin:18px 0" href="#/new/person?house=${id}">Add someone to this house</a>${h.notes ? `<dl>${line('Notes', esc(h.notes))}</dl>` : ''}`;
   },
+  pet(id) {
+    const x = data.pets.get(id); if (!x) return missing();
+    const f = data.families.get(x.familyId);
+    return `${x.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(x.name)}</h1>${x.kind ? `<p class="muted">${esc(x.kind)}</p>` : ''}${f ? `<p>Pet of the <a href="#/family/${f.id}">${esc(famLabel(f))}</a></p>` : ''}${x.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(x.notes)}</p>` : ''}`;
+  },
   vehicle(id) {
     const v = data.vehicles.get(id); if (!v) return missing();
     const d = people().filter(p => p.vehicleIds?.includes(id)), l = people().filter(p => p.homeType === 'vehicle' && p.homeId === id);
@@ -500,6 +529,18 @@ function primary(f) {
   const homes = [...list('houses', 'house', lives('house'), true), ...list('vehicles', 'vehicle', lives('vehicle')), ...list('workplaces', 'workplace', lives('work'))].sort(most);
   const vehicles = list('vehicles', 'vehicle', (p, id) => !!p.vehicleIds?.includes(id), true).sort(most);
   return { homes, vehicles, home: homes.find(o => o.x.id === f.mainHome) || homes[0], vehicle: vehicles.find(o => o.x.id === f.mainVehicle) || vehicles[0] };
+}
+const bondsOf = id => all('bonds').filter(b => b.a === id || b.b === id).map(b => ({ b, other: data.people.get(b.a === id ? b.b : b.a) })).filter(x => x.other);
+function bondsBox(id) {
+  const bs = bondsOf(id), parts = Object.entries(BONDS).map(([k, [one, many]]) => { const xs = bs.filter(x => x.b.kind === k).map(x => x.other).sort(byName); return xs.length ? `<h3>${xs.length > 1 ? many : one}</h3>${faces(xs)}` : ''; }).join('');
+  return (bs.length ? '<h2>Friends and rivals</h2>' + parts : '') + `<button class="btn wide" style="margin-top:18px" data-act="bonds" data-p="${id}">${bs.length ? 'Change friends and rivals' : 'Add a friend or rival'}</button>`;
+}
+// With no search, people they work with, go to school with or live on the same street show first.
+function bondChoices(p, k, q) {
+  const me = data.people.get(p), now = new Map(bondsOf(p).map(x => [x.other.id, x.b.kind]));
+  const near = x => x.workIds?.some(w => me.workIds?.includes(w)) || (x.schoolId && x.schoolId === me.schoolId) || (houseOf(x) && houseOf(me) && houseOf(x).streetId === houseOf(me).streetId);
+  const ps = people().filter(x => x.id !== p && now.get(x.id) !== k && (q ? matches(searchText(x), q) : near(x))).slice(0, 40);
+  return ps.length ? listOf(ps.map(x => `<li><button class="row" data-act="bond-put" data-p="${p}" data-q="${x.id}" data-k="${k}">${pic(x)}<span><b>${esc(x.name)}</b><small>${esc(now.has(x.id) ? 'Now: ' + BONDS[now.get(x.id)][0] : famOf(x) ? famLabel(famOf(x)) : 'No family')}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one matches that.' : 'Type a name to search the whole city.'}</p>`;
 }
 const owner = x => data.families.has(x.ownerId) ? `<p>Owned by the <a href="#/family/${x.ownerId}">${esc(famLabel(data.families.get(x.ownerId)))}</a></p>` : '';
 const missing = () => empty("That page isn't here anymore.");
@@ -880,7 +921,7 @@ async function saveStaff(k, rec, change) {
 }
 
 /* ---------- forms ---------- */
-const PLURAL = { person: 'people', family: 'families', house: 'houses', vehicle: 'vehicles', street: 'streets', group: 'groups', tag: 'tags', workplace: 'workplaces', food: 'foods' };
+const PLURAL = { person: 'people', family: 'families', house: 'houses', vehicle: 'vehicles', street: 'streets', group: 'groups', tag: 'tags', workplace: 'workplaces', food: 'foods', pet: 'pets' };
 const LABEL = { group: 'category', workplace: 'property' };
 let form = null; // { kind, rec, isNew, photo: undefined | null | {full, thumb}, dirty }
 const field = (label, inner, forId) => `<div class="field"><label for="${forId}">${label}</label>${inner}</div>`;
@@ -1033,6 +1074,8 @@ const forms = {
       `<fieldset data-fams><legend>Also part of</legend><div class="opts">${alsoOf(r).map(f => placeChip('fam', f.id, famLabel(f))).join('')}</div><p class="muted" style="margin:0">Like the family they grew up in. Tap one to take it off.</p><div class="field"><select id="pickfam" aria-label="Add a family"><option value="">Add a family</option>${options(all('families').sort(byName), famLabel)}</select></div></fieldset>` +
       text('age', 'Age', r.age ?? '', 'inputmode="numeric" placeholder="Like 34"') +
       '<p class="muted" style="margin:-12px 0 0">This picks Child, Teen, Adult or Senior for you in Tags.</p>' +
+      (([m, d]) => field('Birthday', `<div class="pair"><select id="bmonth" name="bmonth" aria-label="Birthday month"><option value="">Month</option>${MONTHS.map((n, i) => `<option value="${i + 1}" ${Number(m) === i + 1 ? 'selected' : ''}>${n}</option>`).join('')}</select><select id="bday" name="bday" aria-label="Birthday day"><option value="">Day</option>${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${Number(d) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select><button type="button" class="btn" data-act="roll-bday">Random</button></div>`, 'bmonth'))(bdayText(r.birthday) ? r.birthday.split('-') : []) +
+      '<p class="muted" style="margin:-12px 0 0">No year, so their age stays the same.</p>' +
       text('job', 'Job', r.job, 'list="jobs"') + `<datalist id="jobs">${known('job')}</datalist>` +
       field('Place of education (can be blank)', `<select id="schoolId" name="schoolId"><option value="">None</option>${options(all('workplaces').filter(w => w.school).sort(byName), w => w.name, r.schoolId)}<option value="new">+ New place of education</option>${all('workplaces').some(w => !w.school) ? `<optgroup label="Make a workplace a school too">${options(all('workplaces').filter(w => !w.school).sort(byName), w => w.name, r.schoolId)}</optgroup>` : ''}</select>`, 'schoolId') +
       `<div class="sub" data-when="schoolId=new">${text('newSchool', 'Name of the new place', '', 'autocapitalize="words" placeholder="Like Builder City School"')}</div>` +
@@ -1056,6 +1099,9 @@ const forms = {
     `<fieldset><legend>Owners</legend><div class="opts">${[['one', 'One owner'], ['many', 'More than one owner']].map(([k, l]) => `<label><input type="radio" name="owners" value="${k}" ${(r.manyOwners ? 'many' : 'one') === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>${ownersOf(r).length > 1 ? `<div class="sub" data-when="owners=one">${field('Who stays the owner?', `<select id="keepOwner" name="keepOwner">${options(ownersOf(r), p => p.name)}</select>`, 'keepOwner')}</div>` : ''}</fieldset>` + notesBox(r.notes),
   house: r => photoPick(r) + streetPick(r.streetId) + text('number', 'House number (can be blank)', r.number) + descBox(r.desc) + text('nick', 'Nickname (can be blank)', r.nick, 'placeholder="Like The big brick house"') + ownerPick(r.ownerId) + text('rent', 'Rent a month in dollars (can be blank)', r.rent ?? '', 'inputmode="decimal" placeholder="Like 1200"') + '<p class="muted" style="margin:-12px 0 0">Only used when a family owns it and someone else lives there.</p>' + notesBox(r.notes),
   vehicle: r => photoPick(r) + text('name', 'Vehicle name', r.name, 'placeholder="Like Blue pickup truck"') + plateBox('plate', r.plate) + ownerPick(r.ownerId) + field('Company vehicle for', `<select id="workId" name="workId"><option value="">Not a company vehicle</option>${options(all('workplaces').sort(byName), w => w.name, r.workId)}</select>`, 'workId') + notesBox(r.notes),
+  pet: r => photoPick(r) + text('name', 'Pet name', r.name, 'autocapitalize="words" placeholder="Like Biscuit"') + text('kind', 'What kind of animal', r.kind, 'list="animals" autocapitalize="sentences" placeholder="Like Dog"') +
+    `<datalist id="animals">${[...new Set(['Dog', 'Cat', 'Fish', 'Bird', 'Hamster', 'Rabbit', 'Horse', 'Turtle', 'Lizard', ...all('pets').map(x => x.kind).filter(Boolean)])].map(a => `<option value="${esc(a)}">`).join('')}</datalist>` +
+    field('Family', `<select id="familyId" name="familyId"><option value="">No family</option>${options(all('families').sort(byName), famLabel, r.familyId)}</select>`, 'familyId') + notesBox(r.notes),
   food: r => text('name', 'Food', r.name, 'autocapitalize="sentences" placeholder="Like Pizza"'),
   street: r => text('name', 'Street name', r.name, 'autocapitalize="words"')
 };
@@ -1065,12 +1111,14 @@ function openForm(kind, id, query) {
   const rec = old ? { ...old } : { id: newId() };
   if (!old && kind === 'person') {
     rec.food = randomFood();
+    rec.birthday = randomBday();
     if (query.get('work')) rec.workIds = [query.get('work')];
     if (query.get('school')) rec.schoolId = query.get('school');
     if (query.get('family')) rec.familyId = query.get('family');
     if (query.get('house')) Object.assign(rec, { homeType: 'house', homeId: query.get('house') });
   }
   if (!old && (kind === 'house' || kind === 'vehicle')) rec.ownerId = query.get('family') || '';
+  if (!old && kind === 'pet') rec.familyId = query.get('family') || '';
   if (!old && kind === 'vehicle') rec.workId = query.get('work') || '';
   if (!old && kind === 'workplace') rec.use = query.get('use') || 'commercial';
   if (!old && kind === 'tag') rec.groupId = query.get('group');
@@ -1116,6 +1164,10 @@ function build(kind, rec, v) {
     rec.familyId = v('familyId') === 'new' ? (n => (twinFam(n), add('families', { name: n, wealth: null })))(need(v('newFamily').replace(/\s+family$/i, ''), 'Type the new family name.')) : v('familyId');
     rec.alsoFamilyIds = [...document.querySelectorAll('[name=fam]:checked')].map(x => x.value).filter(x => x !== rec.familyId && data.families.has(x));
     for (const k of ['job', 'food', 'notes']) rec[k] = v(k);
+    const bm = Number(v('bmonth')), bd = Number(v('bday'));
+    if (!bm !== !bd) throw new Oops('Pick both a month and a day for the birthday, or neither.');
+    if (bm && bd > DAYS[bm - 1]) throw new Oops(`${MONTHS[bm - 1]} only has ${DAYS[bm - 1]} days.`);
+    rec.birthday = bm ? pad2(bm) + '-' + pad2(bd) : '';
     // A new name typed in both boxes is one workplace, not two.
     const place = o => {
       if (!o.startsWith('new:')) return data.workplaces.has(o) ? o : '';
@@ -1168,7 +1220,8 @@ function build(kind, rec, v) {
     if (kind === 'workplace') { rec.use = v('use'); rec.manyOwners = v('owners') === 'many'; if (!rec.manyOwners) rec.ownerIds = ownersOf(rec).length > 1 ? [v('keepOwner')] : ownersOf(rec).map(p => p.id); rec.streetId = v('streetId') ? street() : ''; rec.number = v('number'); rec.desc = v('desc'); rec.school = v('school'); if (!rec.school && all('people').some(p => p.schoolId === rec.id)) throw new Oops('Students still go here. Move them to another school first.'); }
     if (kind === 'vehicle') { rec.plate = plate(v('plate')); rec.ownerId = v('ownerId'); rec.workId = v('workId'); }
     if (kind === 'family') twinFam(rec.name);
-    if (kind !== 'vehicle' && kind !== 'family' && all(PLURAL[kind]).some(x => x.id !== rec.id && same(x.name, rec.name))) throw new Oops(`You already have a ${LABEL[kind] || kind} with that name.`);
+    if (kind === 'pet') { rec.kind = v('kind'); rec.familyId = v('familyId'); }
+    if (!['vehicle', 'family', 'pet'].includes(kind) && all(PLURAL[kind]).some(x => x.id !== rec.id && same(x.name, rec.name))) throw new Oops(`You already have a ${LABEL[kind] || kind} with that name.`);
     if (kind === 'food' && data.foods.has(rec.id)) { const was = data.foods.get(rec.id).name; for (const p of all('people')) if (p.food === was && was !== rec.name) ops.push({ in: 'people', put: { ...p, food: rec.name } }); }
     if (!['street', 'group', 'food'].includes(kind)) rec.notes = v('notes');
   }
@@ -1228,6 +1281,7 @@ async function remove() {
       <div class="field"><select id="moveto" aria-label="Where should they go?"><option value="">No street yet</option>${options(all('streets').filter(s => s.id !== rec.id).sort(byName), s => s.name)}</select></div><p class="err" id="moveerr" role="alert"></p><button class="btn bad wide" data-act="street-del">Move them and delete the street</button>`);
   } else if (kind === 'group') {
     if (tagsIn(rec.id).length) { $('#err').textContent = 'This category still has tags. Move or delete those first.'; return; }
+  } else if (kind === 'pet') {
   } else if (kind === 'food') {
     text = 'Random will stop picking it. People who already have it keep it.';
   } else if (kind === 'tag') {
@@ -1246,14 +1300,16 @@ async function remove() {
       if (['familyId', 'alsoFamilyIds', 'vehicleIds', 'homeId', 'workIds', 'schoolId'].some(k => n[k] !== p[k])) ops.push({ in: 'people', put: n });
     }
   }
+  if (kind === 'person') for (const b of all('bonds')) if (b.a === rec.id || b.b === rec.id) ops.push({ in: 'bonds', del: b.id });
   if (kind === 'person') ops.push(...linkOps(C => dropPerson(C, rec.id)));
   if (kind === 'person') for (const w of ownedBy(rec.id)) ops.push({ in: 'workplaces', put: { ...w, ownerIds: w.ownerIds.filter(x => x !== rec.id) } });
   if (kind === 'workplace') for (const v of carsAt(rec.id)) ops.push({ in: 'vehicles', put: { ...v, workId: '' } });
+  if (kind === 'family') for (const x of all('pets')) if (x.familyId === rec.id) ops.push({ in: 'pets', put: { ...x, familyId: '' } });
   if (kind === 'family') for (const k of ['houses', 'vehicles']) for (const x of data[k].values()) if (x.ownerId === rec.id) ops.push({ in: k, put: { ...x, ownerId: '' } });
   if (!await ask(`Delete ${name}?`, text, 'Delete', true)) return;
   try { await commit(ops); } catch (e) { console.error(e); $('#err').textContent = "That didn't work. Nothing was deleted."; return; }
   bumpChanges(); form = null; toast(name + ' deleted');
-  swap({ person: '#/people', family: '#/families', house: '#/properties', vehicle: '#/vehicles', street: '#/streets', tag: '#/tags', group: '#/tags', food: '#/foods', workplace: '#/properties' }[kind]);
+  swap({ person: '#/people', family: '#/families', house: '#/properties', vehicle: '#/vehicles', street: '#/streets', tag: '#/tags', group: '#/tags', food: '#/foods', pet: '#/families', workplace: '#/properties' }[kind]);
 }
 
 /* ---------- photos: made smaller so hundreds fit ---------- */
@@ -1271,7 +1327,7 @@ async function shrink(file) {
 /* ---------- backup ---------- */
 let backupFile;
 async function makeBackup() {
-  const out = { app: 'builder-city', version: 9, made: new Date().toISOString() };
+  const out = { app: 'builder-city', version: 10, made: new Date().toISOString() };
   for (const s of STORES) out[s] = await wait(idb.transaction(s).objectStore(s).getAll());
   backupFile = new File([JSON.stringify(out)], `builder-city-${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
   $('#backup').innerHTML = `<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
@@ -1292,13 +1348,15 @@ async function restore(file) {
     b = JSON.parse(await file.text());
     const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
     const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
-    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(b.version)) throw 0;
+    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(b.version)) throw 0;
     if (b.version === 1) Object.assign(b, starterTags());
     if (b.version < 4) b.workplaces = [];
     if (b.version < 6) b.couples = [];
     if (b.version < 8) b.foods = starterFoods();
+    if (b.version < 10) { b.bonds = []; b.pets = []; }
+    if (!Array.isArray(b.bonds) || !b.bonds.every(x => typeof x?.a === 'string' && typeof x.b === 'string' && Object.hasOwn(BONDS, x.kind))) throw 0;
     if (!Array.isArray(b.couples) || !b.couples.every(c => [c?.who, c?.kids].every(l => Array.isArray(l) && l.every(x => typeof x === 'string')) && c.who.length <= 2)) throw 0;
-    for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && [x.tagIds, x.workIds, x.vehicleIds, x.ownerIds, x.alsoFamilyIds].every(l => l === undefined || Array.isArray(l)) && (['photos', 'houses', 'couples'].includes(s) || typeof x.name === 'string'))) throw 0;
+    for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && [x.tagIds, x.workIds, x.vehicleIds, x.ownerIds, x.alsoFamilyIds].every(l => l === undefined || Array.isArray(l)) && (['photos', 'houses', 'couples', 'bonds'].includes(s) || typeof x.name === 'string'))) throw 0;
   } catch { toast("That isn't a Builder City backup."); return; }
   if (!await ask('Load this backup?', `It has ${count(b.people.length, 'citizen', 'citizens')}. It will replace everything in the app right now.`, 'Replace with backup', true)) return;
   try { await commit(STORES.flatMap(s => b[s].map(x => ({ in: s, put: x }))), true); await moveWealth(); await moveWork(); await moveTree(); await moveCars(); await moveOwners(); toast('Backup loaded'); } catch (e) { console.error(e); toast("That didn't load. Nothing was changed."); }
@@ -1328,6 +1386,9 @@ async function addSamples() {
   add('workplaces', { name: 'Central Park', use: 'recreational', streetId: main, number: '30' });
   for (const o of ops) if (o.put.id === max) o.put.schoolId = school;
   for (const o of ops) if (o.put.id === rosa) o.put.alsoFamilyIds = [stone];
+  for (const o of ops) if (o.in === 'people') o.put.birthday = randomBday();
+  add('pets', { name: 'Biscuit', kind: 'Dog', familyId: baker }); add('pets', { name: 'Bubbles', kind: 'Fish', familyId: nguyen });
+  for (const [a, b, kind] of [[tom, danny, 'best'], [linh, june, 'friend'], [walter, danny, 'rival']]) add('bonds', { a, b, kind });
   for (const c of [couple([tom, rosa], [max]), couple([walter], [rosa, june]), couple([linh, danny], [])]) ops.push({ in: 'couples', put: c });
   for (const o of ops) if (o.put.name === 'Gus Miller') o.put.wealth = 900; else if (o.put.name === 'Pip Carter') o.put.wealth = 12;
   const A = { 'Tom Baker': 41, 'Rosa Baker': 39, 'Max Baker': 10, 'Linh Nguyen': 33, 'Danny Nguyen': 35, 'Walter Stone': 68, 'June Stone': 29, 'Gus Miller': 45 };
@@ -1341,7 +1402,9 @@ async function clearSamples() {
   const keep = all('people').filter(p => !p.sample), gone = (k, used) => all(k).filter(x => x.sample && !used.has(x.id));
   const hs = gone('houses', new Set(keep.map(p => p.homeId))), goneH = new Set(hs.map(h => h.id));
   const ws = gone('workplaces', new Set([...keep.flatMap(p => [...(p.workIds || []), p.homeId, p.schoolId]), ...all('vehicles').filter(v => !v.sample).map(v => v.workId)])), goneW = new Set(ws.map(w => w.id));
-  const drop = { workplaces: ws, people: all('people').filter(p => p.sample), houses: hs, families: gone('families', new Set([...keep.flatMap(p => [p.familyId, ...(p.alsoFamilyIds || [])]), ...[...all('houses'), ...all('vehicles')].filter(x => !x.sample).map(x => x.ownerId)])), vehicles: gone('vehicles', new Set(keep.flatMap(p => [...(p.vehicleIds || []), p.homeId]))), streets: gone('streets', new Set([...all('houses').filter(h => !goneH.has(h.id)), ...all('workplaces').filter(w => !goneW.has(w.id))].map(h => h.streetId))) };
+  const drop = { workplaces: ws, people: all('people').filter(p => p.sample), houses: hs, families: gone('families', new Set([...keep.flatMap(p => [p.familyId, ...(p.alsoFamilyIds || [])]), ...[...all('houses'), ...all('vehicles')].filter(x => !x.sample).map(x => x.ownerId), ...all('pets').filter(x => !x.sample).map(x => x.familyId)])), vehicles: gone('vehicles', new Set(keep.flatMap(p => [...(p.vehicleIds || []), p.homeId]))), streets: gone('streets', new Set([...all('houses').filter(h => !goneH.has(h.id)), ...all('workplaces').filter(w => !goneW.has(w.id))].map(h => h.streetId))) };
+  drop.pets = all('pets').filter(x => x.sample && drop.families.some(f => f.id === x.familyId));
+  drop.bonds = all('bonds').filter(b => drop.people.some(p => p.id === b.a || p.id === b.b));
   const ops = Object.entries(drop).flatMap(([k, xs]) => xs.map(x => ({ in: k, del: x.id })));
   ops.push(...linkOps(C => drop.people.forEach(p => dropPerson(C, p.id))));
   // Anything still in use belongs to the user's city now.
@@ -1355,7 +1418,7 @@ let trail = [], scrolls = {}, now = '';
 function swap(hash) { trail.pop(); if (location.hash === hash) render(); else location.replace(hash); }
 function goBack() { trail.length > 1 ? history.back() : location.replace('#/people'); }
 async function leaveForm() { if (form?.dirty && !await ask('Leave without saving?', 'Your changes on this page will be lost.', 'Leave', true)) return; form = null; goBack(); }
-const PARENT = { people: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
+const PARENT = { people: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', birthdays: 'more', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
 function render() {
   const hash = location.hash || '#/people', [path, qs] = hash.slice(2).split('?'), [a, b, c] = path.split('/');
   if (trail.at(-2) === hash) trail.pop(); else if (trail.at(-1) !== hash) trail.push(hash);
@@ -1434,6 +1497,29 @@ const acts = {
   'jump-tag'(el) { ui.filter = 'all'; ui.q = ''; ui.tag = el.dataset.v; scrolls['#/people'] = 0; },
   'add-car'() { try { addCar(); $('#err').textContent = ''; } catch (e) { toast(e.message); } },
   'add-tag': el => makeTag(el), 'add-group': () => makeGroup(),
+  bonds({ dataset: { p } }) {
+    const bs = bondsOf(p);
+    openDlg(`<h2>${esc(firstName(p))}'s friends and rivals</h2>${Object.entries(BONDS).map(([k, [one]]) => `<button class="btn wide" data-act="bond-kind" data-p="${p}" data-k="${k}">Add a ${one.toLowerCase()}</button>`).join('')}${bs.length ? '<h2 style="margin-top:20px">Tap someone to take them off</h2>' + listOf(bs.map(x => `<li><button class="row" data-act="bond-off" data-id="${x.b.id}">${pic(x.other)}<span><b>${esc(x.other.name)}</b><small>${BONDS[x.b.kind][0]}</small></span></button></li>`)) : ''}`);
+  },
+  'bond-kind'({ dataset: { p, k } }) {
+    openDlg(`<h2>Add ${esc(firstName(p))}'s ${BONDS[k][0].toLowerCase()}</h2><input class="search" type="search" id="bondq" data-p="${p}" data-k="${k}" placeholder="Search the whole city" aria-label="Search the whole city" autocomplete="off"><div id="linklist">${bondChoices(p, k, '')}</div>`);
+  },
+  async 'bond-put'({ dataset: d }) {
+    const old = all('bonds').find(b => (b.a === d.p && b.b === d.q) || (b.a === d.q && b.b === d.p)), { sample, ...x } = old || {};
+    try { await commit([{ in: 'bonds', put: old ? { ...x, kind: d.k } : { id: newId(), a: d.p, b: d.q, kind: d.k } }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
+    closeDlg(); render();
+  },
+  async 'bond-off'({ dataset: d }) {
+    try { await commit([{ in: 'bonds', del: d.id }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
+    closeDlg(); render();
+  },
+  async 'bday-all'() {
+    const ps = all('people').filter(p => !bdayText(p.birthday));
+    if (!await ask('Give random birthdays?', `This picks a random month and day for ${count(ps.length, 'person', 'people')}. Nobody who already has a birthday changes.`, 'Give birthdays')) return;
+    try { await commit(ps.map(({ sample, ...p }) => ({ in: 'people', put: { ...p, birthday: randomBday() } }))); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
+    render();
+  },
+  'roll-bday'() { const [m, d] = randomBday().split('-').map(Number); $('#bmonth').value = m; $('#bday').value = d; form.dirty = true; },
   roll() { const f = $('#food'); f.value = randomFood(f.value); form.dirty = true; },
   'no-photo'() { form.photo = null; form.dirty = true; $('#preview').innerHTML = '<span class="pic">No photo</span>'; $('#nophoto').hidden = true; }
 };
@@ -1446,6 +1532,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'age') ageTyped(e.target.value);
   if (e.target.dataset.pick) { const w = data.workplaces.get(e.target.value); e.target.value = ''; if (w) addPlace(e.target.dataset.pick, w); }
   if (e.target.id === 'pickfam') { const f = data.families.get(e.target.value), box = $('[data-fams] .opts'); e.target.value = ''; if (f) { const there = [...box.querySelectorAll('input')].find(x => x.value === f.id); if (there) there.checked = true; else box.insertAdjacentHTML('beforeend', placeChip('fam', f.id, famLabel(f))); } }
+  if (e.target.id === 'bondq') $('#linklist').innerHTML = bondChoices(e.target.dataset.p, e.target.dataset.k, e.target.value.trim());
   if (e.target.id === 'pickcar') { const v = data.vehicles.get(e.target.value); e.target.value = ''; if (v) carPicked(v); }
   if (e.target.id === 'carq') $('#stafflist').innerHTML = carChoices(e.target.dataset.id, e.target.value.trim());
   if (e.target.id === 'hq') { ui.hq = e.target.value; $('#results').innerHTML = propertyResults(); }
