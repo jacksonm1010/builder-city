@@ -458,6 +458,12 @@ const pages = {
       (soon.length ? '<h2>In the next 30 days</h2>' + listOf(soon.map(row)) : '') +
       MONTHS.map((n, i) => { const xs = ps.filter(p => Number(p.birthday.slice(0, 2)) === i + 1).sort((a, b) => a.birthday.localeCompare(b.birthday) || byName(a, b)); return xs.length ? `<h2>${n}</h2>` + listOf(xs.map(row)) : ''; }).join('');
   },
+  phototest() {
+    const xs = withPhotos().sort(byName);
+    if (!xs.length) return pageTop('Test smaller photos') + empty('You have no photos yet.');
+    if (!xs.some(x => x.id === ui.photo)) ui.photo = xs[Math.floor(Math.random() * xs.length)].id;
+    return pageTop('Test smaller photos') + `<p class="muted">This only shows you how it would look. Nothing gets saved or changed.</p><div class="pair"><select id="phpick" aria-label="Pick a photo">${options(xs, x => x.name, ui.photo)}</select><button class="btn" data-act="ph-random">Random</button></div><div id="phtest"><p class="muted" style="margin-top:16px">Making the test photo...</p></div>`;
+  },
   foods: () => pageTop('Favourite foods', '#/new/food', 'Add food') + '<p class="muted">The Random button picks from this list. Tap a food to rename or delete it.</p>' + (data.foods.size ? `<div class="chips">${all('foods').sort(byName).map(f => `<a class="chip tag" href="#/edit/food/${f.id}">${esc(f.name)}</a>`).join('')}</div>` : empty('No foods yet.')),
   tags: () => pageTop('Tags') + '<p class="muted">Tap a tag to rename, move or delete it.</p>' + groups().map(g => `<div class="head" style="margin:22px 0 8px"><h2 style="margin:0">${esc(g.name)}</h2><a class="textbtn" href="#/edit/group/${g.id}" aria-label="Edit category ${esc(g.name)}">Edit</a></div><div class="chips" style="margin:0">${tagsIn(g.id).map(t => `<a class="chip tag" href="#/edit/tag/${t.id}">${esc(t.name)}</a>`).join('')}<a class="chip tag add" href="#/new/tag?group=${g.id}">+ New tag</a></div>`).join('') + '<a class="btn main wide" style="margin-top:26px" href="#/new/group">Add category</a>',
   more() {
@@ -471,7 +477,7 @@ const pages = {
       <p class="muted">Last backup: ${last ? esc(new Date(last).toLocaleDateString(undefined, { dateStyle: 'long' })) : 'never'}</p>
       <div id="backup"><button class="btn main" data-act="backup">Make a backup</button></div>
       <p style="margin-top:12px"><label class="btn filebtn">Load a backup<input type="file" id="restore" accept=".json,application/json"></label></p>
-      <h2>Space on this phone</h2><p id="space">Checking...</p>
+      <h2>Space on this phone</h2><p id="space">Checking...</p><a class="btn" href="#/phototest">Test smaller photos</a>
       <h2>Offline</h2><p id="offline">Checking...</p>`;
   },
   person(id) {
@@ -638,6 +644,30 @@ function siteStyle(key, all) {
   if (starter(f.listTitle.value)) f.listTitle.value = S.title;
   if (starter(f.listItems.value)) f.listItems.value = S.items;
   f.tagline.placeholder = 'Like ' + S.like;
+}
+/* ---------- testing smaller photos: nothing here saves anything ---------- */
+const SHRINK = { max: 800, quality: 0.7 };
+const kb = url => Math.round(url.length * 3 / 4 / 1024);
+const withPhotos = () => ['people', 'families', 'houses', 'workplaces', 'vehicles', 'pets'].flatMap(k => all(k).filter(x => x.thumb).map(x => ({ id: x.id, name: k === 'houses' ? x.nick || houseName(x) : x.name })));
+async function shrinkUrl(url) {
+  const img = new Image(); img.src = url; await img.decode();
+  const k = Math.min(1, SHRINK.max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', SHRINK.quality);
+}
+async function photoTest() {
+  const id = ui.photo, hash = now, same = () => now === hash && ui.photo === id && $('#phtest');
+  try {
+    const ph = await getPhoto(id); if (!same()) return;
+    if (!ph) { $('#phtest').innerHTML = empty('That photo is missing.'); return; }
+    const small = await shrinkUrl(ph.full); if (!same()) return;
+    const big = (src, alt) => `<img class="cover" style="max-height:none;object-fit:contain" src="${esc(src)}" alt="${alt}">`, a = kb(ph.full), b = kb(small);
+    $('#phtest').innerHTML = `<h2>Now (${a} KB)</h2>${big(ph.full, 'The photo now')}<h2>Shrunk (${b} KB)</h2>${big(small, 'The photo shrunk')}
+      <p>${b < a ? `The shrunk one is ${Math.round(100 - b / a * 100)}% smaller.` : "This photo is already small, so shrinking it wouldn't help."}</p><p class="muted">Pinch to zoom in and look closely. Try a few different photos.</p><p id="phtotal"></p>`;
+    const fulls = await wait(idb.transaction('photos').objectStore('photos').getAll()), mb = fulls.reduce((t, p) => t + (p.full?.length || 0), 0) * 3 / 4 / 1e6;
+    if (same() && b < a) $('#phtotal').textContent = `All your big photos take about ${mb.toFixed(1)} MB now. Shrunk like this one, they'd take about ${(mb * b / a).toFixed(1)} MB. That's a guess from this one photo.`;
+  } catch (e) { console.error(e); if (same()) $('#phtest').innerHTML = empty("That photo didn't open."); }
 }
 async function spaceStatus() {
   const el = $('#space'); if (!el) return;
@@ -1524,7 +1554,7 @@ let trail = [], scrolls = {}, now = '';
 function swap(hash) { trail.pop(); if (location.hash === hash) render(); else location.replace(hash); }
 function goBack() { trail.length > 1 ? history.back() : location.replace('#/people'); }
 async function leaveForm() { if (form?.dirty && !await ask('Leave without saving?', 'Your changes on this page will be lost.', 'Leave', true)) return; form = null; goBack(); }
-const PARENT = { people: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', birthdays: 'more', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
+const PARENT = { people: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', birthdays: 'more', phototest: 'more', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
 function render() {
   const hash = location.hash || '#/people', [path, qs] = hash.slice(2).split('?'), [a, b, c] = path.split('/');
   if (trail.at(-2) === hash) trail.pop(); else if (trail.at(-1) !== hash) trail.push(hash);
@@ -1541,6 +1571,7 @@ function render() {
   startTree(hash);
   if (moved) { scrollTo(0, isForm ? 0 : scrolls[hash] || 0); $('#main').focus({ preventScroll: true }); }
   fillPhotos(hash); if (a === 'more') { offlineStatus(); spaceStatus(); }
+  if (a === 'phototest' && ui.photo) photoTest();
 }
 async function fillPhotos(hash) {
   for (const el of document.querySelectorAll('[data-photo]')) {
@@ -1626,6 +1657,7 @@ const acts = {
     render();
   },
   'site-reset'() { siteStyle($('#siteStyle').value, false); form.dirty = true; },
+  'ph-random'() { const xs = withPhotos().filter(x => x.id !== ui.photo); if (xs.length) { ui.photo = xs[Math.floor(Math.random() * xs.length)].id; render(); } },
   'roll-bday'() { const [m, d] = randomBday().split('-').map(Number); $('#bmonth').value = m; $('#bday').value = d; form.dirty = true; },
   roll() { const f = $('#food'); f.value = randomFood(f.value); form.dirty = true; },
   'no-photo'() { form.photo = null; form.dirty = true; $('#preview').innerHTML = '<span class="pic">No photo</span>'; $('#nophoto').hidden = true; }
@@ -1641,6 +1673,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'pickfam') { const f = data.families.get(e.target.value), box = $('[data-fams] .opts'); e.target.value = ''; if (f) { const there = [...box.querySelectorAll('input')].find(x => x.value === f.id); if (there) there.checked = true; else box.insertAdjacentHTML('beforeend', placeChip('fam', f.id, famLabel(f))); } }
   if (e.target.id === 'bondq') $('#linklist').innerHTML = bondChoices(e.target.dataset.p, e.target.dataset.k, e.target.value.trim());
   if (e.target.id === 'siteStyle') siteStyle(e.target.value, true);
+  if (e.target.id === 'phpick') { ui.photo = e.target.value; render(); }
   if (e.target.id === 'pickcar') { const v = data.vehicles.get(e.target.value); e.target.value = ''; if (v) carPicked(v); }
   if (e.target.id === 'carq') $('#stafflist').innerHTML = carChoices(e.target.dataset.id, e.target.value.trim());
   if (e.target.id === 'hq') { ui.hq = e.target.value; $('#results').innerHTML = propertyResults(); }
