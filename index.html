@@ -477,7 +477,7 @@ const pages = {
       <p class="muted">Last backup: ${last ? esc(new Date(last).toLocaleDateString(undefined, { dateStyle: 'long' })) : 'never'}</p>
       <div id="backup"><button class="btn main" data-act="backup">Make a backup</button></div>
       <p style="margin-top:12px"><label class="btn filebtn">Load a backup<input type="file" id="restore" accept=".json,application/json"></label></p>
-      <h2>Space on this phone</h2><p id="space">Checking...</p><a class="btn" href="#/phototest">Test smaller photos</a>
+      <h2>Space on this phone</h2><p id="space">Checking...</p><p style="display:flex;flex-wrap:wrap;gap:8px"><a class="btn" href="#/phototest">Test smaller photos</a><button class="btn" data-act="shrink-all">Shrink my photos</button></p><p class="muted" id="shrinkst">${shrinking ? 'Shrinking your photos...' : ''}</p>
       <h2>Offline</h2><p id="offline">Checking...</p>`;
   },
   person(id) {
@@ -668,6 +668,24 @@ async function photoTest() {
     const fulls = await wait(idb.transaction('photos').objectStore('photos').getAll()), mb = fulls.reduce((t, p) => t + (p.full?.length || 0), 0) * 3 / 4 / 1e6;
     if (same() && b < a) $('#phtotal').textContent = `All your big photos take about ${mb.toFixed(1)} MB now. Shrunk like this one, they'd take about ${(mb * b / a).toFixed(1)} MB. That's a guess from this one photo.`;
   } catch (e) { console.error(e); if (same()) $('#phtest').innerHTML = empty("That photo didn't open."); }
+}
+let shrinking = false;
+async function shrinkAll() {
+  if (shrinking) return;
+  const big = (await wait(idb.transaction('photos').objectStore('photos').getAll())).filter(p => p.full && !p.small);
+  if (!big.length) return toast('Your photos are already small.');
+  const safe = localStorage.getItem('bc-backup') && !Number(localStorage.getItem('bc-changes') || 0);
+  if (!await ask('Shrink your photos?', `This shrinks ${count(big.length, 'photo', 'photos')}. It can't be undone. ${safe ? 'Your last backup still has the big ones if you ever want them back.' : 'Make a backup first, so you can get the big ones back if you want.'}`, 'Shrink my photos', true)) return;
+  shrinking = true;
+  const say = t => { const el = $('#shrinkst'); if (el) el.textContent = t; };
+  let done = 0;
+  for (const p of big) {
+    say(`Shrinking ${done + 1} of ${big.length}. Keep the app open.`);
+    try { const full = await shrinkUrl(p.full); await commit([{ in: 'photos', put: { ...p, small: true, ...(full.length < p.full.length ? { full } : {}) } }]); } catch (e) { console.error(e); }
+    done++;
+  }
+  shrinking = false; bumpChanges();
+  say('Done. Your photos are smaller now. The space number can take a little while to go down.'); toast('Photos shrunk'); spaceStatus();
 }
 async function spaceStatus() {
   const el = $('#space'); if (!el) return;
@@ -1371,7 +1389,7 @@ async function save(again) {
     const { kind, photo, isNew } = form, rec = { ...form.rec };
     const ops = build(kind, rec, v);
     delete rec.sample;
-    if (photo) { rec.thumb = photo.thumb; ops.push({ in: 'photos', put: { id: rec.id, full: photo.full } }); }
+    if (photo) { rec.thumb = photo.thumb; ops.push({ in: 'photos', put: { id: rec.id, full: photo.full, small: true } }); }
     if (photo === null) { delete rec.thumb; ops.push({ in: 'photos', del: rec.id }); }
     ops.push({ in: PLURAL[kind], put: rec });
     await commit(ops);
@@ -1453,9 +1471,9 @@ async function shrink(file) {
   try {
     img.src = url; await img.decode();
     const W = img.naturalWidth, H = img.naturalHeight;
-    const draw = (w, h, ...from) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, ...from, 0, 0, w, h); return c.toDataURL('image/jpeg', .82); };
-    const s = Math.min(1, 1000 / Math.max(W, H)), m = Math.min(W, H);
-    return { full: draw(Math.max(1, Math.round(W * s)), Math.max(1, Math.round(H * s)), 0, 0, W, H), thumb: draw(240, 240, (W - m) / 2, (H - m) / 2, m, m) };
+    const draw = (q, w, h, ...from) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, ...from, 0, 0, w, h); return c.toDataURL('image/jpeg', q); };
+    const s = Math.min(1, SHRINK.max / Math.max(W, H)), m = Math.min(W, H);
+    return { full: draw(SHRINK.quality, Math.max(1, Math.round(W * s)), Math.max(1, Math.round(H * s)), 0, 0, W, H), thumb: draw(.82, 240, 240, (W - m) / 2, (H - m) / 2, m, m) };
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -1657,6 +1675,7 @@ const acts = {
     render();
   },
   'site-reset'() { siteStyle($('#siteStyle').value, false); form.dirty = true; },
+  'shrink-all': () => shrinkAll(),
   'ph-random'() { const xs = withPhotos().filter(x => x.id !== ui.photo); if (xs.length) { ui.photo = xs[Math.floor(Math.random() * xs.length)].id; render(); } },
   'roll-bday'() { const [m, d] = randomBday().split('-').map(Number); $('#bmonth').value = m; $('#bday').value = d; form.dirty = true; },
   roll() { const f = $('#food'); f.value = randomFood(f.value); form.dirty = true; },
