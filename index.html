@@ -208,7 +208,9 @@ input[type=date] { -webkit-appearance: none; appearance: none; text-align: left;
 .lawnote { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-bottom: 16px; padding: 12px 14px; border-radius: 12px; text-decoration: none; background: #c9762b; color: #1a0f04; }
 .lawnote.bad { background: #b3261e; color: #fff; }
 .crimes .row { display: grid; grid-template-columns: 1fr auto; } .crimes .row > span { min-width: 0; } .crimes .row > span:nth-child(2) { grid-row: 2; grid-column: 1 / 3; } .crimes .row > .badge { grid-row: 1; grid-column: 2; } .crimes .row b { white-space: normal; } .crimes .row { gap: 2px 10px; }
-.faces.small { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.rel { display: flex; align-items: center; } .rel .row { flex: 1; min-width: 0; } .rel .textbtn { flex: none; padding: 0 14px; }
+.rel .row b { white-space: normal; } .rel .row .why { white-space: pre-line; overflow: visible; overflow-wrap: anywhere; color: var(--ink); margin-top: 2px; }
+dialog .field { margin: 14px 0; }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
 .tiles div { padding: 10px 6px; text-align: center; border: 1px solid var(--line); border-radius: 12px; background: var(--card); } .tiles b { display: block; font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; } .tiles small { color: var(--muted); }
 .posters { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 10px; }
@@ -701,11 +703,11 @@ const GROUPS = { love: 'Love life', family: 'Family', friend: 'Friends', work: '
 const BONDS = {
   dating: ['love', 'Dating'], engaged: ['love', 'Engaged'], married: ['love', 'Married'], crush: ['love', 'Crush', 'Secret admirer'], ex: ['love', 'Ex'],
   sibling: ['family', 'Brother or sister'], twin: ['family', 'Twin'], cousin: ['family', 'Cousin'], parent: ['family', 'Parent', 'Child'], grandparent: ['family', 'Grandparent', 'Grandchild'], aunt: ['family', 'Aunt or uncle', 'Niece or nephew'], stepparent: ['family', 'Step-parent', 'Step-child'], stepsibling: ['family', 'Step-brother or sister'], inlaw: ['family', 'In-law'], godparent: ['family', 'Godparent', 'Godchild'],
-  best: ['friend', 'Best friend'], friend: ['friend', 'Friend'], childhood: ['friend', 'Childhood friend'], neighbour: ['friend', 'Neighbour'], roommate: ['friend', 'Roommate'],
+  best: ['friend', 'Best friend'], friend: ['friend', 'Friend'], friendly: ['friend', 'Friendly with'], childhood: ['friend', 'Childhood friend'], neighbour: ['friend', 'Neighbour'], roommate: ['friend', 'Roommate'],
   partner: ['work', 'Business partner'], coworker: ['work', 'Coworker'], boss: ['work', 'Boss', 'Employee'], mentor: ['work', 'Mentor', 'Learner'], crime: ['work', 'Partner in crime'],
   rival: ['rival', 'Rival'], bizrival: ['rival', 'Business rival'], enemy: ['rival', 'Enemy'], frenemy: ['rival', 'Frenemy']
 };
-const bondsOf = id => all('bonds').filter(b => BONDS[b.kind] && (b.a === id || b.b === id)).map(b => ({ b, other: data.people.get(b.a === id ? b.b : b.a), group: BONDS[b.kind][0], label: b.a === id ? BONDS[b.kind][1] : BONDS[b.kind][2] || BONDS[b.kind][1] })).filter(x => x.other);
+const bondsOf = id => all('bonds').filter(b => BONDS[b.kind] && (b.a === id || b.b === id)).map(b => ({ b, other: data.people.get(b.a === id ? b.b : b.a), group: BONDS[b.kind][0], label: b.label || (b.a === id ? BONDS[b.kind][1] : BONDS[b.kind][2] || BONDS[b.kind][1]) })).filter(x => x.other);
 // Works out how people are related by reading the family tree. The closest relation wins.
 function relatives(id) {
   const C = all('couples'), out = new Map(), par = x => upOf(C, x)?.who || [], kids = x => couplesOf(C, x).flatMap(c => c.kids), add = (xs, l) => { for (const x of xs) if (x !== id && data.people.has(x) && !out.has(x)) out.set(x, l); };
@@ -719,19 +721,30 @@ function relatives(id) {
 }
 function bondsBox(id) {
   const bs = bondsOf(id), set = Object.fromEntries(Object.keys(GROUPS).map(g => [g, []]));
-  for (const x of bs) set[x.group].push([x.other, x.label]);
+  for (const x of bs) set[x.group].push([x.other, x.label, x.b]);
   const said = new Set([...set.love, ...set.family].map(x => x[0].id));
   for (const [r, l] of relatives(id)) if (!said.has(r)) set[l === 'Partner' ? 'love' : 'family'].push([data.people.get(r), l]);
-  const html = Object.entries(GROUPS).filter(([g]) => set[g].length).map(([g, l]) => `<h3>${l}</h3><div class="faces small">${set[g].map(([p, t]) => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(t)}</small></a>`).join('')}</div>`).join('');
-  return (html ? '<h2>Relationships</h2>' + html : '') + `<button class="btn wide" style="margin-top:18px" data-act="bonds" data-p="${id}">${bs.length ? 'Change relationships' : 'Add a relationship'}</button>`;
+  const html = Object.entries(GROUPS).filter(([g]) => set[g].length).map(([g, l]) => `<h3>${l}</h3>${listOf(set[g].map(([p, t, b]) => `<li class="rel"><a class="row" href="#/person/${p.id}">${pic(p)}<span><small>${esc(t)}</small><b>${esc(p.name)}</b>${b?.note ? `<small class="why">${esc(b.note)}</small>` : ''}</span></a>${b ? `<button class="textbtn" data-act="bond-edit" data-id="${b.id}" data-p="${id}" aria-label="Edit relationship with ${esc(p.name)}">Edit</button>` : ''}</li>`))}`).join('');
+  return (html ? '<h2>Relationships</h2>' + html : '') + `<button class="btn wide" style="margin-top:18px" data-act="bonds" data-p="${id}">Add a relationship</button>`;
 }
 // Turning it around: "Parent" and "Child" are the same link seen from each side.
 const bondPicks = g => Object.entries(BONDS).filter(([, b]) => b[0] === g).flatMap(([k, b]) => [[k, '', b[1]], ...(b[2] ? [[k, '1', b[2]]] : [])]);
 async function saveBond(p, q, kind, flip) {
-  // One link of each type for two people, so Dating turns into Married, but they can still be business partners too.
-  const old = all('bonds').find(b => BONDS[b.kind]?.[0] === BONDS[kind][0] && ((b.a === p && b.b === q) || (b.a === q && b.b === p)));
-  try { await commit([{ in: 'bonds', put: { id: old?.id || newId(), a: flip ? q : p, b: flip ? p : q, kind } }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
-  closeDlg(); render();
+  // One link of each group for two people, so Dating turns into Married, but they can still be business partners too.
+  const { sample, ...old } = bondIn(p, q, BONDS[kind][0]) || {}, put = { ...old, id: old.id || newId(), a: flip ? q : p, b: flip ? p : q, kind, label: '' };
+  try { await commit([{ in: 'bonds', put }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); closeDlg(); return render(); }
+  closeDlg(); render(); editBond(put.id, p);
+}
+const bondIn = (p, q, group, not) => all('bonds').find(b => b.id !== not && BONDS[b.kind]?.[0] === group && ((b.a === p && b.b === q) || (b.a === q && b.b === p)));
+// Seen from p's side, so "Boss" means the other person is p's boss.
+function editBond(id, p) {
+  const b = data.bonds.get(id); if (!b) return;
+  const flip = BONDS[b.kind][2] && b.a !== p ? '1' : '', q = b.a === p ? b.b : b.a;
+  openDlg(`<h2>${esc(firstName(p))} and ${esc(firstName(q))}</h2>
+    ${field(`What ${esc(firstName(q))} is to ${esc(firstName(p))}`, `<select id="bkind">${Object.entries(GROUPS).map(([g, l]) => `<optgroup label="${l}">${bondPicks(g).map(([k, f, t]) => `<option value="${k}|${f}" ${k === b.kind && f === flip ? 'selected' : ''}>${t}</option>`).join('')}</optgroup>`).join('')}</select>`, 'bkind')}
+    ${field('Say it your own way (can be blank)', `<input id="blabel" value="${esc(b.label)}" maxlength="60" autocomplete="off" autocapitalize="sentences" placeholder="Like Secretly dating">`, 'blabel')}
+    ${field('Describe it (can be blank)', `<textarea id="bnote" placeholder="Like They both want the best pizza shop in town">${esc(b.note)}</textarea>`, 'bnote')}
+    <p class="err" id="bonderr" role="alert"></p><button class="btn main wide" data-act="bond-save" data-id="${id}" data-p="${p}">Save</button><button class="btn bad wide" data-act="bond-off" data-id="${id}">Take off this relationship</button>`);
 }
 // Fills in the release date from the crime date and the sentence.
 function countRelease() {
@@ -1832,7 +1845,7 @@ const acts = {
   'pp-put': ({ dataset: d }) => picker.done(d.p),
   bonds({ dataset: { p } }) {
     const bs = bondsOf(p);
-    openDlg(`<h2>${esc(firstName(p))}'s relationships</h2><p class="muted">Pick what the other person is to ${esc(firstName(p))}.</p>${Object.entries(GROUPS).map(([g, l]) => `<h3>${l}</h3><div class="chips" style="margin:0">${bondPicks(g).map(([k, flip, t]) => `<button class="chip" data-act="bond-kind" data-p="${p}" data-k="${k}" data-flip="${flip}">${t}</button>`).join('')}</div>`).join('')}${bs.length ? '<h2 style="margin-top:24px">Tap someone to take them off</h2>' + listOf(bs.map(x => `<li><button class="row" data-act="bond-off" data-id="${x.b.id}">${pic(x.other)}<span><b>${esc(x.other.name)}</b><small>${x.label}</small></span></button></li>`)) : ''}`);
+    openDlg(`<h2>${esc(firstName(p))}'s relationships</h2><p class="muted">Pick what the other person is to ${esc(firstName(p))}.</p>${Object.entries(GROUPS).map(([g, l]) => `<h3>${l}</h3><div class="chips" style="margin:0">${bondPicks(g).map(([k, flip, t]) => `<button class="chip" data-act="bond-kind" data-p="${p}" data-k="${k}" data-flip="${flip}">${t}</button>`).join('')}</div>`).join('')}${bs.length ? '<h2 style="margin-top:24px">Tap someone to change them</h2>' + listOf(bs.map(x => `<li><button class="row" data-act="bond-edit" data-id="${x.b.id}" data-p="${p}">${pic(x.other)}<span><small>${esc(x.label)}</small><b>${esc(x.other.name)}</b></span></button></li>`)) : ''}`);
   },
   'bond-kind'({ dataset: { p, k, flip } }) {
     const me = data.people.get(p), g = BONDS[k][0], now = new Map(bondsOf(p).filter(x => x.group === g).map(x => [x.other.id, x.label]));
@@ -1862,6 +1875,13 @@ const acts = {
   'gang-add'({ dataset: { id } }) { const g = data.gangs.get(id); pickPerson('Add a member', { ok: p => !g.memberIds.includes(p.id), first: p => crimesOf(p.id).length > 0, hint: p => crimesOf(p.id).length && count(crimesOf(p.id).length, 'crime', 'crimes'), done: p => saveStaff('gangs', g, { memberIds: [...g.memberIds, p] }) }); },
   'gang-boss'({ dataset: { id } }) { const g = data.gangs.get(id); pickPerson('Who is the leader?', { ok: p => g.memberIds.includes(p.id), done: p => saveStaff('gangs', g, { leaderId: p }) }); },
   'gang-off'({ dataset: { id } }) { const g = data.gangs.get(id); pickPerson('Tap someone to take them out', { ok: p => g.memberIds.includes(p.id), done: p => saveStaff('gangs', g, { memberIds: g.memberIds.filter(x => x !== p), leaderId: g.leaderId === p ? '' : g.leaderId || '' }) }); },
+  'bond-edit': ({ dataset: d }) => editBond(d.id, d.p),
+  'bond-save'({ dataset: { id, p } }) {
+    const b = data.bonds.get(id), q = b.a === p ? b.b : b.a, [kind, flip] = $('#bkind').value.split('|');
+    const clash = bondIn(p, q, BONDS[kind][0], id);
+    if (clash) { $('#bonderr').textContent = `They already have a relationship in ${GROUPS[BONDS[kind][0]]}. Change that one instead.`; return; }
+    return saveStaff('bonds', b, { kind, a: flip ? q : p, b: flip ? p : q, label: $('#blabel').value.trim(), note: $('#bnote').value.trim() });
+  },
   async 'bond-off'({ dataset: d }) {
     try { await commit([{ in: 'bonds', del: d.id }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
     closeDlg(); render();
