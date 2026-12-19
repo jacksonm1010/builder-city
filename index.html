@@ -528,34 +528,9 @@ const pages = {
       <h2>Offline</h2><p id="offline">Checking...</p>`;
   },
   person(id) {
-    const p = data.people.get(id); if (!p) return missing();
-    const f = famOf(p), cars = carsOf(p), owns = ownedBy(id), works = worksOf(p), h = houseOf(p), also = alsoOf(p), link = (href, t) => `<a href="${href}">${esc(t)}</a>`;
-    const home = h ? link('#/house/' + h.id, h.nick || houseName(h)) + (isTenant(p) ? '<span class="badge">Tenant</span>' : '') + (h.nick ? `\n<span class="muted">${esc(houseName(h))}</span>` : '')
-        + (isTenant(p) ? `\n<span class="muted">${esc('Rents from the ' + famLabel(landlord(h)) + (h.rent != null ? ' for ' + rentText(h) : ''))}</span>` : '') + (h.desc ? `\n<span class="muted">${esc(h.desc)}</span>` : '')
-      : p.homeType === 'vehicle' && data.vehicles.has(p.homeId) ? link('#/vehicle/' + p.homeId, homeText(p))
-      : p.homeType === 'work' && data.workplaces.has(p.homeId) ? link('#/workplace/' + p.homeId, homeText(p))
-      : p.homeType === 'none' ? 'No home' : '';
-    const wealth = f ? f.wealth : p.wealth, tags = groups().flatMap(g => tagsOf(p).filter(t => t.groupId === g.id));
-    // Only what has been filled in shows up.
-    const rows = [
-      p.age != null && line('Age', esc(p.age)),
-      bdayText(p.birthday) && line('Birthday', esc(bdayText(p.birthday)) + (p.birthday === todayKey() ? '<span class="badge">Today!</span>' : '')),
-      schoolOf(p) && line('Place of education', link('#/workplace/' + p.schoolId, schoolOf(p).name)),
-      p.job && line('Job', esc(p.job)),
-      works.length && line(works.length > 1 ? 'Workplaces' : 'Workplace', works.map(w => link('#/workplace/' + w.id, w.name)).join('\n')),
-      owns.length && line('Businesses owned', owns.map(w => link('#/workplace/' + w.id, w.name)).join('\n')),
-      gangsOf(id).length && line(gangsOf(id).length > 1 ? 'Gangs' : 'Gang', gangsOf(id).map(g => link('#/gang/' + g.id, g.name) + (g.leaderId === id ? ' (leader)' : '')).join('\n')),
-      catchesBy(id).length && line('Criminals caught', esc(catchesBy(id).length + (catchesBy(id).some(x => x.bounty) ? ', ' + money(catchesBy(id).reduce((t, x) => t + (x.bounty || 0), 0)) + ' in bounties' : ''))),
-      also.length && line('Also part of', also.map(x => link('#/family/' + x.id, famLabel(x))).join('\n')),
-      home && line('Lives at', home),
-      cars.length && line(cars.length > 1 ? 'Vehicles' : 'Vehicle', cars.map(v => link('#/vehicle/' + v.id, v.name) + ' ' + lic(v)).join('\n')),
-      wealth != null && line(f ? 'Family wealth' : 'Wealth', esc(money(wealth))),
-      tags.length && line('Tags', `<div class="chips" style="margin:6px 0 2px">${tags.map(t => `<a class="chip tag" href="#/people" data-act="jump-tag" data-v="${t.id}">${esc(t.name)}</a>`).join('')}</div>`),
-      p.food && line('Favourite food', esc(p.food)),
-      p.notes && line('Notes', esc(p.notes))
-    ].filter(Boolean);
+    const p = data.people.get(id), f = p && famOf(p), t = profTab.get(id) || 'info'; if (!p) return missing();
     return `${jailNote(p)}<div class="hero"><div data-photo="${id}">${pic(p)}</div><div><h1>${esc(p.name)}</h1>${p.job ? `<div class="muted">${esc(p.job)}</div>` : ''}${f ? `<a class="btn" href="#/family/${f.id}">${esc(famLabel(f))}</a>` : ''}</div></div>
-      ${rows.length ? `<dl>${rows.join('')}</dl>` : '<p class="muted">Tap Edit to add details.</p>'}${bondsBox(id)}${recordBox(id)}`;
+      <div class="seg" style="margin-bottom:18px">${Object.entries(PROFILE).map(([k, x]) => `<button class="chip" data-act="prof" data-id="${id}" data-v="${k}" aria-pressed="${k === t}">${x[0]}</button>`).join('')}</div><div id="prof">${PROFILE[t][1](id)}</div>`;
   },
   family(id) {
     const f = data.families.get(id); if (!f) return missing();
@@ -661,7 +636,46 @@ const crimeState = c => c.escaped ? ['Escaped', 'bad'] : outOf(c) ? [OUTS[c.out.
 function jailNote(p) {
   const e = escapeOf(p), j = jailOf(p);
   if (e) return `<a class="lawnote bad" href="#/crime/${e.id}"><b>Escaped from jail!</b><span>${esc(reward(e))}</span></a>`;
-  return j ? `<a class="lawnote" href="#/crime/${j.id}"><b>In jail until ${esc(dateText(j.release))}</b><span>${esc(timeLeft(j.release))} left${j.bail != null ? ', ' + esc(money(j.bail)) + ' bail' : ''}</span></a><button class="btn wide" style="margin:-4px 0 18px" data-act="jail-out" data-p="${p.id}">They got out of jail</button>` : '';
+  return j ? `<a class="lawnote" href="#/crime/${j.id}"><b>In jail until ${esc(dateText(j.release))}</b><span>${esc(timeLeft(j.release))} left${j.bail != null ? ', ' + esc(money(j.bail)) + ' bail' : ''}</span></a>` : '';
+}
+/* ---------- the three tabs on a person's page ---------- */
+const profTab = new Map(); // which tab each person was left on, until you go back to a main page
+const PROFILE = { info: ['Info', id => infoTab(id)], bonds: ['Relationships', id => bondsBox(id)], gov: ['Government', id => govTab(id)] };
+function infoTab(id) {
+  const p = data.people.get(id), f = famOf(p), cars = carsOf(p), owns = ownedBy(id), works = worksOf(p), h = houseOf(p), also = alsoOf(p), link = (href, t) => `<a href="${href}">${esc(t)}</a>`;
+  const home = h ? link('#/house/' + h.id, h.nick || houseName(h)) + (isTenant(p) ? '<span class="badge">Tenant</span>' : '') + (h.nick ? `\n<span class="muted">${esc(houseName(h))}</span>` : '')
+      + (isTenant(p) ? `\n<span class="muted">${esc('Rents from the ' + famLabel(landlord(h)) + (h.rent != null ? ' for ' + rentText(h) : ''))}</span>` : '') + (h.desc ? `\n<span class="muted">${esc(h.desc)}</span>` : '')
+    : p.homeType === 'vehicle' && data.vehicles.has(p.homeId) ? link('#/vehicle/' + p.homeId, homeText(p))
+    : p.homeType === 'work' && data.workplaces.has(p.homeId) ? link('#/workplace/' + p.homeId, homeText(p))
+    : p.homeType === 'none' ? 'No home' : '';
+  const wealth = f ? f.wealth : p.wealth, tags = groups().flatMap(g => tagsOf(p).filter(t => t.groupId === g.id));
+  // Only what has been filled in shows up.
+  const rows = [
+    p.age != null && line('Age', esc(p.age)),
+    bdayText(p.birthday) && line('Birthday', esc(bdayText(p.birthday)) + (p.birthday === todayKey() ? '<span class="badge">Today!</span>' : '')),
+    schoolOf(p) && line('Place of education', link('#/workplace/' + p.schoolId, schoolOf(p).name)),
+    p.job && line('Job', esc(p.job)),
+    works.length && line(works.length > 1 ? 'Workplaces' : 'Workplace', works.map(w => link('#/workplace/' + w.id, w.name)).join('\n')),
+    owns.length && line('Businesses owned', owns.map(w => link('#/workplace/' + w.id, w.name)).join('\n')),
+    also.length && line('Also part of', also.map(x => link('#/family/' + x.id, famLabel(x))).join('\n')),
+    home && line('Lives at', home),
+    cars.length && line(cars.length > 1 ? 'Vehicles' : 'Vehicle', cars.map(v => link('#/vehicle/' + v.id, v.name) + ' ' + lic(v)).join('\n')),
+    wealth != null && line(f ? 'Family wealth' : 'Wealth', esc(money(wealth))),
+    tags.length && line('Tags', `<div class="chips" style="margin:6px 0 2px">${tags.map(t => `<a class="chip tag" href="#/people" data-act="jump-tag" data-v="${t.id}">${esc(t.name)}</a>`).join('')}</div>`),
+    p.food && line('Favourite food', esc(p.food)),
+    p.notes && line('Notes', esc(p.notes))
+  ].filter(Boolean);
+  return rows.length ? `<dl>${rows.join('')}</dl>` : '<p class="muted">Tap Edit to add details.</p>';
+}
+function govTab(id) {
+  const p = data.people.get(id), link = (href, t) => `<a href="${href}">${esc(t)}</a>`, [t, k] = lawStatus(p), j = !escapeOf(p) && jailOf(p);
+  const rows = [
+      line('Jail status', `<span class="badge law ${k}">${t === 'Clean' ? 'Clean record' : t}</span>`),
+      j && line('Time left', esc(timeLeft(j.release))),
+      gangsOf(id).length && line(gangsOf(id).length > 1 ? 'Gangs' : 'Gang', gangsOf(id).map(g => link('#/gang/' + g.id, g.name) + (g.leaderId === id ? ' (leader)' : '')).join('\n')),
+      catchesBy(id).length && line('Criminals caught', esc(catchesBy(id).length + (catchesBy(id).some(x => x.bounty) ? ', ' + money(catchesBy(id).reduce((t, x) => t + (x.bounty || 0), 0)) + ' in bounties' : ''))),
+    ].filter(Boolean);
+  return `<dl>${rows.join('')}</dl>${j ? `<button class="btn wide" data-act="jail-out" data-p="${id}">They got out of jail</button>` : ''}${recordBox(id)}`;
 }
 const crimeRow = c => `<li><a class="row" href="#/crime/${c.id}"><span><b>${esc(c.name)}</b></span><span><small>${esc(dateText(c.date))}</small><small>${esc(c.release ? (lengthText(c.months, c.days) || 'Jail') + ', out ' + (c.escaped ? 'when caught' : dateText(outOf(c) ? c.out.date : c.release)) : 'No jail time')}</small></span>${lawBadge(crimeState(c))}</a></li>`;
 function recordBox(id) {
@@ -733,7 +747,7 @@ function bondsBox(id) {
   const said = new Set([...set.love, ...set.family].map(x => x[0].id));
   for (const [r, l] of relatives(id)) if (!said.has(r)) set[l === 'Partner' ? 'love' : 'family'].push([data.people.get(r), l]);
   const html = Object.entries(GROUPS).filter(([g]) => set[g].length).map(([g, l]) => `<h3>${l}</h3>${listOf(set[g].map(([p, t, b]) => `<li class="rel"><a class="row" href="#/person/${p.id}">${pic(p)}<span><small>${esc(t)}</small><b>${esc(p.name)}</b>${b?.note ? `<small class="why">${esc(b.note)}</small>` : ''}</span></a>${b ? `<button class="textbtn" data-act="bond-edit" data-id="${b.id}" data-p="${id}" aria-label="Edit relationship with ${esc(p.name)}">Edit</button>` : ''}</li>`))}`).join('');
-  return (html ? '<h2>Relationships</h2>' + html : '') + `<button class="btn wide" style="margin-top:18px" data-act="bonds" data-p="${id}">Add a relationship</button>`;
+  return (html || '<p class="muted">No relationships yet.</p>') + `<button class="btn wide" style="margin-top:18px" data-act="bonds" data-p="${id}">Add a relationship</button>`;
 }
 // Turning it around: "Parent" and "Child" are the same link seen from each side.
 const bondPicks = g => Object.entries(BONDS).filter(([, b]) => b[0] === g).flatMap(([k, b]) => [[k, '', b[1]], ...(b[2] ? [[k, '1', b[2]]] : [])]);
@@ -1823,6 +1837,7 @@ function render() {
   if (trail.at(-2) === hash) trail.pop(); else if (trail.at(-1) !== hash) trail.push(hash);
   form = null;
   const isForm = a === 'new' || a === 'edit', isTab = ['people', 'families', 'properties', 'vehicles', 'gov', 'more'].includes(a);
+  if (isTab) profTab.clear();
   const locked = !isForm && !unlocked && PARENT[a] === 'gov';
   $('#nav').hidden = isForm;
   document.querySelectorAll('#nav a').forEach(l => l.getAttribute('href') === '#/' + PARENT[a] ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'));
@@ -1908,6 +1923,7 @@ const acts = {
     const near = x => g === 'family' ? !!me.familyId && x.familyId === me.familyId : x.workIds?.some(w => me.workIds?.includes(w)) || (x.schoolId && x.schoolId === me.schoolId) || (houseOf(x) && houseOf(me) && houseOf(x).streetId === houseOf(me).streetId);
     pickPerson(`${firstName(p)}: ${BONDS[k][flip ? 2 : 1]}`, { ok: x => x.id !== p, first: near, hint: x => now.has(x.id) && 'Now: ' + now.get(x.id), done: q => saveBond(p, q, k, flip) });
   },
+  prof(el) { profTab.set(el.dataset.id, el.dataset.v); document.querySelectorAll('.seg .chip').forEach(c => c.setAttribute('aria-pressed', c === el)); $('#prof').innerHTML = PROFILE[el.dataset.v][1](el.dataset.id); },
   law(el) { ui.law = el.dataset.v; document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el)); $('#results').innerHTML = policeResults(); },
   pin: el => pressPin(el.dataset.v),
   'crime-add': () => pickPerson('Who did it?', { done: p => { closeDlg(); location.hash = '#/new/crime?person=' + p; } }),
