@@ -486,7 +486,7 @@ const pages = {
     const c = data.crimes.get(id), p = c && data.people.get(c.personId); if (!p) return missing();
     const got = (c.catches || []).map(x => `${dateText(x.date)}${data.people.has(x.by) ? ` by <a href="#/person/${x.by}">${esc(data.people.get(x.by).name)}</a>` : ''}${x.bounty != null ? `, ${esc(money(x.bounty))} bounty` : ''}`);
     const rows = [line('Who did it', `<a href="#/person/${p.id}">${esc(p.name)}</a>`), line('Date', esc(dateText(c.date))), line('Sentence', esc(c.release ? lengthText(c.months, c.days) || 'Jail' : 'No jail time')),
-      c.release && line('Release date', c.escaped ? 'On hold until they get caught' : esc(dateText(c.release))), inJail(c) && line('Time left', esc(timeLeft(c.release))),
+      c.release && line(outOf(c) ? 'Was due out' : 'Release date', c.escaped ? 'On hold until they get caught' : esc(dateText(c.release))), inJail(c) && line('Time left', esc(timeLeft(c.release))), c.release && c.bail != null && line('Bail', esc(money(c.bail))), outOf(c) && line('How they got out', outText(c)), outOf(c)?.why && line('Why', esc(c.out.why)),
       c.escaped && line('Escaped on', esc(dateText(c.escapedOn))), c.escaped && line('Bounty', c.bounty != null ? esc(money(c.bounty)) : 'None yet'), got.length && line('Caught', got.join('\n')), c.notes && line('Notes', esc(c.notes))].filter(Boolean);
     return `<div class="hero"><div data-photo="${p.id}">${pic(p)}</div><div><h1>${esc(c.name)}</h1><p style="margin:8px 0 0">${lawBadge(crimeState(c))}</p></div></div><dl>${rows.join('')}</dl>${crimeButtons(c)}`;
   },
@@ -646,7 +646,11 @@ function timeLeft(iso) { const t = todayIso(); let m = 0; while (m < 12000 && ad
 // A crime with a release date after today means jail. Escaping puts the sentence on hold until they are caught.
 const CRIMES = ['Bank robbery', 'Burglary', 'Car theft', 'Shoplifting', 'Pickpocketing', 'Graffiti', 'Speeding', 'Reckless driving', 'Running from the police', 'Breaking out of jail', 'Trespassing', 'Vandalism', 'Fraud', 'Tax cheating', 'Counterfeit money', 'Smuggling', 'Jewel heist', 'Art theft', 'Hacking', 'Kidnapping', 'Assault', 'Arson', 'Disturbing the peace', 'Littering'];
 const crimesOf = id => all('crimes').filter(c => c.personId === id).sort((a, b) => b.date.localeCompare(a.date));
-const inJail = c => !c.escaped && !!c.release && c.release > todayIso();
+// How someone got out before their release date: [badge, button, sentence]. The sentence itself is kept, so it can be undone.
+const OUTS = { bail: ['Paid bail', 'They paid bail', 'Bailed out'], pardon: ['Pardoned', 'They were pardoned', 'Pardoned'], early: ['Let out early', 'Let out early', 'Let out early'], other: ['Let out', 'Another reason', 'Let out'] };
+const outOf = c => c.out && Object.hasOwn(OUTS, c.out.how) ? c.out : null;
+const outText = c => { const o = outOf(c), by = o.how === 'bail' && o.by !== c.personId && data.people.get(o.by); return `${OUTS[o.how][2]} on ${esc(dateText(o.date))}${by ? ` by <a href="#/person/${by.id}">${esc(by.name)}</a>` : ''}`; };
+const inJail = c => !c.escaped && !outOf(c) && !!c.release && c.release > todayIso();
 const jailOf = p => crimesOf(p.id).filter(inJail).sort((a, b) => b.release.localeCompare(a.release))[0];
 const escapeOf = p => crimesOf(p.id).find(c => c.escaped);
 const gangsOf = id => all('gangs').filter(g => g.memberIds?.includes(id)).sort(byName);
@@ -655,13 +659,13 @@ const isCop = p => /police|\bcop\b|officer|sheriff|detective|constable/i.test(p.
 const reward = c => c.bounty != null ? money(c.bounty) + ' bounty' : 'No bounty yet';
 function lawStatus(p) { return escapeOf(p) ? ['Escaped', 'bad'] : jailOf(p) ? ['In jail', 'jail'] : crimesOf(p.id).length ? ['Free', ''] : ['Clean', '']; }
 const lawBadge = ([t, k]) => `<span class="badge law ${k}">${t}</span>`;
-const crimeState = c => c.escaped ? ['Escaped', 'bad'] : inJail(c) ? ['In jail', 'jail'] : c.release ? ['Time served', ''] : ['No jail time', ''];
+const crimeState = c => c.escaped ? ['Escaped', 'bad'] : outOf(c) ? [OUTS[c.out.how][0], ''] : inJail(c) ? ['In jail', 'jail'] : c.release ? ['Time served', ''] : ['No jail time', ''];
 function jailNote(p) {
   const e = escapeOf(p), j = jailOf(p);
   if (e) return `<a class="lawnote bad" href="#/crime/${e.id}"><b>Escaped from jail!</b><span>${esc(reward(e))}</span></a>`;
-  return j ? `<a class="lawnote" href="#/crime/${j.id}"><b>In jail until ${esc(dateText(j.release))}</b><span>${esc(timeLeft(j.release))} left</span></a>` : '';
+  return j ? `<a class="lawnote" href="#/crime/${j.id}"><b>In jail until ${esc(dateText(j.release))}</b><span>${esc(timeLeft(j.release))} left${j.bail != null ? ', ' + esc(money(j.bail)) + ' bail' : ''}</span></a><button class="btn wide" style="margin:-4px 0 18px" data-act="jail-out" data-p="${p.id}">They got out of jail</button>` : '';
 }
-const crimeRow = c => `<li><a class="row" href="#/crime/${c.id}"><span><b>${esc(c.name)}</b></span><span><small>${esc(dateText(c.date))}</small><small>${esc(c.release ? (lengthText(c.months, c.days) || 'Jail') + ', out ' + (c.escaped ? 'when caught' : dateText(c.release)) : 'No jail time')}</small></span>${lawBadge(crimeState(c))}</a></li>`;
+const crimeRow = c => `<li><a class="row" href="#/crime/${c.id}"><span><b>${esc(c.name)}</b></span><span><small>${esc(dateText(c.date))}</small><small>${esc(c.release ? (lengthText(c.months, c.days) || 'Jail') + ', out ' + (c.escaped ? 'when caught' : dateText(outOf(c) ? c.out.date : c.release)) : 'No jail time')}</small></span>${lawBadge(crimeState(c))}</a></li>`;
 function recordBox(id) {
   const cs = crimesOf(id);
   return `<h2>Criminal record${cs.length ? ` (${cs.length})` : ''}</h2>${cs.length ? `<div class="crimes">${listOf(cs.map(crimeRow))}</div>` : '<p class="muted">Clean record.</p>'}<a class="btn wide" style="margin-top:14px" href="#/new/crime?person=${id}">Add a crime</a>`;
@@ -679,10 +683,16 @@ function topCops() {
   const xs = [...n].sort((a, b) => b[1].n - a[1].n).slice(0, 5);
   return xs.length ? '<h2>Top crime catchers</h2>' + listOf(xs.map(([id, o]) => { const p = data.people.get(id); return `<li><a class="row" href="#/person/${id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(count(o.n, 'criminal', 'criminals') + ' caught' + (o.won ? ', ' + money(o.won) + ' in bounties' : ''))}</small></span></a></li>`; })) : '';
 }
+// The bail typed in the open box: a number, null for blank, or false if it isn't a number.
+function bailTyped() {
+  const x = $('#outbail').value.replace(/[$,\s]/g, ''); if (!x) return null;
+  if (Number(x) >= 0 && Number.isFinite(Number(x))) return Number(x);
+  $('#outerr').textContent = 'The bail has to be a number, like 5000.'; return false;
+}
 function crimeButtons(c) {
   const b = (act, label, kind = '') => `<button class="btn wide ${kind}" data-act="${act}" data-id="${c.id}">${label}</button>`, p = data.people.get(c.personId);
   if (c.escaped) return b('caught', 'They got caught!', 'main') + b('escape', c.bounty != null ? 'Change the bounty' : 'Put a bounty on them');
-  return inJail(c) ? (escapeOf(p) ? '' : b('escape', 'They escaped!', 'bad')) + b('let-go', 'Let them out early') : '';
+  return inJail(c) ? (escapeOf(p) ? '' : b('escape', 'They escaped!', 'bad')) + b('jail-out', 'They got out of jail') : outOf(c) && c.release > todayIso() ? b('jail-back', 'Put them back in jail') : '';
 }
 const gangFaces = g => { const ms = g.memberIds.map(id => data.people.get(id)).filter(Boolean).sort((a, b) => (b.id === g.leaderId) - (a.id === g.leaderId) || byName(a, b)); return ms.length ? `<div class="faces">${ms.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${p.id === g.leaderId ? 'Leader' : 'Member'}</small>${crimesOf(p.id).length ? `<small>${lawStatus(p)[0]}</small>` : ''}</a>`).join('')}</div>` : ''; };
 
@@ -1420,7 +1430,7 @@ const forms = {
   crime: r => `<p style="margin:0">For <b>${esc(data.people.get(r.personId)?.name || 'nobody')}</b></p>` + text('name', 'What did they do?', r.name, 'list="crimelist" autocapitalize="sentences" placeholder="Like Bank robbery"') +
     `<datalist id="crimelist">${[...new Set([...CRIMES, ...all('crimes').map(c => c.name)])].sort().map(c => `<option value="${esc(c)}">`).join('')}</datalist>` + text('date', 'Date', r.date, 'type="date"') +
     `<fieldset><legend>Jail sentence</legend><div class="pair">${text('months', 'Months', r.months || '', 'inputmode="numeric" placeholder="0"')}${text('days', 'Extra days', r.days || '', 'inputmode="numeric" placeholder="0"')}</div><p class="muted" style="margin:0">Leave both blank if they don't go to jail.</p></fieldset>` +
-    text('release', 'Release date', r.release || '', 'type="date"') + '<p class="muted" style="margin:-12px 0 0">The app works this out from the months. You can change it.</p>' + notesBox(r.notes),
+    text('release', 'Release date', r.release || '', 'type="date"') + '<p class="muted" style="margin:-12px 0 0">The app works this out from the months. You can change it.</p>' + text('bail', 'Bail', r.bail ?? '', 'inputmode="decimal" placeholder="Like 5000"') + '<p class="muted" style="margin:-12px 0 0">What they can pay to get out of jail. Leave it blank for no bail.</p>' + notesBox(r.notes),
   gang: r => photoPick(r) + text('name', 'Gang name', r.name, 'autocapitalize="words" placeholder="Like The Brick Bandits"') + text('hideout', 'Hideout (can be blank)', r.hideout, 'placeholder="Like The old warehouse"') + notesBox(r.notes),
   food: r => text('name', 'Food', r.name, 'autocapitalize="sentences" placeholder="Like Pizza"'),
   street: r => text('name', 'Street name', r.name, 'autocapitalize="words"')
@@ -1551,6 +1561,9 @@ function build(kind, rec, v) {
       rec.date = v('date'); rec.months = whole('months', 1200); rec.days = whole('days', 999); rec.release = v('release');
       if (rec.release && (!okDate(rec.release) || rec.release < rec.date)) throw new Oops('The release date has to be after the crime.');
       if (!rec.release && (rec.months || rec.days)) rec.release = addTime(rec.date, rec.months, rec.days);
+      rec.bail = dollars('bail', 'Bail'); if (rec.bail < 0) throw new Oops('Bail has to be a number, like 5000.');
+      if (rec.bail != null && !rec.release) throw new Oops('Bail is for getting out of jail. Add a jail sentence too, or leave the bail blank.');
+      if (!rec.release) rec.out = null;
       if (!rec.release && rec.escaped) { rec.escaped = false; rec.bounty = null; }
     }
     if (kind === 'pet') { rec.kind = v('kind'); rec.familyId = v('familyId'); }
@@ -1692,7 +1705,7 @@ async function restore(file) {
     if (b.version < 8) b.foods = starterFoods();
     if (b.version < 10) { b.bonds = []; b.pets = []; }
     if (b.version < 11) { b.crimes = []; b.gangs = []; }
-    if (!Array.isArray(b.crimes) || !b.crimes.every(c => typeof c?.personId === 'string' && okDate(c.date) && (!c.release || okDate(c.release)) && (!c.escapedOn || okDate(c.escapedOn)) && (c.catches === undefined || (Array.isArray(c.catches) && c.catches.every(x => x && okDate(x.date)))))) throw 0;
+    if (!Array.isArray(b.crimes) || !b.crimes.every(c => typeof c?.personId === 'string' && okDate(c.date) && (!c.release || okDate(c.release)) && (!c.escapedOn || okDate(c.escapedOn)) && (c.bail == null || Number.isFinite(c.bail)) && (!c.out || (Object.hasOwn(OUTS, c.out.how) && okDate(c.out.date))) && (c.catches === undefined || (Array.isArray(c.catches) && c.catches.every(x => x && okDate(x.date)))))) throw 0;
     if (!Array.isArray(b.gangs) || !b.gangs.every(g => Array.isArray(g?.memberIds))) throw 0;
     if (!Array.isArray(b.bonds) || !b.bonds.every(x => typeof x?.a === 'string' && typeof x.b === 'string' && Object.hasOwn(BONDS, x.kind))) throw 0;
     if (!Array.isArray(b.couples) || !b.couples.every(c => [c?.who, c?.kids].every(l => Array.isArray(l) && l.every(x => typeof x === 'string')) && c.who.length <= 2)) throw 0;
@@ -1871,7 +1884,29 @@ const acts = {
     };
     pickPerson('Who caught them?', { ok: p => p.id !== c.personId, first: isCop, done }, `<p>They go back to jail for the ${left ? timeLeft(addTime(todayIso(), 0, left)) : 'time'} they had left.</p><input class="search" id="extra" inputmode="numeric" placeholder="Extra months for escaping" aria-label="Extra months for escaping" autocomplete="off" style="margin-bottom:10px"><button class="btn wide" style="margin:0 0 14px" data-act="pp-put" data-p="">Skip who caught them</button>`);
   },
-  async 'let-go'({ dataset: { id } }) { const c = data.crimes.get(id); if (await ask('Let them out early?', `${data.people.get(c.personId).name} will be free today. The crime stays on their record.`, 'Let them out')) return saveStaff('crimes', c, { release: todayIso() }); },
+  'jail-out'({ dataset: { id, p } }) {
+    const cs = id ? [data.crimes.get(id)] : crimesOf(p).filter(inJail), name = firstName(cs[0].personId);
+    if (cs.length > 1) return openDlg(`<h2>Which crime?</h2><p>${esc(name)} is in jail for more than one crime. Pick the one they got out for.</p>${listOf(cs.map(c => `<li><button class="row" data-act="jail-out" data-id="${c.id}"><span><b>${esc(c.name)}</b><small>Out ${esc(dateText(c.release))}</small></span></button></li>`))}`);
+    const c = cs[0], more = crimesOf(c.personId).some(x => x.id !== c.id && inJail(x));
+    openDlg(`<h2>How did ${esc(name)} get out?</h2><p>The crime stays on their record.${more ? ' They stay in jail for their other crime.' : ''}</p>${Object.entries(OUTS).map(([k, o]) => `<button class="btn wide" data-act="out-how" data-id="${c.id}" data-k="${k}">${o[1]}${k === 'bail' && c.bail != null ? ' (' + esc(money(c.bail)) + ')' : ''}</button>`).join('')}`);
+  },
+  'out-how'({ dataset: { id, k } }) {
+    const c = data.crimes.get(id), b = (act, label, kind = '') => `<button class="btn wide ${kind}" data-act="${act}" data-id="${id}" data-k="${k}">${label}</button>`;
+    const box = (i, hint, v, extra) => `<input class="search" id="${i}" placeholder="${hint}" aria-label="${hint}" value="${esc(v)}" autocomplete="off" ${extra}><p class="err" id="outerr" role="alert"></p>`;
+    if (k === 'bail') openDlg(`<h2>They paid bail</h2><p>How much was it, and who paid?</p>${box('outbail', 'Bail in dollars', c.bail ?? '', 'inputmode="decimal"')}${b('out-save', esc(firstName(c.personId)) + ' paid it', 'main')}${b('out-payer', 'Someone else paid it')}`);
+    else openDlg(`<h2>${OUTS[k][1]}</h2><p>${esc(firstName(c.personId))} gets out of jail today.</p>${box('outwhy', k === 'other' ? 'What happened?' : 'Why? (can be blank)', '', 'maxlength="200" autocapitalize="sentences"')}${b('out-save', 'Let them out', 'main')}`);
+  },
+  'out-payer'({ dataset: { id } }) {
+    const c = data.crimes.get(id), bail = bailTyped(); if (bail === false) return;
+    pickPerson('Who paid the bail?', { ok: p => p.id !== c.personId, first: p => bondsOf(c.personId).some(x => x.other.id === p.id), done: by => saveStaff('crimes', c, { bail, out: { how: 'bail', date: todayIso(), by } }) });
+  },
+  'out-save'({ dataset: { id, k } }) {
+    const c = data.crimes.get(id);
+    if (k === 'bail') { const bail = bailTyped(); return bail === false ? undefined : saveStaff('crimes', c, { bail, out: { how: k, date: todayIso(), by: c.personId } }); }
+    const why = $('#outwhy').value.trim(); if (k === 'other' && !why) { $('#outerr').textContent = 'Type what happened first.'; return; }
+    return saveStaff('crimes', c, { out: { how: k, date: todayIso(), why } });
+  },
+  async 'jail-back'({ dataset: { id } }) { const c = data.crimes.get(id); if (await ask('Put them back in jail?', `${data.people.get(c.personId).name} goes back until ${dateText(c.release)}. This also clears how they got out.`, 'Put them back')) return saveStaff('crimes', c, { out: null }); },
   'gang-add'({ dataset: { id } }) { const g = data.gangs.get(id); pickPerson('Add a member', { ok: p => !g.memberIds.includes(p.id), first: p => crimesOf(p.id).length > 0, hint: p => crimesOf(p.id).length && count(crimesOf(p.id).length, 'crime', 'crimes'), done: p => saveStaff('gangs', g, { memberIds: [...g.memberIds, p] }) }); },
   'gang-boss'({ dataset: { id } }) { const g = data.gangs.get(id); pickPerson('Who is the leader?', { ok: p => g.memberIds.includes(p.id), done: p => saveStaff('gangs', g, { leaderId: p }) }); },
   'gang-off'({ dataset: { id } }) { const g = data.gangs.get(id); pickPerson('Tap someone to take them out', { ok: p => g.memberIds.includes(p.id), done: p => saveStaff('gangs', g, { memberIds: g.memberIds.filter(x => x !== p), leaderId: g.leaderId === p ? '' : g.leaderId || '' }) }); },
