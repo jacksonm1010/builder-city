@@ -744,7 +744,7 @@ function editBond(id, p) {
     ${field(`What ${esc(firstName(q))} is to ${esc(firstName(p))}`, `<select id="bkind">${Object.entries(GROUPS).map(([g, l]) => `<optgroup label="${l}">${bondPicks(g).map(([k, f, t]) => `<option value="${k}|${f}" ${k === b.kind && f === flip ? 'selected' : ''}>${t}</option>`).join('')}</optgroup>`).join('')}</select>`, 'bkind')}
     ${field('Say it your own way (can be blank)', `<input id="blabel" value="${esc(b.label)}" maxlength="60" autocomplete="off" autocapitalize="sentences" placeholder="Like Secretly dating">`, 'blabel')}
     ${field('Describe it (can be blank)', `<textarea id="bnote" placeholder="Like They both want the best pizza shop in town">${esc(b.note)}</textarea>`, 'bnote')}
-    <p class="err" id="bonderr" role="alert"></p><button class="btn main wide" data-act="bond-save" data-id="${id}" data-p="${p}">Save</button><button class="btn bad wide" data-act="bond-off" data-id="${id}">Take off this relationship</button>`);
+    <p class="err" id="bonderr" role="alert"></p><button class="btn main wide" data-act="bond-save" data-id="${id}" data-p="${p}">Save</button><button class="btn bad wide" data-act="bond-off" data-id="${id}" data-p="${p}">Take off this relationship</button>`);
 }
 // Fills in the release date from the crime date and the sentence.
 function countRelease() {
@@ -1882,7 +1882,11 @@ const acts = {
     if (clash) { $('#bonderr').textContent = `They already have a relationship in ${GROUPS[BONDS[kind][0]]}. Change that one instead.`; return; }
     return saveStaff('bonds', b, { kind, a: flip ? q : p, b: flip ? p : q, label: $('#blabel').value.trim(), note: $('#bnote').value.trim() });
   },
-  async 'bond-off'({ dataset: d }) {
+  'bond-off'({ dataset: { id, p } }) {
+    const x = bondsOf(p).find(x => x.b.id === id); if (!x) return closeDlg();
+    openDlg(`<h2>Are you sure?</h2><p>This takes "${esc(x.label)}" off both ${esc(firstName(p))}'s and ${esc(firstName(x.other.id))}'s pages${x.b.note ? ', and deletes the description' : ''}. You can't undo this.</p><button class="btn bad wide" data-act="bond-gone" data-id="${id}">Yes, take it off</button>`);
+  },
+  async 'bond-gone'({ dataset: d }) {
     try { await commit([{ in: 'bonds', del: d.id }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
     closeDlg(); render();
   },
