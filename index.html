@@ -163,45 +163,44 @@ dialog { border: 0; border-radius: 16px; padding: 22px; width: min(380px, calc(1
 dialog::backdrop { background: rgba(0,0,0,.5); }
 dialog h2 { margin: 0 0 8px; font-size: 19px; }
 .field input[type=color] { padding: 4px; height: 48px; }
-.site { --muted: color-mix(in srgb, var(--sink) 68%, var(--sbg)); --link: var(--sink); --ink: var(--sink); --soft: color-mix(in srgb, var(--sink) 9%, var(--sbg)); --card: color-mix(in srgb, var(--sink) 5%, var(--sbg)); --line: color-mix(in srgb, var(--sink) 16%, var(--sbg));
-  margin: -20px -16px calc(-100px - env(safe-area-inset-bottom)); padding: 16px 16px calc(120px + env(safe-area-inset-bottom)); min-height: 100vh; background-color: var(--sbg); color: var(--sink); }
-.site h1, .site h2 { color: var(--sink); }
-.site-top { text-align: center; padding: 20px 14px 22px; border-radius: 16px; background: var(--sacc); color: var(--son); margin-bottom: 16px; }
-.site .site-top h1 { color: var(--son); font-size: 30px; }
+.site-top { position: relative; overflow: hidden; text-align: center; padding: 20px 14px 35%; border-radius: 16px; background: var(--sacc); color: var(--son); margin-bottom: 16px; }
+.site-top > :not(.scene) { position: relative; }
+.site-top h1 { color: inherit; font-size: 30px; }
+.scene { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: auto; display: block; }
 .site-icon { display: inline-grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; border: 2px solid currentColor; margin-bottom: 8px; }
 .site-icon svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .site-tag { margin: 6px 0 0; font-size: 17px; }
 .site-hours { display: inline-block; margin: 12px 0 0; padding: 3px 12px; border-radius: 12px; background: rgba(0,0,0,.2); font-size: 14px; }
-.site h2 { font-size: 21px; margin: 24px 0 10px; }
-.site-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.site-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.site-list { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.site-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 12px 14px; } .site-list li + li { border-top: 1px solid var(--line); }
 .site-list b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.site-price { flex: none; font-weight: 700; padding: 1px 10px; border-radius: 8px; background: var(--sacc); color: var(--son); }
+.site-price { flex: none; font-weight: 700; color: var(--link); font-variant-numeric: tabular-nums; }
 .site-list small { flex-basis: 100%; color: var(--muted); font-size: 14px; }
 .site-addr { margin: 18px 0 0; text-align: center; color: var(--muted); }
 .site-behind { margin: 30px 0 0; padding-top: 14px; border-top: 2px solid var(--line); font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-.font-serif { font-family: Georgia, "Times New Roman", serif; }
-.font-bold h1, .font-bold h2 { font-weight: 900; text-transform: uppercase; letter-spacing: .02em; }
-.font-round { font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", sans-serif; }
-.font-tall h1, .font-tall h2, .font-tall .site-price { font-family: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", sans-serif; font-stretch: condensed; text-transform: uppercase; letter-spacing: .07em; }
-.font-fancy h1, .font-fancy h2, .font-fancy .site-tag { font-family: Georgia, "Times New Roman", serif; font-style: italic; }
-.look-restaurant .site-top { outline: 2px solid var(--son); outline-offset: -9px; }
-.look-restaurant .site-list li { background: none; border: 0; border-bottom: 2px dotted var(--line); border-radius: 0; }
-.look-fastfood .site-top { border-radius: 26px 26px 50% 50% / 26px 26px 22px 22px; padding-bottom: 30px; }
-.look-fastfood .site-price { font-size: 18px; border-radius: 20px; }
-.look-toys { background-image: radial-gradient(circle at 12% 18%, #ffd23f 0 6px, transparent 7px), radial-gradient(circle at 82% 8%, #3bceac 0 8px, transparent 9px), radial-gradient(circle at 64% 62%, #5aa9e6 0 5px, transparent 6px), radial-gradient(circle at 30% 82%, #ff8c42 0 7px, transparent 8px); background-size: 200px 200px; }
-.look-toys .site-top, .look-toys .site-list li { border-radius: 22px; }
-.look-gas .site-top { background: repeating-linear-gradient(135deg, var(--sacc) 0 18px, color-mix(in srgb, var(--sacc) 82%, #000) 18px 36px); }
-.look-gas .site-price { font-family: ui-monospace, Consolas, monospace; font-size: 20px; background: #000; color: #ffb347; letter-spacing: .05em; }
-.look-police .site-top, .look-fire .site-top { padding-bottom: 32px; background: linear-gradient(var(--sacc), var(--sacc)) top / 100% calc(100% - 12px) no-repeat, var(--stripe) bottom / 100% 12px no-repeat; }
-.look-police { --stripe: repeating-linear-gradient(90deg, #ffffff 0 14px, #c9a227 14px 28px); }
-.look-fire { --stripe: repeating-linear-gradient(135deg, #ffcc00 0 12px, #222222 12px 24px); }
-.look-hospital .site-list li { border-left: 5px solid var(--sacc); }
-.look-museum .site-top, .look-museum .site-list li { border-radius: 2px; }
-.look-museum .site-top h1 { text-transform: uppercase; letter-spacing: .12em; }
-.look-museum .site-list li { background: none; border: 4px double var(--line); }
-.look-jazz .site-top { background: radial-gradient(circle at 50% 0, color-mix(in srgb, var(--sacc) 35%, var(--sbg)), var(--sbg) 75%); color: var(--sacc); border: 1px solid var(--sacc); }
-.look-jazz .site-top h1 { color: var(--sacc); }
+.font-serif .site-top { font-family: Georgia, "Times New Roman", serif; }
+.font-bold .site-top h1 { font-weight: 900; text-transform: uppercase; letter-spacing: .02em; }
+.font-round .site-top { font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", sans-serif; }
+.font-tall .site-top h1 { font-family: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", sans-serif; font-stretch: condensed; text-transform: uppercase; letter-spacing: .07em; }
+.font-fancy .site-top h1, .font-fancy .site-tag { font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+.look-gas .site-top { background: linear-gradient(#0d1420, color-mix(in srgb, var(--sacc) 50%, #0d1420)); color: #fff; }
+.look-jazz .site-top { background: radial-gradient(circle at 50% 0, color-mix(in srgb, var(--sacc) 38%, #16111f), #16111f 80%); color: #ffeec7; }
+.govcard { position: relative; display: block; overflow: hidden; padding: 18px 18px 31%; margin-bottom: 14px; border-radius: 16px; color: #fff; text-decoration: none; background: #1b3a86; }
+.govcard.gangs { background: linear-gradient(#2a1330, #6d2445); }
+.govcard > span { position: relative; display: block; }
+.govcard b { display: block; font-size: 23px; line-height: 1.2; } .govcard small { display: block; font-size: 15px; margin-top: 3px; }
+.govcard em { position: absolute; right: 14px; top: 16px; font-style: normal; font-weight: 700; font-size: 17px; min-width: 40px; text-align: center; padding: 4px 10px; border-radius: 10px; background: rgba(0,0,0,.35); }
+.lock { text-align: center; max-width: 320px; margin: 0 auto; padding: 22px 18px 26px; border-radius: 22px; color: #dbe7ff; background: radial-gradient(circle at 50% 0, #24478f, #0b1526 70%); }
+.lock svg { width: 58px; height: 58px; fill: none; stroke: #f0c04a; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.lock h1 { font-size: 22px; color: #fff; } .lock p { margin: 6px 0 0; min-height: 24px; }
+.dots { display: flex; justify-content: center; gap: 18px; margin: 16px 0 20px; }
+.dots i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #8fb0ee; } .dots i.on { background: #f0c04a; border-color: #f0c04a; box-shadow: 0 0 10px #f0c04a; }
+.lock.good p { color: #6cf0a5; font-weight: 700; } .lock.good .dots i { background: #6cf0a5; border-color: #6cf0a5; box-shadow: 0 0 12px #6cf0a5; } .lock.good svg { stroke: #6cf0a5; }
+.lock.no p { color: #ffaba3; font-weight: 700; } .lock.no .dots { animation: nope .4s; } .lock.no .dots i { border-color: #ff8a80; }
+@keyframes nope { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+@media (prefers-reduced-motion: reduce) { .lock.no .dots { animation: none; } }
+.keys { display: grid; grid-template-columns: repeat(3, 72px); justify-content: center; gap: 12px 16px; }
+.keys button { height: 72px; border-radius: 50%; border: 1px solid #4a6cb0; background: rgba(255,255,255,.08); color: #fff; font-size: 27px; font-weight: 600; } .keys button:active { background: rgba(255,255,255,.3); } .keys .del { border: 0; background: none; font-size: 16px; }
 input[type=date] { -webkit-appearance: none; appearance: none; text-align: left; }
 .badge.law { flex: none; margin: 0; white-space: nowrap; }
 .badge.jail { background: #c9762b; color: #1a0f04; } .badge.bad { background: #b3261e; color: #fff; }
@@ -467,14 +466,12 @@ const pages = {
   },
   gov() {
     const rec = onRecord(), wanted = rec.filter(p => escapeOf(p)), jail = rec.filter(LAW.jail[1]);
-    const row = (href, n, t, d) => `<li><a class="row" href="${href}"><span class="plate">${n}</span><span><b>${t}</b><small>${esc(d)}</small></span></a></li>`;
-    return pageTop('Government information') + listOf([
-      row('#/police', rec.length, 'Police database', [jail.length + ' in jail', wanted.length + ' escaped'].join(', ')),
-      row('#/gangs', data.gangs.size, 'Gangs', 'Who runs with who')]) + (wanted.length ? `<h2>Most wanted</h2><div class="posters">${wanted.map(poster).join('')}</div>` : '');
+    const card = (k, n, t, d) => `<a class="govcard ${k}" href="#/${k}">${SCENES[k]}<em>${n}</em><span><b>${t}</b><small>${esc(d)}</small></span></a>`;
+    return pageTop('Government information') + card('police', rec.length, 'Police database', [jail.length + ' in jail', wanted.length + ' escaped'].join(', ')) + card('gangs', data.gangs.size, 'Gangs', 'Who runs with who') + (wanted.length ? `<h2>Most wanted</h2><div class="posters">${wanted.map(poster).join('')}</div>` : '');
   },
   police() {
     const rec = onRecord(), n = k => rec.filter(LAW[k][1]).length, wanted = rec.filter(p => escapeOf(p)).sort((a, b) => (escapeOf(b).bounty || 0) - (escapeOf(a).bounty || 0));
-    return `<div class="site look-police font-tall" style="--sbg:#0c1422;--sink:#e8eefb;--sacc:#1b3a86;--son:#ffffff"><div class="site-top"><span class="site-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SITES.police.icon}"/></svg></span><h1>Police database</h1><p class="site-tag">Builder City Police Department</p></div>
+    return `<div class="site look-police font-tall" style="--sacc:#1b3a86;--son:#ffffff"><div class="site-top">${SCENES.police}<span class="site-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SITES.police.icon}"/></svg></span><h1>Police database</h1><p class="site-tag">Builder City Police Department</p></div>
       <div class="tiles"><div><b>${rec.length}</b><small>On record</small></div><div><b>${n('jail')}</b><small>In jail</small></div><div><b>${n('escaped')}</b><small>Escaped</small></div></div>
       ${wanted.length ? `<h2>Most wanted</h2><div class="posters">${wanted.map(poster).join('')}</div>` : ''}
       <button class="btn wide" style="margin:0 0 16px" data-act="crime-add">Add a crime</button>
@@ -527,6 +524,7 @@ const pages = {
       <div id="backup"><button class="btn main" data-act="backup">Make a backup</button></div>
       <p style="margin-top:12px"><label class="btn filebtn">Load a backup<input type="file" id="restore" accept=".json,application/json"></label></p>
       <h2>Space on this phone</h2><p id="space">Checking...</p><p style="display:flex;flex-wrap:wrap;gap:8px"><a class="btn" href="#/phototest">Test smaller photos</a><button class="btn" data-act="shrink-all">Shrink my photos</button></p><p class="muted" id="shrinkst">${shrinking ? 'Shrinking your photos...' : ''}</p>
+      <h2>Gov password</h2><p>The password for the Gov page is <b>${PIN}</b>. It locks again each time you close the app and open it.</p>
       <h2>Offline</h2><p id="offline">Checking...</p>`;
   },
   person(id) {
@@ -776,6 +774,37 @@ const SITES = {
   jazz: { name: 'Jazz club', bg: '#16111f', accent: '#e6b04a', font: 'fancy', title: "Tonight's lineup", like: 'Smooth music, late nights', icon: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM20 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z', items: 'The Brick Street Trio, 8pm\nLate night jam, 10pm, Bring your own horn' },
   custom: { name: 'My own style', bg: '#ffffff', accent: '#0a6847', font: 'sans', title: 'What we offer', like: 'Your slogan here', icon: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6', items: '' }
 };
+// The drawing at the bottom of each top box. Mostly see-through white and black, so it goes with any main colour.
+const SCENES = (() => {
+  const r = (x, y, w, h, f = '#fff', o = 1, rx = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" fill-opacity="${o}"/>`;
+  const c = (x, y, q, f = '#fff', o = 1) => `<circle cx="${x}" cy="${y}" r="${q}" fill="${f}" fill-opacity="${o}"/>`;
+  const p = (d, f = '#fff', o = 1) => `<path d="${d}" fill="${f}" fill-opacity="${o}"/>`;
+  const l = (d, f = '#fff', w = 3, o = 1) => `<path d="${d}" fill="none" stroke="${f}" stroke-width="${w}" stroke-opacity="${o}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+  // A brick building with studs on its roof and some lights on.
+  const b = (x, y, w, f = '#000', o = .28, lit = '#ffd76a') => many(Math.floor(w / 14), i => r(x + 3 + i * 14, y - 4, 8, 4, f, o)) + r(x, y, w, 130 - y, f, o) + many(Math.floor((w - 6) / 13) * Math.floor((112 - y) / 18), i => { const n = Math.floor((w - 6) / 13); return (i * 7 + x) % 3 ? r(x + 6 + (i % n) * 13, y + 9 + Math.floor(i / n) * 18, 6, 9, lit, .75) : ''; });
+  const town = b(0, 62, 44) + b(48, 38, 48) + b(100, 70, 36) + b(268, 54, 40) + b(312, 30, 46) + b(362, 66, 38);
+  const road = r(0, 118, 400, 12, '#15181d', .75) + many(9, i => r(8 + i * 46, 123, 22, 2, '#fff', .7));
+  const wheels = (a, z, y = 116) => [a, z].map(x => c(x, y, 9, '#15181d') + c(x, y, 4, '#c9ced6')).join('');
+  const car = (x, f, top = '') => p(`M${x} 114v-15q0-6 7-7l14-2 11-13q2-3 6-3h26q4 0 6 3l10 13 10 2q6 1 6 7v15z`, f) + p(`M${x + 28} 90l8-10h12v10zM${x + 53} 90V80h10l8 10z`, '#bfe3ff') + top + wheels(x + 21, x + 76);
+  const truck = (x, f, extra) => r(x, 74, 74, 40, f, 1, 4) + p(`M${x + 74} 114V82h17l13 16v16z`, f) + p(`M${x + 79} 97V87h10l8 10z`, '#bfe3ff') + extra + wheels(x + 20, x + 84);
+  const flame = (x, y, k) => p(`M${x} ${y}c${-14 * k} 0 ${-18 * k} ${-12 * k} ${-14 * k} ${-22 * k} ${3 * k} ${-8 * k} ${10 * k} ${-12 * k} ${10 * k} ${-24 * k} ${12 * k} ${8 * k} ${22 * k} ${22 * k} ${18 * k} ${34 * k} ${-2 * k} ${8 * k} ${-8 * k} ${12 * k} ${-14 * k} ${12 * k}z`, '#ffc83d');
+  const table = x => r(x - 34, 92, 68, 7, '#fff', .95, 3) + r(x - 3, 99, 6, 27, '#fff', .8) + r(x - 16, 124, 32, 5, '#fff', .8, 2) + r(x - 2, 76, 5, 16, '#ffe9b8') + c(x, 72, 4, '#ffc83d') + p(`M${x - 26} 92a11 8 0 0 1 22 0z`, '#ffd9a0') + l(`M${x + 16} 92v-9m-6-11q0 11 6 11t6-11z`, '#fff', 2);
+  const draw = {
+    restaurant: [70, 200, 330].map((x, i) => l(`M${x} 0v${i === 1 ? 20 : 30}`, '#fff', 2, .6) + p(`M${x - 16} ${i === 1 ? 34 : 44}q0-14 16-14t16 14z`, '#ffd76a') + p(`M${x - 16} ${i === 1 ? 34 : 44}h32l22 ${i === 1 ? 96 : 86}h-76z`, '#ffe9b8', .13)).join('') + table(70) + table(200) + table(330) + r(0, 126, 400, 4, '#000', .3),
+    fastfood: r(0, 120, 400, 10, '#000', .25) + p('M142 76q0-34 58-34t58 34z', '#f2a541') + many(7, i => c(166 + i * 11, 60 - (i % 2) * 8, 1.8, '#fff3d0')) + p('M138 78h124q-5 10-14 3-8 9-17 0-9 9-18 0-9 9-18 0-9 9-18 0-8 9-17 0-9 8-14-3z', '#6fbf4b') + r(142, 86, 116, 9, '#ffd23f', 1, 2) + r(140, 93, 120, 13, '#6b3a1e', 1, 6) + r(143, 107, 114, 14, '#f2a541', 1, 6) + many(6, i => r(55 + i * 8, 50 + (i * 5) % 12, 6, 50, '#ffd76a', 1, 1)) + p('M48 78q28 12 60 0l-7 43H55z', '#fff') + l('M316 50l6-28h12', '#fff', 4) + r(296, 48, 50, 7, '#fff', 1, 3) + p('M299 56h44l-5 65h-34z', '#fff', .92) + r(302, 76, 38, 18, '#ffc83d'),
+    toys: [[60, '#5aa9e6', 34], [92, '#ffd23f', 18], [338, '#3bceac', 26]].map(([x, f, y]) => l(`M${x} ${y + 16}q6 30-2 66`, '#fff', 1.5, .7) + `<ellipse cx="${x}" cy="${y}" rx="14" ry="17" fill="${f}"/>`).join('') + [[24, 96, '#e63946'], [64, 96, '#ffd23f'], [44, 70, '#3bceac'], [300, 96, '#5aa9e6'], [340, 96, '#ff8c42']].map(([x, y, f]) => r(x + 5, y - 5, 9, 5, f) + r(x + 22, y - 5, 9, 5, f) + r(x, y, 36, 26, f, 1, 3) + r(x, y + 20, 36, 6, '#000', .14, 3)).join('') + p('M200 12q24 22 20 68h-40q-4-46 20-68z', '#fff') + c(200, 48, 9, '#5aa9e6') + p('M180 66l-16 26 18-6zM220 66l16 26-18-6z', '#e63946') + p('M188 82h24l-12 34z', '#ffc83d') + r(0, 122, 400, 8, '#000', .2),
+    gas: many(16, i => c((i * 67) % 400, (i * i * 13) % 45, 1.3, '#fff', .8)) + r(96, 34, 208, 15, '#fff', 1, 3) + r(96, 43, 208, 6, 'var(--sacc)') + r(118, 49, 9, 70, '#cfd6df') + r(273, 49, 9, 70, '#cfd6df') + p('M104 49h192l28 70H76z', '#ffe9b8', .16) + [142, 232].map(x => r(x, 72, 28, 47, '#fff', 1, 3) + r(x + 5, 77, 18, 12, '#10161f') + r(x + 7, 81, 12, 3, '#ffb347') + l(`M${x + 28} 84q9 2 6 14t-6 10`, '#10161f', 2.5)).join('') + car(10, '#e63946') + car(298, '#5aa9e6') + road,
+    police: town + road + car(90, '#f4f6fa', r(128, 70, 13, 5, '#ff4d4d', 1, 2) + r(142, 70, 13, 5, '#58a6ff', 1, 2) + c(134, 70, 13, '#ff4d4d', .3) + c(149, 70, 13, '#58a6ff', .3) + r(94, 100, 88, 5, '#1b3a86')) + car(222, '#f4f6fa', r(260, 70, 13, 5, '#ff4d4d', 1, 2) + r(274, 70, 13, 5, '#58a6ff', 1, 2) + c(266, 70, 13, '#ff4d4d', .3) + c(281, 70, 13, '#58a6ff', .3) + r(226, 100, 88, 5, '#1b3a86')),
+    hospital: b(0, 70, 44, '#000', .18) + b(352, 60, 48, '#000', .18) + b(84, 48, 64, '#fff', .9, '#7cc7d0') + b(224, 48, 64, '#fff', .9, '#7cc7d0') + r(148, 22, 76, 108, '#fff') + p('M180 32h12v10h10v12h-10v10h-12V54h-10V42h10z', '#e63946') + r(170, 88, 32, 32, '#7cc7d0') + l('M186 88v32', '#fff', 2) + road + truck(278, '#fff', p('M308 80h10v8h8v10h-8v8h-10v-8h-8V88h8z', '#e63946') + r(350, 76, 12, 6, '#ff4d4d', 1, 2)),
+    fire: flame(30, 118, 1.2) + flame(376, 118, 1.1) + r(86, 26, 228, 104, '#fff', .92) + many(16, i => r(89 + i * 14, 22, 8, 4, '#fff', .92)) + r(180, 34, 40, 14, '#e8a020', 1, 3) + [98, 246].map(x => r(x, 58, 56, 62, '#3b4350') + many(4, i => r(x + 4, 63 + i * 13, 48, 8, '#8d98a8'))).join('') + road + truck(146, '#d3172e', r(146, 98, 74, 5, '#ffd23f') + l('M150 66h84M150 58h84' + many(7, i => `M${156 + i * 12} 58v8`), '#5b6676', 3) + r(226, 76, 12, 6, '#58a6ff', 1, 2)),
+    museum: c(330, 26, 13, '#ffe9b8', .8) + p('M90 48l110-40 110 40z', '#f3e6c8') + r(90, 48, 220, 9, '#dccba3') + many(6, i => r(104 + i * 36, 57, 15, 55, '#f3e6c8') + r(101 + i * 36, 57, 21, 5, '#dccba3') + r(101 + i * 36, 107, 21, 5, '#dccba3')) + r(84, 112, 232, 8, '#f3e6c8') + r(74, 120, 252, 10, '#dccba3') + c(200, 35, 8, '#b98e3c') + [24, 344].map(x => r(x, 92, 34, 38, '#dccba3') + c(x + 17, 74, 12, '#f3e6c8') + p(`M${x + 5} 92q12-16 24 0z`, '#f3e6c8')).join(''),
+    jazz: p('M110 0l-70 130h130zM290 0l-60 130h130z', '#ffe9b8', .1) + r(0, 120, 400, 10, '#4a2c18') + p('M96 78q2-30 46-28 30 2 32 20 2 10 26 10v10H96z', '#0a0810') + r(100, 90, 96, 5, '#fff') + many(12, i => r(105 + i * 8, 90, 3, 3, '#0a0810')) + l('M108 94v26M188 94v26', '#0a0810', 5) + l('M254 40q12-2 12 10v42q0 18 16 18t16-18V80', '#e6b04a', 9) + p('M286 82l26-10-8 26z', '#e6b04a') + [58, 70, 82].map(y => c(272, y, 3, '#fff3d0')).join('') + l('M338 120V58', '#c9ced6', 3) + r(331, 42, 14, 20, '#c9ced6', 1, 7) + [[60, 44], [218, 30]].map(([x, y]) => c(x, y, 5, '#ffd76a') + c(x + 18, y - 3, 5, '#ffd76a') + l(`M${x + 4} ${y}v-19l18-3v19`, '#ffd76a', 2.5)).join(''),
+    custom: c(200, 30, 17, '#ffe08a', .9) + town + b(150, 74, 44) + b(206, 60, 44) + road,
+    gangs: c(322, 28, 16, '#ffe9b8', .85) + b(0, 40, 72, '#000', .5) + b(328, 52, 72, '#000', .5) + r(72, 62, 256, 68, '#8a3b2e') + many(5, j => many(9, i => r(75 + i * 29 - (j % 2 ? 8 : 0) + (j % 2 && !i ? 8 : 0), 65 + j * 13, j % 2 && !i ? 17 : 25, 10, '#a94f3c'))) + l('M140 106l14-28 12 26 14-30 10 30q12-30 24-8t20-14 22 22', '#58e0c0', 5) + [[110, 0], [290, 1]].map(([x, m]) => c(x, 80, 11, '#0d0910') + p(`M${x - 16} 76h32l-5-4q-2-12-11-12t-11 12z`, '#0d0910') + p(`M${x - 19} 130v-22q0-15 19-15t19 15v22z`, '#0d0910') + r(x - 7, 78, 5, 2.5, '#ffd76a') + r(x + 3, 78, 5, 2.5, '#ffd76a')).join('') + r(0, 126, 400, 4, '#000', .5)
+  };
+  return Object.fromEntries(Object.entries(draw).map(([k, d]) => [k, `<svg class="scene" viewBox="0 0 400 130" aria-hidden="true">${d}</svg>`]));
+})();
 const FONTS = { sans: 'Clean', serif: 'Classic', bold: 'Big and bold', round: 'Rounded', tall: 'Tall', fancy: 'Fancy' };
 const hex = (x, or) => /^#[0-9a-f]{6}$/i.test(x || '') ? x.toLowerCase() : or;
 // Light background gets dark letters, dark background gets light letters.
@@ -790,28 +819,28 @@ function siteHead(w) {
   const c = siteOf(w), addr = [USES[useOf(w)] + ' property', workAddr(w)].filter(Boolean).join(', '), photo = w.thumb ? `<div data-photo="${w.id}" data-cover></div>` : '';
   if (!c) return `${photo}<h1>${esc(w.name)}</h1><p class="muted">${esc(addr)}</p>${w.desc ? `<p style="white-space:pre-line">${esc(w.desc)}</p>` : ''}`;
   const items = siteItems(c.items);
-  return `<div class="site-top"><span class="site-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SITES[c.style].icon}"/></svg></span><h1>${esc(w.name)}</h1>${c.tagline ? `<p class="site-tag">${esc(c.tagline)}</p>` : ''}${c.hours ? `<p class="site-hours">${esc(c.hours)}</p>` : ''}</div>${photo}
+  return `<div class="site-top">${SCENES[c.style]}<span class="site-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SITES[c.style].icon}"/></svg></span><h1>${esc(w.name)}</h1>${c.tagline ? `<p class="site-tag">${esc(c.tagline)}</p>` : ''}${c.hours ? `<p class="site-hours">${esc(c.hours)}</p>` : ''}</div>${photo}
     ${items.length ? `<h2>${esc(c.title || SITES[c.style].title)}</h2><ul class="site-list">${items.map(i => `<li><b>${esc(i.name)}</b>${i.price ? `<span class="site-price">${esc(i.price)}</span>` : ''}${i.note ? `<small>${esc(i.note)}</small>` : ''}</li>`).join('')}</ul>` : ''}
     ${w.desc ? `<h2>About us</h2><p style="white-space:pre-line">${esc(w.desc)}</p>` : ''}<p class="site-addr">${esc(workAddr(w))}</p><p class="site-behind">Behind the scenes</p>`;
 }
 function siteWrap(w, html) {
   const c = siteOf(w); if (!c) return html;
-  return `<div class="site look-${c.style} font-${c.font}" style="--sbg:${c.bg};--sink:${isDark(c.bg) ? '#f4f2ee' : '#1c1c1c'};--sacc:${c.accent};--son:${isDark(c.accent) ? '#ffffff' : '#141414'}">${html}</div>`;
+  return `<div class="site look-${c.style} font-${c.font}" style="--sacc:${c.accent};--son:${isDark(c.accent) ? '#ffffff' : '#141414'}">${html}</div>`;
 }
 function siteForm(r) {
   const c = r.site || {}, S = SITES[c.style] || SITES.custom;
-  return `<fieldset><legend>Website look</legend><p class="muted" style="margin:0">Make this page look like its own website.</p>
-    ${field('Style', `<select id="siteStyle" name="siteStyle"><option value="">Plain, no website</option>${Object.entries(SITES).map(([k, x]) => `<option value="${k}" ${c.style === k ? 'selected' : ''}>${x.name}</option>`).join('')}</select>`, 'siteStyle')}
+  return `<fieldset><legend>Page look</legend><p class="muted" style="margin:0">This puts a picture at the top of the page. The rest looks like the app.</p>
+    ${field('Style', `<select id="siteStyle" name="siteStyle"><option value="">Plain, no picture</option>${Object.entries(SITES).map(([k, x]) => `<option value="${k}" ${c.style === k ? 'selected' : ''}>${x.name}</option>`).join('')}</select>`, 'siteStyle')}
     <div class="sub" data-when="siteStyle!=">${text('tagline', 'Slogan (can be blank)', c.tagline || '', `placeholder="Like ${esc(S.like)}"`)}${text('hours', 'Hours (can be blank)', c.hours || '', 'placeholder="Like Open 7am to 10pm"')}${text('listTitle', 'List title', c.title ?? S.title)}
       ${field('List (can be blank)', `<textarea id="listItems" name="listItems" placeholder="Cheeseburger, $5, With pickles">${esc(c.items ?? '')}</textarea>`, 'listItems')}<p class="muted" style="margin:-6px 0 0">Put one thing on each line. Add a price with $ and a note after a comma, like: Cheeseburger, $5, With pickles</p>
-      <div class="pair">${field('Background', `<input type="color" id="siteBg" name="siteBg" value="${hex(c.bg, S.bg)}">`, 'siteBg')}${field('Main colour', `<input type="color" id="siteAccent" name="siteAccent" value="${hex(c.accent, S.accent)}">`, 'siteAccent')}</div>
-      ${field('Letters', `<select id="siteFont" name="siteFont">${Object.entries(FONTS).map(([k, l]) => `<option value="${k}" ${(Object.hasOwn(FONTS, c.font) ? c.font : S.font) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`, 'siteFont')}
-      <button type="button" class="btn" data-act="site-reset">Use the style's colours and letters again</button></div></fieldset>`;
+      ${field('Colour at the top', `<input type="color" id="siteAccent" name="siteAccent" value="${hex(c.accent, S.accent)}">`, 'siteAccent')}
+      ${field('Letters at the top', `<select id="siteFont" name="siteFont">${Object.entries(FONTS).map(([k, l]) => `<option value="${k}" ${(Object.hasOwn(FONTS, c.font) ? c.font : S.font) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`, 'siteFont')}
+      <button type="button" class="btn" data-act="site-reset">Use the style's colour and letters again</button></div></fieldset>`;
 }
 // Picking a style fills in its colours, letters and starter list. Anything you typed yourself stays.
 function siteStyle(key, all) {
   const S = SITES[key], f = $('#form')?.elements; if (!S || !f) return;
-  f.siteBg.value = S.bg; f.siteAccent.value = S.accent; f.siteFont.value = S.font;
+  f.siteAccent.value = S.accent; f.siteFont.value = S.font;
   if (!all) return;
   const starter = x => !x.trim() || Object.values(SITES).some(o => o.title === x.trim() || o.items === x.trim());
   if (starter(f.listTitle.value)) f.listTitle.value = S.title;
@@ -1549,7 +1578,7 @@ function build(kind, rec, v) {
     if (kind === 'family') {
       rec.wealth = dollars();
     }
-    if (kind === 'workplace') { const st = v('siteStyle'); rec.site = { style: Object.hasOwn(SITES, st) ? st : '', tagline: v('tagline'), hours: v('hours'), title: v('listTitle'), items: v('listItems'), bg: hex(v('siteBg'), '#ffffff'), accent: hex(v('siteAccent'), '#0a6847'), font: Object.hasOwn(FONTS, v('siteFont')) ? v('siteFont') : 'sans' }; }
+    if (kind === 'workplace') { const st = v('siteStyle'); rec.site = { style: Object.hasOwn(SITES, st) ? st : '', tagline: v('tagline'), hours: v('hours'), title: v('listTitle'), items: v('listItems'), bg: hex(rec.site?.bg, '#ffffff'), accent: hex(v('siteAccent'), '#0a6847'), font: Object.hasOwn(FONTS, v('siteFont')) ? v('siteFont') : 'sans' }; }
     if (kind === 'workplace') { rec.use = v('use'); rec.manyOwners = v('owners') === 'many'; if (!rec.manyOwners) rec.ownerIds = ownersOf(rec).length > 1 ? [v('keepOwner')] : ownersOf(rec).map(p => p.id); rec.streetId = v('streetId') ? street() : ''; rec.number = v('number'); rec.desc = v('desc'); rec.school = v('school'); if (!rec.school && all('people').some(p => p.schoolId === rec.id)) throw new Oops('Students still go here. Move them to another school first.'); }
     if (kind === 'vehicle') { rec.plate = plate(v('plate')); rec.ownerId = v('ownerId'); rec.workId = v('workId'); }
     if (kind === 'family') twinFam(rec.name);
@@ -1776,17 +1805,31 @@ function swap(hash) { trail.pop(); if (location.hash === hash) render(); else lo
 function goBack() { trail.length > 1 ? history.back() : location.replace('#/people'); }
 async function leaveForm() { if (form?.dirty && !await ask('Leave without saving?', 'Your changes on this page will be lost.', 'Leave', true)) return; form = null; goBack(); }
 const PARENT = { people: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
+/* ---------- the Gov lock: just for fun, it locks again each time the app is opened ---------- */
+const PIN = '1234';
+let unlocked = false, typed = '';
+const lockPage = () => { typed = ''; return `<div class="lock" id="lock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.400 8.500-8 10-4.600-1.500-8-5-8-10v-6zM9 11.500h6v4.500H9zM10 11.500V10a2 2 0 0 1 4 0v1.500"/></svg><h1>Builder City Government</h1><p id="pinmsg" role="status">Enter your 4-digit password</p><div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-act="pin" data-v="${n}">${n}</button>`).join('')}<span></span><button data-act="pin" data-v="0">0</button><button class="del" data-act="pin" data-v="del">Delete</button></div></div>`; };
+function pressPin(k) {
+  const box = $('#lock'); if (!box || unlocked || typed.length === 4) return;
+  typed = k === 'del' ? typed.slice(0, -1) : typed + k;
+  const show = () => box.querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i < typed.length));
+  box.classList.remove('no'); $('#pinmsg').textContent = 'Enter your 4-digit password'; show();
+  if (typed.length < 4) return;
+  if (typed === PIN) { unlocked = true; box.classList.add('good'); $('#pinmsg').textContent = 'ACCESS GRANTED'; setTimeout(() => { if ($('#lock')) render(); }, 800); }
+  else setTimeout(() => { typed = ''; box.classList.add('no'); if ($('#pinmsg')) $('#pinmsg').textContent = 'ACCESS DENIED. Try again.'; show(); }, 200);
+}
 function render() {
   const hash = location.hash || '#/people', [path, qs] = hash.slice(2).split('?'), [a, b, c] = path.split('/');
   if (trail.at(-2) === hash) trail.pop(); else if (trail.at(-1) !== hash) trail.push(hash);
   form = null;
   const isForm = a === 'new' || a === 'edit', isTab = ['people', 'families', 'properties', 'vehicles', 'gov', 'more'].includes(a);
+  const locked = !isForm && !unlocked && PARENT[a] === 'gov';
   $('#nav').hidden = isForm;
   document.querySelectorAll('#nav a').forEach(l => l.getAttribute('href') === '#/' + PARENT[a] ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'));
   $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' : isTab ? '<span class="brand">Builder City</span>'
-    : '<button class="textbtn" data-act="back">Back</button>' + (data[PLURAL[a]]?.has(b) ? `<a class="textbtn" href="#/edit/${a}/${b}">Edit</a>` : '');
+    : '<button class="textbtn" data-act="back">Back</button>' + (!locked && data[PLURAL[a]]?.has(b) ? `<a class="textbtn" href="#/edit/${a}/${b}">Edit</a>` : '');
   if (isForm) openForm(b, a === 'edit' ? c : null, new URLSearchParams(qs));
-  else $('#main').innerHTML = Object.hasOwn(pages, a) ? pages[a](b) : missing();
+  else $('#main').innerHTML = locked ? lockPage() : Object.hasOwn(pages, a) ? pages[a](b) : missing();
   const moved = now !== hash; now = hash;
   if (moved) closeDlg();
   startTree(hash);
@@ -1866,6 +1909,7 @@ const acts = {
     pickPerson(`${firstName(p)}: ${BONDS[k][flip ? 2 : 1]}`, { ok: x => x.id !== p, first: near, hint: x => now.has(x.id) && 'Now: ' + now.get(x.id), done: q => saveBond(p, q, k, flip) });
   },
   law(el) { ui.law = el.dataset.v; document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el)); $('#results').innerHTML = policeResults(); },
+  pin: el => pressPin(el.dataset.v),
   'crime-add': () => pickPerson('Who did it?', { done: p => { closeDlg(); location.hash = '#/new/crime?person=' + p; } }),
   escape({ dataset: { id } }) {
     const c = data.crimes.get(id);
@@ -1977,6 +2021,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('submit', e => { e.preventDefault(); save(e.submitter?.value === 'again'); });
 addEventListener('scroll', () => { if (now === (location.hash || '#/people')) scrolls[now] = scrollY; }, { passive: true });
 addEventListener('hashchange', render);
+addEventListener('keydown', e => { if ($('#lock') && !$('#dlg').open && !e.ctrlKey && !e.metaKey && !e.altKey) { if (/^\d$/.test(e.key)) pressPin(e.key); else if (e.key === 'Backspace') pressPin('del'); } });
 addEventListener('resize', () => { if (boxTree()) showTree(); });
 addEventListener('beforeunload', e => { if (form?.dirty) e.preventDefault(); });
 history.scrollRestoration = 'manual';
