@@ -212,6 +212,9 @@ button.box { width: 100%; font: inherit; } .box u { display: block; margin-top: 
 #undo { position: fixed; z-index: 10; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 16px; width: max-content; max-width: calc(100vw - 24px); padding: 7px 8px 7px 18px; border-radius: 12px; background: #1b2220; color: #fff; border: 1px solid #48524e; } #undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #undo button { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 9px; background: #5fcb9f; color: #06261a; font-weight: 700; }
 .lawnote.todo { background: var(--soft); color: var(--ink); border: 1px dashed var(--link); }
 .fast { display: grid; gap: 12px; } .fastpic { position: relative; display: block; justify-self: center; width: 128px; height: 128px; border-radius: 16px; overflow: hidden; border: 2px dashed var(--link); background: var(--soft); color: var(--link); cursor: pointer; } .fastpic span { display: grid; place-items: center; width: 100%; height: 100%; padding: 10px; text-align: center; font-weight: 600; } .fastpic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .fastpic input { position: absolute; inset: 0; opacity: 0; font-size: 100px; cursor: pointer; }
+.daybtn.insp { background: linear-gradient(100deg, #8f3b0a, #cf6a1e); text-decoration: none; } .daybtn.insp small { color: #ffe6d3; } .daybtn.insp.ok { background: linear-gradient(100deg, #0a5a3f, #17885f); } .daybtn.insp.ok small { color: #d5f3e6; } .daybtn span { min-width: 0; } .daybtn b { overflow-wrap: anywhere; }
+.job { margin-bottom: 16px; padding: 18px 18px 20px; border: 2px solid #cf6a1e; border-radius: 16px; background: var(--card); text-align: center; } .job.ok { border-color: var(--link); } .job small { color: var(--muted); font-size: 14px; } .job p { margin: 6px 0 14px; font-size: 22px; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; } .job .muted { display: block; margin-top: 10px; font-size: 14px; } .job .textbtn { display: block; margin: 8px auto 0; } .job b { font-weight: 600; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 14px; } .week div { padding: 7px 0 8px; text-align: center; border: 1px solid var(--line); border-radius: 10px; background: var(--card); } .week small { display: block; color: var(--muted); font-size: 12px; } .week b { font-size: 17px; } .week .yes { background: var(--sign); border-color: var(--sign); color: var(--sign-ink); } .week .yes small { color: inherit; } .week .now { outline: 2px solid #cf6a1e; outline-offset: 1px; }
 .hush { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: linear-gradient(#2b1440, #1a0c28); color: #f1e5ff; border: 1px solid #5b3480; } .hush h2 { margin: 0 0 6px; color: #cfa4ff; } .hush p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; } .hush p + p { margin-top: 8px; padding-top: 8px; border-top: 1px solid #4a2a69; }
 .govcard.laws { background: linear-gradient(#3d2512, #7a4e27); } .govcard.awards { background: linear-gradient(#5c3a00, #b07a10); }
 .laws .row b, .laws .row small { white-space: normal; overflow: visible; } .laws .row .gain { flex: none; color: var(--link); } .laws .row > span:empty { display: none; }
@@ -318,7 +321,7 @@ function ask(title, text, yes, bad) {
 }
 
 /* ---------- saving (everything stays on this device) ---------- */
-const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods', 'bonds', 'pets', 'crimes', 'gangs', 'funds', 'relations', 'laws', 'awards', 'items', 'map', 'jobs']; // map: not used anymore, kept so phones and backups that have it still open
+const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods', 'bonds', 'pets', 'crimes', 'gangs', 'funds', 'relations', 'laws', 'awards', 'items', 'map', 'jobs', 'inspector']; // map: not used anymore, kept so phones and backups that have it still open
 const STORES = [...KINDS, 'photos'];
 const data = Object.fromEntries(KINDS.map(k => [k, new Map()]));
 let idb;
@@ -332,7 +335,7 @@ function starterTags() {
 }
 const wait = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function openDb() {
-  const r = indexedDB.open('builder-city', 12);
+  const r = indexedDB.open('builder-city', 13);
   r.onupgradeneeded = e => {
     STORES.forEach(s => r.result.objectStoreNames.contains(s) || r.result.createObjectStore(s, { keyPath: 'id' }));
     if (e.oldVersion < 2) for (const [k, xs] of Object.entries(starterTags())) xs.forEach(x => r.transaction.objectStore(k).put(x));
@@ -487,7 +490,7 @@ function notices() {
   return h;
 }
 const pages = {
-  people: () => (visitor() ? '' : notices()) + pageTop('People', '#/new/person', 'Add person') + '<a class="btn wide" style="margin:0 0 12px" href="#/fast">Speed adding</a>' + (visitor() || !data.people.size ? '' : `<button class="daybtn" data-act="day"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="10" fill="#ffd84d"/><path d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4" stroke="#ffd84d" stroke-width="3.500" stroke-linecap="round"/></svg><span><b>Pass a day</b><small>See what your citizens get up to</small></span></button>`) +
+  people: () => (visitor() ? '' : notices()) + pageTop('People', '#/new/person', 'Add person') + '<a class="btn wide" style="margin:0 0 12px" href="#/fast">Speed adding</a>' + inspectorCard() + (visitor() || !data.people.size ? '' : `<button class="daybtn" data-act="day"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="10" fill="#ffd84d"/><path d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4" stroke="#ffd84d" stroke-width="3.500" stroke-linecap="round"/></svg><span><b>Pass a day</b><small>See what your citizens get up to</small></span></button>`) +
     `<input class="search" type="search" id="q" placeholder="Name, tag, family, job, street..." aria-label="Search people" value="${esc(ui.q)}" autocomplete="off">
      <div class="chips">${Object.entries(FILTERS).filter(([k]) => k !== 'todo' || !visitor()).map(([k, f]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${ui.filter === k}">${f[0]}${k === 'todo' ? (n => n ? ` (${n})` : '')(all('people').filter(f[1]).length) : ''}</button>`).join('')}</div>
      <select class="search" id="tagpick" aria-label="Show people with a tag" style="margin-bottom:12px"><option value="">Any tag</option>${groups().map(g => `<optgroup label="${esc(g.name)}">${options(tagsIn(g.id), t => t.name, ui.tag)}</optgroup>`).join('')}</select>
@@ -587,6 +590,7 @@ const pages = {
   },
   day: () => dayPage(),
   fast: () => fastPage(),
+  inspector: () => inspectorPage(),
   find: () => findPage(),
   birthdays() {
     const ps = people().filter(p => bdayText(p.birthday)), none = data.people.size - ps.length, soon = ps.filter(p => daysTill(p.birthday) <= 30).sort((a, b) => daysTill(a.birthday) - daysTill(b.birthday) || byName(a, b));
@@ -2063,7 +2067,7 @@ async function shrink(file) {
 /* ---------- backup ---------- */
 let backupFile;
 async function makeBackup() {
-  const out = { app: 'builder-city', version: 16, made: new Date().toISOString() };
+  const out = { app: 'builder-city', version: 17, made: new Date().toISOString() };
   for (const s of STORES) out[s] = await wait(idb.transaction(s).objectStore(s).getAll());
   backupFile = new File([JSON.stringify(out)], `builder-city-${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
   $('#backup').innerHTML = `<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
@@ -2084,7 +2088,7 @@ async function restore(file) {
     b = JSON.parse(await file.text());
     const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
     const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
-    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].includes(b.version)) throw 0;
+    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].includes(b.version)) throw 0;
     if (b.version === 1) Object.assign(b, starterTags());
     if (b.version < 4) b.workplaces = [];
     if (b.version < 6) b.couples = [];
@@ -2094,6 +2098,8 @@ async function restore(file) {
     if (!Array.isArray(b.crimes) || !b.crimes.every(c => typeof c?.personId === 'string' && okDate(c.date) && (!c.release || okDate(c.release)) && (!c.endDate || okDate(c.endDate)) && (!c.arrestedOn || okDate(c.arrestedOn)) && (!c.escapedOn || okDate(c.escapedOn)) && (c.bail == null || Number.isFinite(c.bail)) && (c.loot == null || Number.isFinite(c.loot)) && (!c.out || (Object.hasOwn(OUTS, c.out.how) && okDate(c.out.date) && (!c.out.real || Number.isFinite(c.out.real.amount)))) && (c.catches === undefined || (Array.isArray(c.catches) && c.catches.every(x => x && okDate(x.date)))))) throw 0;
     if (b.version < 12) b.funds = starterFunds();
     if (b.version < 13) b.relations = [];
+    if (b.version < 17) b.inspector = [];
+    if (!Array.isArray(b.inspector) || !b.inspector.every(x => okDate(x?.day) && typeof x.job?.t === 'string' && typeof x.job.k === 'string' && [x.streak, x.best, x.total, x.swaps].every(Number.isInteger) && (!x.last || okDate(x.last)) && Array.isArray(x.log) && x.log.every(l => okDate(l?.d) && typeof l.t === 'string'))) throw 0;
     if (b.version < 16) b.jobs = [];
     const okRanks = l => Array.isArray(l) && l.every(x => typeof x === 'string');
     if (!Array.isArray(b.jobs) || !b.jobs.every(x => okRanks(x?.ranks))) throw 0;
@@ -2112,7 +2118,7 @@ async function restore(file) {
     for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && [x.tagIds, x.workIds, x.vehicleIds, x.ownerIds, x.alsoFamilyIds].every(l => l === undefined || Array.isArray(l)) && (['photos', 'houses', 'couples', 'bonds', 'map'].includes(s) || typeof x.name === 'string'))) throw 0;
   } catch { toast("That isn't a Builder City backup."); return; }
   if (!await ask('Load this backup?', `It has ${count(b.people.length, 'citizen', 'citizens')}. It will replace everything in the app right now.`, 'Replace with backup', true)) return;
-  try { await commit(STORES.flatMap(s => b[s].map(x => ({ in: s, put: x }))), true); await moveWealth(); await moveWork(); await moveTree(); await moveCars(); await moveOwners(); toast('Backup loaded'); } catch (e) { console.error(e); toast("That didn't load. Nothing was changed."); }
+  try { await commit(STORES.flatMap(s => b[s].map(x => ({ in: s, put: x }))), true); await moveWealth(); await moveWork(); await moveTree(); await moveCars(); await moveOwners(); badge = null; toast('Backup loaded'); } catch (e) { console.error(e); toast("That didn't load. Nothing was changed."); }
   render();
 }
 
@@ -2175,7 +2181,7 @@ let trail = [], scrolls = {}, now = '';
 function swap(hash) { trail.pop(); if (location.hash === hash) render(); else location.replace(hash); }
 function goBack() { trail.length > 1 ? history.back() : location.replace('#/people'); }
 async function leaveForm() { if (form?.dirty && !await ask('Leave without saving?', 'Your changes on this page will be lost.', 'Leave', true)) return; form = null; goBack(); }
-const PARENT = { people: 'people', fast: 'people', day: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', phrases: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
+const PARENT = { people: 'people', inspector: 'people', fast: 'people', day: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', phrases: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
 /* ---------- the Gov lock: just for fun, it locks again each time the app is opened ---------- */
 // 1234 opens City Hall. 1988 opens both sides, and then a switch shows up to flip between them.
 const PIN = '1234', PIN2 = '1988', UNDER = 'The Black Alley';
@@ -2248,7 +2254,7 @@ let guest = null; try { guest = JSON.parse(localStorage.getItem('bc-visitor')); 
 const saveGuest = () => guest ? localStorage.setItem('bc-visitor', JSON.stringify(guest)) : localStorage.removeItem('bc-visitor');
 const visitor = () => { if (guest && !(Date.now() - guest.at < 864e5)) { guest = null; saveGuest(); } return guest; };
 const LOOK = new Set(['close-dlg', 'tree-tap', 'zoom', 'zoom-all', 'zoom-fam', 'forrent', 'use', 'back', 'filter', 'jump', 'jump-tag', 'prof', 'police-filter', 'told', 'side', 'lock-up', 'pin', 'fund-past', 'visit-off', 'visit-try', 'find-more', 'find-street']);
-const NOGO = ['new', 'edit', 'fast', 'streets', 'jobs', 'foods', 'relations', 'tags', 'birthdays', 'phrases', 'phototest', 'day'];
+const NOGO = ['new', 'edit', 'fast', 'inspector', 'streets', 'jobs', 'foods', 'relations', 'tags', 'birthdays', 'phrases', 'phototest', 'day'];
 function factsOf(p) {
   const f = famOf(p), h = houseOf(p), st = data.streets.get(h?.streetId)?.name, pets = f ? all('pets').filter(x => x.familyId === f.id) : [], cars = carsOf(p), m = Number(String(p.birthday || '').slice(0, 2));
   return [p.job && ['Works as: ' + jobTitle(p), x => jobTitle(x) === jobTitle(p)], p.food && ['Loves ' + p.food, x => x.food === p.food], p.age != null && ['Is ' + p.age + ' years old', x => x.age === p.age], st && ['Lives on ' + st, x => data.streets.get(houseOf(x)?.streetId)?.name === st],
@@ -2294,6 +2300,60 @@ async function fastSave() {
     ops.push({ in: 'people', put: p }); await commit(ops); bumpChanges();
     fast = { photo: null, familyId, homeId, todo: p.todo, added: [...fast.added, id], dupOk: '' }; toast(name + ' added'); render(); scrollTo(0, 0); $('#fpname').focus({ preventScroll: true });
   } catch (e) { console.error(e); bad("That didn't save. Your phone may be out of space."); } finally { busy = false; }
+}
+/* ---------- city inspector: one small job a day ---------- */
+// Jobs the app can see for itself tick off on their own. The rest are for the real city, so you tap Did it.
+const SEES = {
+  add: j => data.people.size > j.n, photo: j => !!data.people.get(j.id)?.thumb, home: j => !!data.people.get(j.id)?.homeType,
+  finish: j => { const p = data.people.get(j.id); return !!p && (!p.todo || missingOf(p).length < j.n); }
+};
+function inspectorJobs() {
+  const ps = all('people'), st = oneOf(all('streets').filter(x => onStreet(x.id).length)), w = oneOf(all('workplaces')), h = oneOf(all('houses')), p = oneOf(ps), q = oneOf(ps.filter(x => x !== p)), first = x => x.name;
+  const todo = oneOf(ps.filter(x => x.todo && missingOf(x).length)), bare = oneOf(ps.filter(x => !x.thumb)), lost = oneOf(ps.filter(x => !x.homeType)), home = h && (h.nick || houseName(h)), real = t => ({ k: 'real', t });
+  return {
+    app: [{ k: 'add', t: 'Add a new person to the city', n: ps.length, href: '#/fast', go: 'Add someone' },
+      todo && { k: 'finish', t: `Fill in something that's missing for ${first(todo)}`, id: todo.id, n: missingOf(todo).length, href: '#/edit/person/' + todo.id, go: 'Open their page' },
+      bare && { k: 'photo', t: `Take a photo of ${first(bare)}`, id: bare.id, href: '#/edit/person/' + bare.id, go: 'Open their page' },
+      lost && { k: 'home', t: `Find a home for ${first(lost)}`, id: lost.id, href: '#/edit/person/' + lost.id, go: 'Open their page' }].filter(Boolean),
+    real: [real('Find 5 loose pieces and put them where they belong'), real('Pick one building that needs fixing, and fix it'), real('Stand up anyone who fell over'), real('Dust one part of your city'), real('Build something tiny, smaller than your thumb'), real('Give one person a new hat or hairdo'), real('Add a plant or a tree somewhere empty'),
+      st && real(`Fix up one thing on ${st.name}`), st && real(`Add something small to the sidewalk on ${st.name}, like a bench or a mailbox`), st && real(`Make ${st.name} look busy: put 3 people on it`), st && real(`Check that every building on ${st.name} is in good shape`),
+      w && real(`Put something new inside ${w.name}`), w && real(`Give ${w.name} a customer`), w && real(`Make the front of ${w.name} look nicer`), h && real(`Add one thing to the yard at ${home}`), h && real(`Tidy up inside ${home}`),
+      p && real(`Move ${first(p)} somewhere you have never put them`), p && real(`Check that ${first(p)} still has all their parts`), q && real(`Set up a little scene with ${first(p)} and ${first(q)}`)].filter(Boolean)
+  };
+}
+// About 1 in 4 days asks for a new person, and 1 in 4 for something else in the app. The other half is for the real city.
+function pickJob(not) {
+  const { app, real } = inspectorJobs(), n = dice(4), xs = n === 0 ? [app[0]] : n === 1 && app.length > 1 ? app.slice(1) : real, ok = xs.filter(j => j.t !== not);
+  return oneOf(ok.length ? ok : [...app, ...real].filter(j => j.t !== not));
+}
+let badge = null; // today's inspector record, kept here so it can't be made twice while saving
+const keepBadge = x => { badge = x; return commit([{ in: 'inspector', put: x }]).catch(e => { console.error(e); toast("That didn't save. Try again."); }); };
+function inspector() {
+  const today = todayIso(), was = badge && (badge.day === today || !data.inspector.size) ? badge : data.inspector.get('me') || badge;
+  if (was?.day === today && (was.done || !was.job.id || data.people.has(was.job.id))) return badge = was;
+  const x = { streak: 0, best: 0, total: 0, last: '', log: [], ...was, id: 'me', name: 'City inspector', day: today, done: false, swaps: was?.day === today ? was.swaps : 3, job: pickJob(was?.job?.t) };
+  keepBadge(x); return x;
+}
+// A streak is still alive if the last job was done today or yesterday.
+const streakNow = x => x.last && daysApart(x.last, todayIso()) <= 1 ? x.streak : 0;
+function jobDone(x) {
+  const streak = streakNow(x) + 1, now = todayIso();
+  return keepBadge({ ...x, done: true, streak, best: Math.max(x.best, streak), total: x.total + 1, last: now, log: [...x.log, { d: now, t: x.job.t }].slice(-60), before: { streak: x.streak, best: x.best, last: x.last } });
+}
+function inspectorLook() { if (visitor()) return; const x = inspector(); if (!x.done && SEES[x.job.k]?.(x.job)) { jobDone(x); toast('Inspector job done! ' + count(badge.streak, 'day', 'days') + ' in a row'); } }
+const RANKS = [[100, 'City legend'], [50, 'Chief inspector'], [20, 'Senior inspector'], [5, 'Inspector'], [0, 'New inspector']], inspectorRank = n => RANKS.find(r => n >= r[0])[1];
+const HAT = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 32a16 16 0 0 1 32 0z" fill="#ffd23f"/><path d="M20 17a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v12h-8z" fill="#f2b705"/><rect x="4" y="31" width="40" height="6" rx="3" fill="#ffd23f"/></svg>';
+function inspectorCard() {
+  if (visitor()) return ''; const x = inspector(), n = streakNow(x);
+  return `<a class="daybtn insp ${x.done ? 'ok' : ''}" href="#/inspector">${HAT}<span><b>${esc(x.done ? 'Done for today!' : x.job.t)}</b><small>City inspector${n ? ', ' + count(n, 'day', 'days') + ' in a row' : ''}</small></span></a>`;
+}
+function inspectorPage() {
+  const x = inspector(), n = streakNow(x), today = todayIso(), days = new Set(x.log.map(l => l.d)), next = [...RANKS].reverse().find(r => r[0] > x.total), past = x.log.slice().reverse().slice(0, 15);
+  const week = Array.from({ length: 7 }, (_, i) => { const d = addTime(today, 0, i - 6), [y, m, dd] = d.split('-').map(Number); return `<div class="${days.has(d) ? 'yes' : ''} ${d === today ? 'now' : ''}"><small>${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(y, m - 1, dd).getDay()]}</small><b>${days.has(d) ? '✓' : dd}</b></div>`; }).join('');
+  return `<div class="look-insp font-bold" style="--sacc:#a8480f;--son:#ffffff"><div class="site-top">${SCENES.custom}<h1>City inspector</h1><p class="site-tag">One small job a day</p></div>
+    <div class="job ${x.done ? 'ok' : ''}"><small>${x.done ? "Today's job is done" : "Today's job"}</small><p>${esc(x.job.t)}</p>${x.done ? `<b>Nice work! Come back tomorrow for a new one.</b>${SEES[x.job.k] ? '' : '<button class="textbtn" data-act="job-oops">Oops, not done yet</button>'}` : SEES[x.job.k] ? `<a class="btn main wide" href="${x.job.href}">${x.job.go}</a><span class="muted">This ticks itself off when you do it.</span>` : '<button class="btn main wide" data-act="job-did">Did it!</button>'}${!x.done ? (x.swaps ? `<button class="btn wide" data-act="job-swap">Swap it (${x.swaps} left today)</button>` : '<span class="muted">No swaps left today.</span>') : ''}</div>
+    <div class="week">${week}</div><div class="tiles"><div><b>${n}</b><small>In a row</small></div><div><b>${x.best}</b><small>Best</small></div><div><b>${x.total}</b><small>All jobs</small></div></div>
+    <p style="text-align:center">You are ${/^[AEIOU]/.test(inspectorRank(x.total)) ? 'an' : 'a'} <b>${inspectorRank(x.total)}</b>.${next ? ` <span class="muted">${count(next[0] - x.total, 'more job', 'more jobs')} until ${next[1]}.</span>` : ''}</p>${past.length ? `<h2>Jobs you did</h2><div class="laws">${listOf(past.map(l => `<li><div class="row"><span><b>${esc(l.t)}</b><small>${esc(dateText(l.d))}</small></span></div></li>`))}</div>` : ''}</div>`;
 }
 /* ---------- search everything ---------- */
 const findOpen = new Set();
@@ -2388,6 +2448,7 @@ function render() {
   const gotN = guest?.hunt?.length ? `<a class="textbtn" href="#/more">Hunt ${guest.found.length}/${guest.hunt.length}</a>` : '';
   $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' + (data[PLURAL[b]]?.has(c) ? '<button class="textbtn" data-act="done">Done</button>' : '') : isTab ? '<span class="brand">Builder City</span>' + (!locked && ['gov', 'gangs'].includes(a) ? right(`<button class="textbtn" data-act="lock-up">Lock</button>${editBtn}`) : right(editBtn || gotN))
     : '<button class="textbtn" data-act="back">Back</button>' + right(editBtn);
+  inspectorLook();
   if (isForm) openForm(b, a === 'edit' ? c : null, new URLSearchParams(qs));
   else $('#main').innerHTML = locked ? lockPage() : Object.hasOwn(pages, a) ? pages[a](b) : missing();
   document.body.classList.toggle('under', !locked && (a === 'gov' ? side === 'under' : needsUnder(a, b) || ['gang', 'item'].includes(form?.kind) || (form?.kind === 'crime' && !form.found && (form.isNew ? !!form.rec.gangId : !!form.rec.secret))));
@@ -2522,6 +2583,9 @@ const acts = {
   },
   'visit-off'() { openDlg(`<h2>Turn off visitor mode</h2>${text('vpin', 'Password', '', 'autocapitalize="none"')}<p class="err" id="verr" role="alert"></p><button class="btn main wide" data-act="visit-try">Turn it off</button>`); },
   'visit-try'() { if (!guest) { closeDlg(); return render(); } if ($('#vpin').value.trim().toLowerCase() !== guest.pin.toLowerCase()) { $('#verr').textContent = "That's not it."; return; } guest = null; saveGuest(); unlocked = underOpen = false; side = 'city'; closeDlg(); toast('Welcome back!'); render(); },
+  async 'job-did'() { const x = inspector(); if (x.done || SEES[x.job.k]) return; await jobDone(x); bumpChanges(); toast(badge.streak > 1 ? badge.streak + ' days in a row!' : 'Job done!'); render(); },
+  async 'job-swap'() { const x = inspector(); if (x.done || !x.swaps) return; await keepBadge({ ...x, swaps: x.swaps - 1, job: pickJob(x.job.t) }); render(); },
+  async 'job-oops'() { const x = inspector(); if (!x.done || !x.before) return; const { before, ...y } = x; await keepBadge({ ...y, ...before, done: false, total: x.total - 1, log: x.log.slice(0, -1) }); render(); },
   'undo-gone': () => undoGone(),
   'fast-save': () => fastSave(),
   'find-more'(el) { findOpen.add(el.dataset.v); $('#results').innerHTML = findResults(); },
