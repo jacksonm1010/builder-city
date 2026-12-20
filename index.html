@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com">
 <title>Builder City</title>
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -217,6 +217,8 @@ button.box { width: 100%; font: inherit; } .box u { display: block; margin-top: 
 .jobs { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 8px; } .jobs li { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); } .jobs .what { flex: 1; min-width: 0; } .jobs .what b { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; } .jobs .what small { color: var(--muted); font-size: 14px; } .jobs .btn { flex: none; } .jobs .textbtn { flex: none; }
 .jobs.ends li { padding: 0; } .ends button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; } .ends button:disabled { opacity: 1; } .ends .tick { border-radius: 9px; border-color: var(--muted); } .ends [aria-checked=true] .tick { background: var(--sign); border-color: var(--sign); color: var(--sign-ink); }
 .tick { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid #cf6a1e; border-radius: 50%; font-weight: 700; } .jobs .yes { border-color: var(--link); background: var(--soft); } .jobs .yes .tick { background: var(--sign); border-color: var(--sign); color: var(--sign-ink); }
+.syncbig { min-height: 64px; font-size: 20px; } .syncmore { margin: 14px 0; } .syncmore summary { min-height: 44px; display: flex; align-items: center; color: var(--link); font-weight: 600; cursor: pointer; } .steps { padding-left: 22px; } .steps li { margin-bottom: 12px; line-height: 1.45; }
+#syncing { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 24px; background: #0009; } #syncing[hidden] { display: none; } #syncing div { width: 100%; max-width: 300px; padding: 26px 22px; border-radius: 18px; background: var(--card); color: var(--ink); text-align: center; } #syncing b { display: block; font-size: 18px; } #syncing p { margin: 8px 0 0; color: var(--muted); } #syncing i { display: block; width: 38px; height: 38px; margin: 0 auto 14px; border: 4px solid var(--line); border-top-color: var(--link); border-radius: 50%; animation: turn 1s linear infinite; } @keyframes turn { to { transform: rotate(360deg); } }
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 14px; } .week div { padding: 7px 0 8px; text-align: center; border: 1px solid var(--line); border-radius: 10px; background: var(--card); } .week small { display: block; color: var(--muted); font-size: 12px; } .week b { font-size: 17px; } .week .yes { background: var(--sign); border-color: var(--sign); color: var(--sign-ink); } .week .yes small { color: inherit; } .week .now { outline: 2px solid #cf6a1e; outline-offset: 1px; }
 .hush { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: linear-gradient(#2b1440, #1a0c28); color: #f1e5ff; border: 1px solid #5b3480; } .hush h2 { margin: 0 0 6px; color: #cfa4ff; } .hush p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; } .hush p + p { margin-top: 8px; padding-top: 8px; border-top: 1px solid #4a2a69; }
 .govcard.laws { background: linear-gradient(#3d2512, #7a4e27); } .govcard.awards { background: linear-gradient(#5c3a00, #b07a10); }
@@ -338,9 +340,9 @@ function starterTags() {
 }
 const wait = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function openDb() {
-  const r = indexedDB.open('builder-city', 13);
+  const r = indexedDB.open('builder-city', 14);
   r.onupgradeneeded = e => {
-    STORES.forEach(s => r.result.objectStoreNames.contains(s) || r.result.createObjectStore(s, { keyPath: 'id' }));
+    [...STORES, 'sync'].forEach(s => r.result.objectStoreNames.contains(s) || r.result.createObjectStore(s, { keyPath: 'id' }));
     if (e.oldVersion < 2) for (const [k, xs] of Object.entries(starterTags())) xs.forEach(x => r.transaction.objectStore(k).put(x));
     if (e.oldVersion < 10) { starterLaws().forEach(x => r.transaction.objectStore('laws').put(x)); starterAwards().forEach(x => r.transaction.objectStore('awards').put(x)); }
     if (e.oldVersion < 8) starterFunds().forEach(x => r.transaction.objectStore('funds').put(x));
@@ -348,16 +350,20 @@ async function openDb() {
   };
   idb = await wait(r);
   idb.onversionchange = () => idb.close();
-  await loadAll();
+  await loadAll(); await loadSync();
 }
 async function loadAll() {
   for (const k of KINDS) data[k] = new Map((await wait(idb.transaction(k).objectStore(k).getAll())).map(x => [x.id, x]));
   syncBonds();
 }
 // Saves a group of changes together: either all of them save, or none do.
-function commit(ops, wipe) {
+// `keep` is only used by sync: what it wants to remember. Any other save gets marked as a change to send.
+function commit(ops, wipe, keep) {
+  const marks = [];
+  if (!keep && syncOn()) { sy.n++; const at = Date.now(); for (const o of ops) if (o.in !== 'inspector') { const id = o.put ? o.put.id : o.del, k = o.in + '/' + id; sy.dirty.set(k, at); marks.push({ put: { id: 'd/' + k, at } }); if (o.in === 'photos' && sy.need.delete(id)) marks.push({ del: 'n/' + id }); } }
   return new Promise((ok, no) => {
-    const tx = idb.transaction(STORES, 'readwrite');
+    const tx = idb.transaction([...STORES, 'sync'], 'readwrite'), side = tx.objectStore('sync');
+    for (const o of keep || marks) o.put ? side.put(o.put) : side.delete(o.del);
     if (wipe) STORES.forEach(s => tx.objectStore(s).clear());
     for (const o of ops) o.put ? tx.objectStore(o.in).put(o.put) : tx.objectStore(o.in).delete(o.del);
     tx.oncomplete = () => {
@@ -493,7 +499,7 @@ function notices() {
   return h;
 }
 const pages = {
-  people: () => (visitor() ? '' : notices()) + pageTop('People', '#/new/person', 'Add person') + '<a class="btn wide" style="margin:0 0 12px" href="#/fast">Speed adding</a>' + inspectorCard() + (visitor() || !data.people.size ? '' : `<button class="daybtn" data-act="day"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="10" fill="#ffd84d"/><path d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4" stroke="#ffd84d" stroke-width="3.500" stroke-linecap="round"/></svg><span><b>Pass a day</b><small>See what your citizens get up to</small></span></button>`) +
+  people: () => (visitor() ? '' : notices()) + pageTop('People', '#/new/person', 'Add person') + '<a class="btn wide" style="margin:0 0 12px" href="#/fast">Speed adding</a>' + syncCard() + inspectorCard() + (visitor() || !data.people.size ? '' : `<button class="daybtn" data-act="day"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="10" fill="#ffd84d"/><path d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4" stroke="#ffd84d" stroke-width="3.500" stroke-linecap="round"/></svg><span><b>Pass a day</b><small>See what your citizens get up to</small></span></button>`) +
     `<input class="search" type="search" id="q" placeholder="Name, tag, family, job, street..." aria-label="Search people" value="${esc(ui.q)}" autocomplete="off">
      <div class="chips">${Object.entries(FILTERS).filter(([k]) => k !== 'todo' || !visitor()).map(([k, f]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${ui.filter === k}">${f[0]}${k === 'todo' ? (n => n ? ` (${n})` : '')(all('people').filter(f[1]).length) : ''}</button>`).join('')}</div>
      <select class="search" id="tagpick" aria-label="Show people with a tag" style="margin-bottom:12px"><option value="">Any tag</option>${groups().map(g => `<optgroup label="${esc(g.name)}">${options(tagsIn(g.id), t => t.name, ui.tag)}</optgroup>`).join('')}</select>
@@ -594,6 +600,7 @@ const pages = {
   day: () => dayPage(),
   fast: () => fastPage(),
   inspector: () => inspectorPage(),
+  sync: () => syncPage(),
   find: () => findPage(),
   birthdays() {
     const ps = people().filter(p => bdayText(p.birthday)), none = data.people.size - ps.length, soon = ps.filter(p => daysTill(p.birthday) <= 30).sort((a, b) => daysTill(a.birthday) - daysTill(b.birthday) || byName(a, b));
@@ -619,8 +626,9 @@ const pages = {
       ${['people', 'families', 'houses', 'vehicles', 'streets', 'workplaces'].every(k => !data[k].size) ? `<h2>Just want to try it?</h2><p>This adds some made-up people to play with. You can clear them later.</p><button class="btn" data-act="add-samples">Add pretend citizens</button>` : ''}
       ${samples ? `<h2>Pretend citizens</h2><p>This clears the made-up people and keeps anything you added or changed.</p><button class="btn" data-act="clear-samples">Clear the pretend citizens</button>` : ''}
       <h2>Customize your city</h2>${listOf([['tags', data.tags.size, 'Tags', 'Hair colour, age and your own'], ['streets', data.streets.size, 'Streets', 'Add, rename or delete streets'], ['jobs', jobList().length, 'Jobs', 'Fix or rename jobs for everyone'], ['foods', data.foods.size, 'Favourite foods', 'What the Random button can pick'], ['relations', Object.values(BONDS).filter(b => !b[3]).length, 'Relationships', 'Friend, rival, boss and your own'], ['phrases', people().filter(p => p.phrase).length, 'Catchphrases', 'What everyone always says'], ['birthdays', people().filter(p => bdayText(p.birthday)).length, 'Birthdays', 'Who has a birthday coming up']].map(([k, n, l, t]) => `<li><a class="row" href="#/${k}"><span class="plate none">${n}</span><span><b>${l}</b><small>${t}</small></span></a></li>`))}
+      <h2>Sync</h2><p>Share one city with your friends, so nobody has to text files.</p><a class="btn" href="#/sync">${syncOn() ? 'Open Sync' : 'Set up Sync'}</a>
       <h2>Visitor mode</h2><p>Let a friend explore your city without changing anything. It can come with a hunt.</p><button class="btn" data-act="visit-on">Turn on visitor mode</button>
-      <h2>Backup</h2><p>Your city is only saved on this device. A backup is one file with everything in it, photos too. Keep it somewhere safe, like iCloud Drive.</p>
+      <h2>Backup</h2><p>${syncOn() ? 'Your city is shared, but a backup is still a good idea.' : 'Your city is only saved on this device.'} A backup is one file with everything in it, photos too. Keep it somewhere safe, like iCloud Drive.</p>
       <p class="muted">Last backup: ${last ? esc(new Date(last).toLocaleDateString(undefined, { dateStyle: 'long' })) : 'never'}</p>
       <div id="backup"><button class="btn main" data-act="backup">Make a backup</button></div>
       <p style="margin-top:12px"><label class="btn filebtn">Load a backup<input type="file" id="restore" accept=".json,application/json"></label></p>
@@ -2073,7 +2081,7 @@ async function makeBackup() {
   const out = { app: 'builder-city', version: 18, made: new Date().toISOString() };
   for (const s of STORES) out[s] = await wait(idb.transaction(s).objectStore(s).getAll());
   backupFile = new File([JSON.stringify(out)], `builder-city-${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
-  $('#backup').innerHTML = `<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
+  $('#backup').innerHTML = `${sy.need.size ? '<p class="err">Some big photos are still coming in from Sync, so they aren\'t in this backup.</p>' : ''}<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
 }
 async function saveBackup() {
   if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare?.({ files: [backupFile] })) {
@@ -2085,44 +2093,346 @@ async function saveBackup() {
   localStorage.setItem('bc-backup', new Date().toISOString()); localStorage.setItem('bc-changes', 0);
   toast('Backup made'); render();
 }
+// Throws if anything in the city looks wrong. Fills in lists that older backups don't have.
+function checkBackup(b) {
+  const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
+  const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
+  if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].includes(b.version)) throw 0;
+  if (b.version === 1) Object.assign(b, starterTags());
+  if (b.version < 4) b.workplaces = [];
+  if (b.version < 6) b.couples = [];
+  if (b.version < 8) b.foods = starterFoods();
+  if (b.version < 10) { b.bonds = []; b.pets = []; }
+  if (b.version < 11) { b.crimes = []; b.gangs = []; }
+  if (!Array.isArray(b.crimes) || !b.crimes.every(c => typeof c?.personId === 'string' && okDate(c.date) && (!c.release || okDate(c.release)) && (!c.endDate || okDate(c.endDate)) && (!c.arrestedOn || okDate(c.arrestedOn)) && (!c.escapedOn || okDate(c.escapedOn)) && (c.bail == null || Number.isFinite(c.bail)) && (c.loot == null || Number.isFinite(c.loot)) && (!c.out || (Object.hasOwn(OUTS, c.out.how) && okDate(c.out.date) && (!c.out.real || Number.isFinite(c.out.real.amount)))) && (c.catches === undefined || (Array.isArray(c.catches) && c.catches.every(x => x && okDate(x.date)))))) throw 0;
+  if (b.version < 12) b.funds = starterFunds();
+  if (b.version < 13) b.relations = [];
+  if (b.version < 17) b.inspector = [];
+  if (!Array.isArray(b.inspector) || !b.inspector.every(x => okDate(x?.day) && (x.list === undefined || (Array.isArray(x.list) && x.list.every(j => typeof j?.t === 'string' && typeof j.k === 'string') && ['people', 'families', 'places'].every(k => Array.isArray(x.had?.[k])))) && (x.closed === undefined || (Array.isArray(x.closed) && x.closed.every(k => typeof k === 'string'))) && [x.streak, x.best, x.total].every(Number.isInteger) && (!x.last || okDate(x.last)) && Array.isArray(x.log) && x.log.every(l => okDate(l?.d) && typeof l.t === 'string'))) throw 0;
+  if (b.version < 16) b.jobs = [];
+  const okRanks = l => Array.isArray(l) && l.every(x => typeof x === 'string');
+  if (!Array.isArray(b.jobs) || !b.jobs.every(x => okRanks(x?.ranks))) throw 0;
+  if (!b.people.every(p => (p.pastJobs === undefined || (Array.isArray(p.pastJobs) && p.pastJobs.every(x => typeof x?.title === 'string' && okDate(x.date)))) && (p.secrets === undefined || (Array.isArray(p.secrets) && p.secrets.every(x => typeof x?.text === 'string'))))) throw 0;
+  if (b.version < 15) b.map = [];
+  if (b.version < 14) { b.laws = starterLaws(); b.awards = starterAwards(); b.items = []; }
+  const okWho = w => w === undefined || (['people', 'families'].includes(w?.in) && typeof w.id === 'string');
+  if (!Array.isArray(b.laws) || !b.laws.every(x => Number.isFinite(x?.fine))) throw 0;
+  if (!Array.isArray(b.awards) || !b.awards.every(x => x?.type === 'kind' || (x?.type === 'given' && typeof x.personId === 'string' && okDate(x.date)))) throw 0;
+  if (!Array.isArray(b.items) || !b.items.every(x => Number.isFinite(x?.price) && (!x.sold || (Number.isFinite(x.sold.price) && okDate(x.sold.date) && typeof x.sold.name === 'string' && okWho(x.sold.from))))) throw 0;
+  if (!Array.isArray(b.relations) || !b.relations.every(x => typeof x?.name === 'string' && typeof x.back === 'string' && Object.hasOwn(GROUPS, x.group))) throw 0;
+  if (!Array.isArray(b.funds) || !b.funds.every(x => ['bail', 'add', 'job', 'pay', 'fine'].includes(x?.type) && Number.isFinite(x.amount) && (x.type !== 'fine' || (typeof x.who === 'string' && okWho(x.from))) && (x.type === 'job' || okDate(x.date)) && (x.type !== 'pay' || (['people', 'families'].includes(x.to?.in) && typeof x.to.id === 'string' && typeof x.to.name === 'string')))) throw 0;
+  if (!Array.isArray(b.gangs) || !b.gangs.every(g => Array.isArray(g?.memberIds) && (g.ranks === undefined || okRanks(g.ranks)) && (g.memberRanks === undefined || (g.memberRanks && typeof g.memberRanks === 'object' && okRanks(Object.values(g.memberRanks)))) && (g.stash === undefined || Number.isFinite(g.stash)) && (g.coverIds === undefined || Array.isArray(g.coverIds)) && (g.blown === undefined || (Array.isArray(g.blown) && g.blown.every(x => typeof x?.name === 'string' && okDate(x.date)))))) throw 0;
+  if (!Array.isArray(b.bonds) || !b.bonds.every(x => typeof x?.a === 'string' && typeof x.b === 'string' && (Object.hasOwn(BASE_BONDS, x.kind) || b.relations.some(r => r.id === x.kind)))) throw 0;
+  if (!Array.isArray(b.couples) || !b.couples.every(c => [c?.who, c?.kids].every(l => Array.isArray(l) && l.every(x => typeof x === 'string')) && c.who.length <= 2)) throw 0;
+  for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && [x.tagIds, x.workIds, x.vehicleIds, x.ownerIds, x.alsoFamilyIds].every(l => l === undefined || Array.isArray(l)) && (['photos', 'houses', 'couples', 'bonds', 'map'].includes(s) || typeof x.name === 'string'))) throw 0;
+}
 async function restore(file) {
   let b;
   try {
     b = JSON.parse(await file.text());
-    const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
-    const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
-    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].includes(b.version)) throw 0;
-    if (b.version === 1) Object.assign(b, starterTags());
-    if (b.version < 4) b.workplaces = [];
-    if (b.version < 6) b.couples = [];
-    if (b.version < 8) b.foods = starterFoods();
-    if (b.version < 10) { b.bonds = []; b.pets = []; }
-    if (b.version < 11) { b.crimes = []; b.gangs = []; }
-    if (!Array.isArray(b.crimes) || !b.crimes.every(c => typeof c?.personId === 'string' && okDate(c.date) && (!c.release || okDate(c.release)) && (!c.endDate || okDate(c.endDate)) && (!c.arrestedOn || okDate(c.arrestedOn)) && (!c.escapedOn || okDate(c.escapedOn)) && (c.bail == null || Number.isFinite(c.bail)) && (c.loot == null || Number.isFinite(c.loot)) && (!c.out || (Object.hasOwn(OUTS, c.out.how) && okDate(c.out.date) && (!c.out.real || Number.isFinite(c.out.real.amount)))) && (c.catches === undefined || (Array.isArray(c.catches) && c.catches.every(x => x && okDate(x.date)))))) throw 0;
-    if (b.version < 12) b.funds = starterFunds();
-    if (b.version < 13) b.relations = [];
-    if (b.version < 17) b.inspector = [];
-    if (!Array.isArray(b.inspector) || !b.inspector.every(x => okDate(x?.day) && (x.list === undefined || (Array.isArray(x.list) && x.list.every(j => typeof j?.t === 'string' && typeof j.k === 'string') && ['people', 'families', 'places'].every(k => Array.isArray(x.had?.[k])))) && (x.closed === undefined || (Array.isArray(x.closed) && x.closed.every(k => typeof k === 'string'))) && [x.streak, x.best, x.total].every(Number.isInteger) && (!x.last || okDate(x.last)) && Array.isArray(x.log) && x.log.every(l => okDate(l?.d) && typeof l.t === 'string'))) throw 0;
-    if (b.version < 16) b.jobs = [];
-    const okRanks = l => Array.isArray(l) && l.every(x => typeof x === 'string');
-    if (!Array.isArray(b.jobs) || !b.jobs.every(x => okRanks(x?.ranks))) throw 0;
-    if (!b.people.every(p => (p.pastJobs === undefined || (Array.isArray(p.pastJobs) && p.pastJobs.every(x => typeof x?.title === 'string' && okDate(x.date)))) && (p.secrets === undefined || (Array.isArray(p.secrets) && p.secrets.every(x => typeof x?.text === 'string'))))) throw 0;
-    if (b.version < 15) b.map = [];
-    if (b.version < 14) { b.laws = starterLaws(); b.awards = starterAwards(); b.items = []; }
-    const okWho = w => w === undefined || (['people', 'families'].includes(w?.in) && typeof w.id === 'string');
-    if (!Array.isArray(b.laws) || !b.laws.every(x => Number.isFinite(x?.fine))) throw 0;
-    if (!Array.isArray(b.awards) || !b.awards.every(x => x?.type === 'kind' || (x?.type === 'given' && typeof x.personId === 'string' && okDate(x.date)))) throw 0;
-    if (!Array.isArray(b.items) || !b.items.every(x => Number.isFinite(x?.price) && (!x.sold || (Number.isFinite(x.sold.price) && okDate(x.sold.date) && typeof x.sold.name === 'string' && okWho(x.sold.from))))) throw 0;
-    if (!Array.isArray(b.relations) || !b.relations.every(x => typeof x?.name === 'string' && typeof x.back === 'string' && Object.hasOwn(GROUPS, x.group))) throw 0;
-    if (!Array.isArray(b.funds) || !b.funds.every(x => ['bail', 'add', 'job', 'pay', 'fine'].includes(x?.type) && Number.isFinite(x.amount) && (x.type !== 'fine' || (typeof x.who === 'string' && okWho(x.from))) && (x.type === 'job' || okDate(x.date)) && (x.type !== 'pay' || (['people', 'families'].includes(x.to?.in) && typeof x.to.id === 'string' && typeof x.to.name === 'string')))) throw 0;
-    if (!Array.isArray(b.gangs) || !b.gangs.every(g => Array.isArray(g?.memberIds) && (g.ranks === undefined || okRanks(g.ranks)) && (g.memberRanks === undefined || (g.memberRanks && typeof g.memberRanks === 'object' && okRanks(Object.values(g.memberRanks)))) && (g.stash === undefined || Number.isFinite(g.stash)) && (g.coverIds === undefined || Array.isArray(g.coverIds)) && (g.blown === undefined || (Array.isArray(g.blown) && g.blown.every(x => typeof x?.name === 'string' && okDate(x.date)))))) throw 0;
-    if (!Array.isArray(b.bonds) || !b.bonds.every(x => typeof x?.a === 'string' && typeof x.b === 'string' && (Object.hasOwn(BASE_BONDS, x.kind) || b.relations.some(r => r.id === x.kind)))) throw 0;
-    if (!Array.isArray(b.couples) || !b.couples.every(c => [c?.who, c?.kids].every(l => Array.isArray(l) && l.every(x => typeof x === 'string')) && c.who.length <= 2)) throw 0;
-    for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && [x.tagIds, x.workIds, x.vehicleIds, x.ownerIds, x.alsoFamilyIds].every(l => l === undefined || Array.isArray(l)) && (['photos', 'houses', 'couples', 'bonds', 'map'].includes(s) || typeof x.name === 'string'))) throw 0;
+    checkBackup(b);
   } catch { toast("That isn't a Builder City backup."); return; }
-  if (!await ask('Load this backup?', `It has ${count(b.people.length, 'citizen', 'citizens')}. It will replace everything in the app right now.`, 'Replace with backup', true)) return;
-  try { await commit(STORES.flatMap(s => b[s].map(x => ({ in: s, put: x }))), true); await moveWealth(); await moveWork(); await moveTree(); await moveCars(); await moveOwners(); badge = null; toast('Backup loaded'); } catch (e) { console.error(e); toast("That didn't load. Nothing was changed."); }
+  if (!await ask('Load this backup?', `It has ${count(b.people.length, 'citizen', 'citizens')}. It will replace everything in the app right now.${link ? ' It also stops syncing on this phone, so it can\'t mix up your friends\' city. You can connect again after.' : ''}`, 'Replace with backup', true)) return;
+  try { if (link) await unlink(); await commit(STORES.flatMap(s => b[s].map(x => ({ in: s, put: x }))), true); await moveWealth(); await moveWork(); await moveTree(); await moveCars(); await moveOwners(); badge = null; toast('Backup loaded'); } catch (e) { console.error(e); toast("That didn't load. Nothing was changed."); }
   render();
+}
+
+/* ---------- sync: a few phones, one city ---------- */
+// The shared city lives in a private GitHub folder: city.json holds every record, img/ holds every picture once.
+// Each phone remembers the city as it was at its last sync (the base). Comparing base, this phone and the shared
+// city shows who changed what, so both people's work is kept. If both changed the same box, the newest change wins.
+const SHARED = KINDS.filter(k => k !== 'inspector'), CITY_V = 18, HOME_REPO = 'jacksonm1010/builder-city-shared';
+let link = null; try { link = JSON.parse(localStorage.getItem('bc-sync')); } catch {}
+const sy = { base: null, dirty: new Map(), need: new Map(), n: 0, busy: false, far: null, log: null, pics: false, err: '' };
+const syncOn = () => !!(link && sy.base);
+class Say extends Error {}
+const nap = ms => new Promise(r => setTimeout(r, ms));
+async function loadSync() {
+  for (const r of await wait(idb.transaction('sync').objectStore('sync').getAll()))
+    if (r.id === 'base') sy.base = r; else if (r.id.startsWith('d/')) sy.dirty.set(r.id.slice(2), r.at); else if (r.id.startsWith('n/')) sy.need.set(r.id.slice(2), r.row);
+}
+// Same thing, same text, no matter what order the boxes were filled in.
+const canon = x => Array.isArray(x) ? '[' + x.map(v => canon(v === undefined ? null : v)).join(',') + ']' : x && typeof x === 'object' ? '{' + Object.keys(x).filter(k => x[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(x[k])).join(',') + '}' : JSON.stringify(x);
+const alike = (a, b) => a === b || (a !== undefined && b !== undefined && canon(a) === canon(b));
+const PICTURE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/;
+async function shaOf(text) { const b = new TextEncoder().encode(`blob ${text.length}\0${text}`); return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', b)), x => x.toString(16).padStart(2, '0')).join(''); }
+const shas = new Map(); // small pictures only, so they aren't worked out again every time
+// A record with its pictures swapped for short names. `pics` collects where to find each picture.
+async function slimmed(rec, pics, where) {
+  const out = {};
+  for (const [k, v] of Object.entries(rec)) {
+    const m = typeof v === 'string' && v.startsWith('data:image/') && v.match(PICTURE);
+    if (!m) { if (v !== undefined) out[k] = v; continue; }
+    const sha = shas.get(v) || await shaOf(m[2]); if (k === 'thumb') shas.set(v, sha);
+    out[k] = { $img: sha, t: m[1] }; pics.set(sha, where || v);
+  }
+  return out;
+}
+const picsIn = row => Object.values(row).filter(v => v && typeof v === 'object' && v.$img);
+// Everything on this phone. Big photos are only opened if they changed, or when `every` is asked for.
+async function myRows(every) {
+  const rows = {}, pics = new Map();
+  for (const k of SHARED) for (const x of data[k].values()) rows[k + '/' + x.id] = await slimmed(x, pics);
+  const old = sy.base?.city.rows || {};
+  if (!every) for (const k in old) if (k.startsWith('photos/') && !sy.dirty.has(k)) rows[k] = old[k];
+  const ids = every ? await wait(idb.transaction('photos').objectStore('photos').getAllKeys()) : [...sy.dirty.keys()].filter(k => k.startsWith('photos/')).map(k => k.slice(7));
+  let n = 0;
+  for (const id of ids) { if (every && ids.length > 20) working(`Looking at photo ${++n} of ${ids.length}`); const p = await getPhoto(id); if (p) rows['photos/' + id] = await slimmed(p, pics, { photo: id }); }
+  if (every) for (const [id, row] of sy.need) rows['photos/' + id] = row;
+  return { rows, pics };
+}
+function blendList(b, m, t) {
+  const has = xs => { const s = new Set(xs.map(canon)); return x => s.has(canon(x)); }, inB = has(b), inM = has(m), inT = has(t);
+  return [...m.filter(x => inT(x) || !inB(x)), ...t.filter(x => !inM(x) && !inB(x))];
+}
+// Two people changed the same record: keep both people's boxes, and the newest one where they clash.
+function blend(b, m, t, mineNewer, picNewer) {
+  const out = {}, plain = x => x && typeof x === 'object' && !Array.isArray(x) && !x.$img, newer = mineNewer ? m : t;
+  for (const k of new Set([...Object.keys(b), ...Object.keys(m), ...Object.keys(t)])) {
+    const mc = !alike(b[k], m[k]), tc = !alike(b[k], t[k]);
+    const v = !mc ? t[k] : !tc ? m[k] : k === 'thumb' ? (m[k] && t[k] ? (picNewer ? m : t)[k] : m[k] || t[k]) : Array.isArray(m[k]) && Array.isArray(t[k]) ? blendList(Array.isArray(b[k]) ? b[k] : [], m[k], t[k]) : plain(m[k]) && plain(t[k]) ? blend(plain(b[k]) ? b[k] : {}, m[k], t[k], mineNewer) : newer[k];
+    if (v !== undefined) out[k] = v;
+  }
+  if (['homeType', 'homeId'].some(k => !alike(b[k], m[k])) && ['homeType', 'homeId'].some(k => !alike(b[k], t[k]))) for (const k of ['homeType', 'homeId']) if (newer[k] === undefined) delete out[k]; else out[k] = newer[k];
+  return out;
+}
+const BLENDS = ['people', 'families', 'houses', 'vehicles', 'workplaces', 'gangs', 'couples', 'pets'];
+function merge3(base, mine, theirs, myAt, theirAt, whole) {
+  const rows = {}, at = {}, gone = [], now = Date.now(), my = k => myAt.get(k) || now, their = k => theirAt[k] || 0, changed = { mine: [], theirs: [] };
+  for (const key of new Set([...Object.keys(base), ...Object.keys(mine), ...Object.keys(theirs)])) {
+    const b = base[key], m = mine[key], t = theirs[key], mc = !alike(b, m), tc = !alike(b, t), kind = key.split('/')[0], newer = my(key) >= their(key);
+    if (mc) changed.mine.push(key); if (tc) changed.theirs.push(key);
+    let r, when = their(key);
+    if (!mc) r = t; else if (!tc || alike(m, t)) { r = m; when = my(key); } else if (!m) r = t; else if (!t) { r = m; when = my(key); }
+    else { r = !whole && BLENDS.includes(kind) ? blend(b || {}, m, t, newer, my('photos/' + m.id) >= their('photos/' + m.id)) : newer ? m : t; when = Math.max(my(key), their(key)); }
+    if (r) { rows[key] = r; at[key] = when; } else if (b) gone.push([key, !m ? 'theirs' : 'mine']);
+  }
+  // Someone deleted a thing while someone else just started using it: then it stays.
+  for (const [key, other] of gone) {
+    if (key.startsWith('photos/')) continue;
+    const id = `"${key.split('/')[1]}"`, from = other === 'mine' ? mine : theirs;
+    if (changed[other].some(k => from[k] && canon(from[k]).includes(id) && !(base[k] && canon(base[k]).includes(id)))) for (const k of [key, 'photos/' + key.split('/')[1]]) if (base[k] && !rows[k]) { rows[k] = base[k]; at[k] = now; }
+  }
+  return { rows, at };
+}
+// Turns the rows into a pretend backup and runs the same checks a real backup gets.
+function checkRows(rows) {
+  const b = { app: 'builder-city', version: CITY_V, inspector: [] }; for (const s of STORES) b[s] = [];
+  for (const [key, row] of Object.entries(rows)) {
+    const [k, id, more] = key.split('/'); if (more !== undefined || ![...SHARED, 'photos'].includes(k) || row?.id !== id) throw Error('row ' + key);
+    const x = { ...row };
+    for (const [f, v] of Object.entries(row)) if (v && typeof v === 'object' && v.$img) { if (!/^[0-9a-f]{40}$/.test(v.$img) || !['jpeg', 'png', 'webp'].includes(v.t)) throw Error('picture ' + key); x[f] = 'data:image/jpeg;base64,'; }
+    b[k].push(x);
+  }
+  checkBackup(b);
+}
+const fine = rows => { try { checkRows(rows); return true; } catch (e) { console.error(e); return false; } };
+
+/* talking to GitHub */
+async function gh(path, { method = 'GET', body, raw, soft = [] } = {}) {
+  for (let n = 0; ; n++) {
+    let r;
+    try {
+      r = await fetch('https://api.github.com/repos/' + link.repo + path, { method, cache: 'no-store', referrerPolicy: 'no-referrer', body: body && JSON.stringify(body), headers: { Authorization: 'Bearer ' + link.key, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) } });
+      if (r.ok) return raw ? await r.text() : await r.json();
+    } catch (e) { if (n < 2 && navigator.onLine !== false && method === 'GET') { await nap(800); continue; } throw new Say("It couldn't reach the internet. Nothing is lost. Try again when you have internet."); }
+    if (soft.includes(r.status)) return { status: r.status };
+    const secs = Number(r.headers.get('retry-after')) || (r.headers.get('x-ratelimit-remaining') === '0' ? Math.max(1, Number(r.headers.get('x-ratelimit-reset')) - Date.now() / 1000) : 0);
+    if (r.status === 429 || (r.status === 403 && secs)) { if (secs <= 70 && n < 4) { await nap((secs || 10) * 1000); continue; } throw new Say(`GitHub needs a short break. Try again in about ${Math.ceil((secs || 60) / 60)} minutes.`); }
+    if (r.status >= 500 && n < 3) { await nap(1000 * (n + 1)); continue; }
+    if (r.status === 401) throw new Say("The key doesn't work. It may be old, turned off, or copied wrong.");
+    if (r.status === 403) throw new Say('This key can look, but it can\'t change the city. When you make the key, Contents has to say "Read and write".');
+    if (r.status === 404) throw new Say("The key can't find the folder. Check that the folder exists and that the key was made for it.");
+    throw new Say(`GitHub said no (${r.status}). Try again in a minute.`);
+  }
+}
+async function pull() {
+  const ref = await gh('/git/ref/heads/' + encodeURIComponent(link.branch), { soft: [404, 409] }); if (!ref.object) return { head: '' };
+  const head = ref.object.sha; if (sy.base?.head === head) return { head, tree: sy.base.tree, city: sy.base.city };
+  const tree = (await gh('/git/commits/' + head)).tree.sha, root = (await gh('/git/trees/' + tree)).tree, f = root.find(x => x.path === 'city.json');
+  if (!f) return { head, tree };
+  let city; try { city = JSON.parse(await gh('/git/blobs/' + f.sha, { raw: true })); } catch (e) { if (e instanceof Say) throw e; throw new Say("The shared city couldn't be read. Nothing on this phone was changed."); }
+  if (city.v > CITY_V) throw new Say('One of your friends has a newer version of the app. Close this app all the way, open it again, and then sync.');
+  if (city.app !== 'builder-city' || !city.rows || !city.at || !fine(city.rows)) throw new Say("Something in the shared city looks broken. Nothing on this phone was changed.");
+  return { head, tree, city };
+}
+const cityText = c => { const lines = o => Object.keys(o).sort().map(k => JSON.stringify(k) + ':' + canon(o[k])).join(',\n'); return `{"app":"builder-city","v":${CITY_V},"rows":{\n${lines(c.rows)}\n},"at":{\n${lines(c.at)}\n}}\n`; };
+// Sends the city. Pictures go first in small piles, so if it stops halfway the next try picks up where it left off.
+// Gives back false if a friend synced at the same moment, and then it all gets compared again.
+async function push(far, city, pics, words) {
+  let { head, tree } = far;
+  if (!head) { await gh('/contents/README.md', { method: 'PUT', body: { message: 'Builder City', content: btoa('This folder is filled in by the Builder City app. Please do not change it by hand.\n') } }); return false; }
+  const known = new Set(Object.values(far.city?.rows || {}).flatMap(picsIn).map(x => x.$img)), want = new Set(Object.values(city.rows).flatMap(picsIn).map(x => x.$img).filter(s => !known.has(s)));
+  if (want.size) { const img = (await gh('/git/trees/' + tree)).tree.find(x => x.path === 'img'); if (img) for (const x of (await gh('/git/trees/' + img.sha)).tree) want.delete(x.path); }
+  const total = want.size; let sent = 0, pile = [], size = 0;
+  const send = async message => {
+    const t = await gh('/git/trees', { method: 'POST', body: { base_tree: tree, tree: pile } }), c = await gh('/git/commits', { method: 'POST', body: { message, tree: t.sha, parents: [head] } });
+    const r = await gh('/git/refs/heads/' + encodeURIComponent(link.branch), { method: 'PATCH', body: { sha: c.sha, force: false }, soft: [409, 422] }); if (!r.object) return false;
+    head = c.sha; tree = t.sha; pile = []; size = 0; return true;
+  };
+  for (const sha of want) {
+    const at = pics.get(sha); if (!at) throw new Say('A photo is missing on this phone. Let all the photos finish coming in, then sync again.');
+    const full = typeof at === 'string' ? at : (await getPhoto(at.photo))?.full, m = full?.match(PICTURE); if (!m) return false;
+    if (await shaOf(m[2]) !== sha) return false; // it changed a moment ago
+    pile.push({ path: 'img/' + sha, mode: '100644', type: 'blob', content: m[2] }); size += m[2].length; sent++;
+    if (total > 8) working(`Sending photo ${sent} of ${total}`);
+    if (size > 3e6 && sent < total && !await send(link.name + ': photos')) return false;
+  }
+  pile.push({ path: 'city.json', mode: '100644', type: 'blob', content: cityText(city) });
+  return await send(link.name + ': ' + words) && { head, tree };
+}
+async function getPicture({ $img, t }) {
+  const text = await gh('/git/blobs/' + $img, { raw: true });
+  if (await shaOf(text) !== $img) throw new Say("A photo didn't come through right. Try again.");
+  return `data:image/${t};base64,${text}`;
+}
+async function several(xs, n, work) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, xs.length) }, async () => { while (i < xs.length) await work(xs[i++]); })); }
+// What is different between two cities, in words.
+function diffOf(from, to) {
+  const out = { add: {}, change: 0, del: {}, gone: 0 }, group = k => ({ people: 'people', families: 'families', houses: 'places', workplaces: 'places', vehicles: 'vehicles' })[k] || 'more', seen = new Set();
+  for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
+    const [k, id] = key.split('/'), a = from[key], b = to[key]; if (alike(a, b) || k === 'photos') continue;
+    if (!a) out.add[group(k)] = (out.add[group(k)] || 0) + 1; else if (!b) { out.del[group(k)] = (out.del[group(k)] || 0) + 1; if (group(k) !== 'more') out.gone++; } else if (!seen.has(id)) { seen.add(id); out.change++; }
+  }
+  return out;
+}
+const DWORDS = { people: ['person', 'people'], families: ['family', 'families'], places: ['building', 'buildings'], vehicles: ['vehicle', 'vehicles'], more: ['other thing', 'other things'] };
+const diffText = d => { const part = (o, verb) => { const xs = Object.keys(DWORDS).filter(k => o[k]).map(k => count(o[k], ...DWORDS[k])); return xs.length ? verb + ' ' + xs.join(', ') : ''; }; return [part(d.add, 'added'), d.change ? 'changed ' + count(d.change, 'thing', 'things') : '', part(d.del, 'deleted')].filter(Boolean).join(', '); };
+
+/* the sync itself */
+function working(text) {
+  let d = $('#syncing'); if (!d) { document.body.insertAdjacentHTML('beforeend', '<div id="syncing" role="status"><div><i></i><b></b><p>Keep the app open.</p></div></div>'); d = $('#syncing'); }
+  d.hidden = !text; if (text) d.querySelector('b').textContent = text;
+}
+// mode: 'sync' mixes both, 'get' makes this phone match the shared city, 'send' makes the shared city match this phone.
+async function syncNow(mode = 'sync') {
+  if (sy.busy || !link || (mode === 'sync' && !sy.base)) return; sy.busy = true; sy.err = ''; working('Syncing...'); let awake, asked = false, done = null;
+  try {
+    try { awake = await navigator.wakeLock?.request('screen'); } catch {}
+    if (!visitor()) inspectorLook();
+    for (let n = 0; !done; n++) {
+      if (n > 7) throw new Say('Someone else is syncing right now. Try again in a minute.');
+      const stamp = sy.n, far = await pull(), theirs = far.city?.rows || {};
+      if (!far.city && mode !== 'send') throw new Say("There's no city in the shared folder yet.");
+      const mine = await myRows(mode !== 'sync'), now = Date.now(); let out;
+      if (mode === 'get') out = far.city;
+      else if (mode === 'send') { out = { rows: mine.rows, at: {} }; for (const k in mine.rows) out.at[k] = alike(mine.rows[k], theirs[k]) ? far.city.at[k] || now : now; }
+      else { out = merge3(sy.base.city.rows, mine.rows, theirs, sy.dirty, far.city.at); if (!fine(out.rows)) out = merge3(sy.base.city.rows, mine.rows, theirs, sy.dirty, far.city.at, true); }
+      if (!fine(out.rows)) throw new Say("Something in this phone's city looks odd, so nothing was sent or changed. Show this to whoever set up Sync.");
+      const got = diffOf(mine.rows, out.rows), sent = diffOf(theirs, out.rows);
+      if (mode === 'sync' && !asked && (got.gone >= 10 || sent.gone >= 10)) {
+        asked = true; working('');
+        if (!await ask('Wait, is this right?', got.gone >= 10 ? `Your friends deleted ${got.gone} things. Syncing will delete them on this phone too.` : `You deleted ${sent.gone} things. Syncing will delete them for everyone.`, 'Yes, sync', true)) throw new Say('Nothing was synced.');
+        working('Syncing...'); if (sy.n !== stamp) continue;
+      }
+      let at = { head: far.head, tree: far.tree };
+      if (!Object.keys(theirs).length || Object.keys(out.rows).length !== Object.keys(theirs).length || Object.keys(out.rows).some(k => !alike(out.rows[k], theirs[k]))) {
+        at = await push(far, out, mine.pics, diffText(sent) || 'changed photos'); if (!at) { if (n > 1) await nap(300 + dice(900)); continue; }
+      }
+      // Now bring this phone up to date. Small pictures come along now, big photos follow after.
+      const ops = [], keep = [], fat = [];
+      for (const key of new Set([...Object.keys(mine.rows), ...Object.keys(out.rows)])) {
+        const [k, id] = key.split('/'), row = out.rows[key]; if (alike(row, mine.rows[key])) continue;
+        if (!row) { ops.push({ in: k, del: id }); if (k === 'photos') keep.push({ del: 'n/' + id }); } else if (k === 'photos') keep.push({ put: { id: 'n/' + id, row } }); else fat.push([k, row]);
+      }
+      let got1 = 0; const pics = fat.reduce((t, [, r]) => t + picsIn(r).filter(p => typeof mine.pics.get(p.$img) !== 'string').length, 0);
+      await several(fat, 6, async ([k, row]) => {
+        const x = { ...row };
+        for (const [f, v] of Object.entries(row)) if (v && typeof v === 'object' && v.$img) { const have = mine.pics.get(v.$img); if (typeof have === 'string') x[f] = have; else { x[f] = await getPicture(v); if (pics > 8) working(`Getting picture ${++got1} of ${pics}`); } }
+        ops.push({ in: k, put: x });
+      });
+      if (sy.n !== stamp) continue; // something was saved here in the meantime, so compare again
+      const base = { id: 'base', head: at.head, tree: at.tree, city: { rows: out.rows, at: out.at }, when: Date.now() };
+      await commit(ops, false, [{ put: base }, ...[...sy.dirty.keys()].map(k => ({ del: 'd/' + k })), ...keep]);
+      sy.base = base; sy.dirty.clear(); for (const o of keep) o.put ? sy.need.set(o.put.id.slice(2), o.put.row) : sy.need.delete(o.del.slice(2));
+      if (ops.length) { hideUndo(); lastGone = null; ui.day = null; inspectorSynced(); }
+      done = { got: diffText(got), sent: diffText(sent) };
+    }
+    localStorage.setItem('bc-changes', 0); sy.log = null;
+    toast(mode === 'get' ? 'You have the city!' : mode === 'send' ? 'Your city was sent!' : done.got && done.sent ? 'Got new stuff and sent yours!' : done.got ? 'Got new stuff!' : done.sent ? 'Sent your stuff!' : 'All up to date');
+    sy.last = done;
+  } catch (e) { if (!(e instanceof Say)) console.error(e); sy.err = e instanceof Say ? e.message : "That didn't work. Nothing is lost. Try again."; toast(sy.err); }
+  finally { sy.busy = false; working(''); try { await awake?.release(); } catch {} }
+  render(); bringPhotos(); return !sy.err;
+}
+// Friends' new people don't count as your inspector jobs.
+function inspectorSynced() {
+  if (visitor() || !badge) return; let x = { ...inspector(), had: cityNow() }; const list = x.list.filter(j => j.done || !jobSeen(j, x));
+  x = { ...x, list: [...list, ...surprises(x.list.length - list.length, x.list.map(j => j.t), x.closed || [])] }; keepBadge(x);
+}
+// Big photos come in one at a time. If the app closes halfway, the rest come next time.
+async function bringPhotos() {
+  if (sy.pics || !syncOn() || !sy.need.size) return; sy.pics = true;
+  const show = () => { if ($('#picsleft')) $('#picsleft').textContent = picsLeft(); };
+  try {
+    await several([...sy.need], 4, async ([id, row]) => {
+      const x = { ...row }; for (const [f, v] of Object.entries(row)) if (v && typeof v === 'object' && v.$img) x[f] = await getPicture(v);
+      if (sy.need.get(id) !== row || sy.dirty.has('photos/' + id) || !syncOn()) return;
+      await commit([{ in: 'photos', put: x }], false, [{ del: 'n/' + id }]); if (sy.need.get(id) === row) sy.need.delete(id); show();
+    });
+  } catch (e) { if (!(e instanceof Say)) console.error(e); }
+  sy.pics = false; show();
+}
+const picsLeft = () => sy.need.size ? `${count(sy.need.size, 'big photo is', 'big photos are')} still coming in. You can use the app while you wait.` : '';
+const toSend = () => new Set([...sy.dirty.keys()].map(k => k.split('/')[1])).size;
+async function unlink() {
+  await new Promise((ok, no) => { const tx = idb.transaction('sync', 'readwrite'); tx.objectStore('sync').clear(); tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error); });
+  localStorage.removeItem('bc-sync'); link = null; Object.assign(sy, { base: null, far: null, log: null, last: null, err: '' }); sy.dirty.clear(); sy.need.clear(); shas.clear();
+}
+// One thing to paste for friends: the folder and the key together.
+const inviteOf = l => 'city-' + btoa(JSON.stringify([l.repo, l.key])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+function readKey(text, repo) {
+  const t = text.replace(/\s+/g, ''); let k = t, r = repo.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
+  if (t.startsWith('city-')) { try { [r, k] = JSON.parse(atob(t.slice(5).replace(/-/g, '+').replace(/_/g, '/'))); } catch { return null; } }
+  return typeof k === 'string' && /^[\w-]{20,300}$/.test(k) && /^[\w.-]+\/[\w.-]+$/.test(r) ? { repo: r, key: k } : null;
+}
+async function syncJoin() {
+  const bad = t => { $('#serr').textContent = t; }, name = $('#sname').value.trim().replace(/[\r\n:]/g, '').slice(0, 20), k = readKey($('#skey').value, $('#srepo').value); if (sy.busy) return;
+  if (!name) return bad('Type your name, so your friends know who changed things.'); if (!k) return bad("That doesn't look like a key. Copy the whole thing and paste it again.");
+  sy.busy = true; link = { ...k, name, branch: 'main' }; working('Checking the key...');
+  try {
+    const r = await gh(''); if (r.private !== true) throw new Say('That folder is public, so anyone could see it. On GitHub, change it to Private first.');
+    link.branch = r.default_branch || 'main'; const far = await pull(); sy.far = { people: far.city ? Object.keys(far.city.rows).filter(x => x.startsWith('people/')).length : null };
+    localStorage.setItem('bc-sync', JSON.stringify(link)); sy.busy = false; working(''); render(); scrollTo(0, 0);
+  } catch (e) { if (!(e instanceof Say)) console.error(e); link = null; sy.busy = false; working(''); bad(e instanceof Say ? e.message : "That didn't work. Try again."); }
+}
+async function syncLook() { if (!link || sy.base || sy.far || sy.busy) return; try { const far = await pull(); sy.far = { people: far.city ? Object.keys(far.city.rows).filter(x => x.startsWith('people/')).length : null }; sy.err = ''; } catch (e) { sy.err = e instanceof Say ? e.message : "That didn't work. Try again."; } if (location.hash === '#/sync') render(); }
+async function syncLog() {
+  const box = $('#synclog'); if (!box) return; box.innerHTML = '<p class="muted">Looking...</p>';
+  try {
+    const xs = (await gh('/commits?per_page=60&sha=' + encodeURIComponent(link.branch))).filter(c => c.commit.message.includes(': ') && !/: photos$/.test(c.commit.message)).slice(0, 20);
+    sy.log = xs.map(c => { const [who, ...what] = c.commit.message.split(': '); return `<li><div class="row"><span><b>${esc(who)} ${esc(what.join(': '))}</b><small>${esc(new Date(c.commit.author.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))}</small></span></div></li>`; });
+    if ($('#synclog')) $('#synclog').innerHTML = `<div class="laws">${listOf(sy.log)}</div>`;
+  } catch (e) { if ($('#synclog')) $('#synclog').innerHTML = `<p class="muted">${esc(e instanceof Say ? e.message : "That didn't work. Try again.")}</p>`; }
+}
+const syncCard = () => syncOn() && !visitor() ? `<button class="btn wide" style="margin:0 0 12px" data-act="sync-now">Sync with your friends${toSend() ? ` (${toSend()} to send)` : ''}</button>` : '';
+const stopBtn = '<button class="btn wide" data-act="sync-stop">Stop syncing on this phone</button>';
+function syncPage() {
+  const err = sy.err ? `<p class="err" role="alert">${esc(sy.err)}</p>` : '', top = pageTop('Sync');
+  if (!link) return top + `<p>Share one city with your friends. Everyone adds people, taps Sync, and everyone's phone gets the same city.</p>
+    <h2>Join</h2>${text('sname', 'Your name', '', 'maxlength="20" autocomplete="off"')}<div style="height:14px"></div>${field('Paste the key', '<input id="skey" maxlength="600" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false">', 'skey')}
+    <details class="syncmore"><summary>Folder name</summary>${text('srepo', 'Only change this if you named the folder something else', HOME_REPO, 'autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false"')}</details>
+    <p class="err" id="serr" role="alert"></p><button class="btn main wide" data-act="sync-join">Connect</button>
+    <details class="syncmore"><summary>Making the key (only one person does this, once)</summary><ol class="steps">
+      <li><a href="https://github.com/new?name=builder-city-shared&visibility=private" target="_blank" rel="noopener noreferrer">Make the folder on GitHub</a>. Check that it says <b>Private</b>, then tap <b>Create repository</b>.</li>
+      <li><a href="https://github.com/settings/personal-access-tokens/new?name=Builder%20City%20sync&target_name=jacksonm1010&expires_in=365&contents=write" target="_blank" rel="noopener noreferrer">Open the key page</a>.</li>
+      <li>Under <b>Repository access</b>, pick <b>Only select repositories</b>, then pick <b>builder-city-shared</b>.</li>
+      <li>Under <b>Permissions</b>, check that <b>Contents</b> says <b>Read and write</b>.</li>
+      <li>Tap <b>Generate token</b>, copy the key, and paste it up above.</li></ol></details>`;
+  if (!sy.base) {
+    const n = sy.far?.people; setTimeout(syncLook);
+    return top + err + (!sy.far ? (err ? '<button class="btn main wide" data-act="sync-retry">Try again</button>' : '<p class="muted">Looking at the shared city...</p>') : n === null ? `<h2>The shared folder is empty</h2><p>Send the city on this phone to start it. It has ${count(data.people.size, 'person', 'people')}.</p><button class="btn main wide" data-act="sync-send">Send my city</button>`
+      : `<h2>The city is ready</h2><p>The shared city has <b>${count(n, 'person', 'people')}</b>. This phone has <b>${data.people.size}</b>.</p><p>Getting it <b>replaces the city on this phone</b>. Make a backup first, and make sure your friends already have everything you added.</p><button class="btn main wide" data-act="sync-get">Get the city</button>
+        <details class="syncmore"><summary>Use this phone's city instead</summary><p>This replaces the shared city with the one on this phone, for everyone. Only do this to fix a mix-up.</p><button class="btn wide" data-act="sync-send">Replace the shared city</button></details>`) + `<div style="margin-top:26px">${stopBtn}</div>`;
+  }
+  const s = toSend(), l = sy.last;
+  return top + err + `<button class="btn main wide syncbig" data-act="sync-now">Sync now</button>
+    <p class="muted" style="text-align:center;margin-top:12px">${s ? `You have ${count(s, 'change', 'changes')} to send.` : 'Nothing new to send.'} Last sync: ${esc(new Date(sy.base.when).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))}</p>
+    ${l ? `<div class="lawnote todo" style="display:block"><b>Last time</b><br>You got: ${esc(l.got || 'nothing new')}<br>You sent: ${esc(l.sent || 'nothing new')}</div>` : ''}<p class="muted" id="picsleft">${picsLeft()}</p>
+    <p>Sync before you start, and again when you're done.</p>
+    <h2>Who changed what</h2><div id="synclog">${sy.log ? `<div class="laws">${listOf(sy.log)}</div>` : '<button class="btn" data-act="sync-log">Show the latest changes</button>'}</div>
+    <h2>Add a friend</h2><p>Only send the key to friends you trust. Anyone who has it can see and change the city.</p><button class="btn" data-act="sync-invite">Copy the key for a friend</button>
+    <h2>Stop syncing</h2><p>Your city stays on this phone. You can go back to texting files.</p>${stopBtn}`;
 }
 
 /* ---------- pretend citizens ---------- */
@@ -2184,7 +2494,7 @@ let trail = [], scrolls = {}, now = '';
 function swap(hash) { trail.pop(); if (location.hash === hash) render(); else location.replace(hash); }
 function goBack() { trail.length > 1 ? history.back() : location.replace('#/people'); }
 async function leaveForm() { if (form?.dirty && !await ask('Leave without saving?', 'Your changes on this page will be lost.', 'Leave', true)) return; form = null; goBack(); }
-const PARENT = { people: 'people', inspector: 'people', fast: 'people', day: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', phrases: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
+const PARENT = { people: 'people', sync: 'more', inspector: 'people', fast: 'people', day: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', phrases: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
 /* ---------- the Gov lock: just for fun, it locks again each time the app is opened ---------- */
 // 1234 opens City Hall. 1988 opens both sides, and then a switch shows up to flip between them.
 const PIN = '1234', PIN2 = '1988', UNDER = 'The Black Alley';
@@ -2257,7 +2567,7 @@ let guest = null; try { guest = JSON.parse(localStorage.getItem('bc-visitor')); 
 const saveGuest = () => guest ? localStorage.setItem('bc-visitor', JSON.stringify(guest)) : localStorage.removeItem('bc-visitor');
 const visitor = () => { if (guest && !(Date.now() - guest.at < 864e5)) { guest = null; saveGuest(); } return guest; };
 const LOOK = new Set(['close-dlg', 'tree-tap', 'zoom', 'zoom-all', 'zoom-fam', 'forrent', 'use', 'back', 'filter', 'jump', 'jump-tag', 'prof', 'police-filter', 'told', 'side', 'lock-up', 'pin', 'fund-past', 'visit-off', 'visit-try', 'find-more', 'find-street']);
-const NOGO = ['new', 'edit', 'fast', 'inspector', 'streets', 'jobs', 'foods', 'relations', 'tags', 'birthdays', 'phrases', 'phototest', 'day'];
+const NOGO = ['new', 'edit', 'fast', 'sync', 'inspector', 'streets', 'jobs', 'foods', 'relations', 'tags', 'birthdays', 'phrases', 'phototest', 'day'];
 function factsOf(p) {
   const f = famOf(p), h = houseOf(p), st = data.streets.get(h?.streetId)?.name, pets = f ? all('pets').filter(x => x.familyId === f.id) : [], cars = carsOf(p), m = Number(String(p.birthday || '').slice(0, 2));
   return [p.job && ['Works as: ' + jobTitle(p), x => jobTitle(x) === jobTitle(p)], p.food && ['Loves ' + p.food, x => x.food === p.food], p.age != null && ['Is ' + p.age + ' years old', x => x.age === p.age], st && ['Lives on ' + st, x => data.streets.get(houseOf(x)?.streetId)?.name === st],
@@ -2642,6 +2952,14 @@ const acts = {
   'visit-off'() { openDlg(`<h2>Turn off visitor mode</h2>${text('vpin', 'Password', '', 'autocapitalize="none"')}<p class="err" id="verr" role="alert"></p><button class="btn main wide" data-act="visit-try">Turn it off</button>`); },
   'visit-try'() { if (!guest) { closeDlg(); return render(); } if ($('#vpin').value.trim().toLowerCase() !== guest.pin.toLowerCase()) { $('#verr').textContent = "That's not it."; return; } guest = null; saveGuest(); unlocked = underOpen = false; side = 'city'; closeDlg(); toast('Welcome back!'); render(); },
   async 'job-did'(el) { const x = inspector(), i = +el.dataset.i, j = x.list[i], first = !doneToday(x); if (!j || j.done || Object.hasOwn(SEES, j.k)) return; await jobsDone(x, [i]); bumpChanges(); toast(cheer(badge, first)); render(); },
+  'sync-now': () => syncNow(),
+  'sync-join': () => syncJoin(),
+  'sync-log': () => syncLog(),
+  'sync-retry'() { sy.err = ''; sy.far = null; render(); },
+  async 'sync-get'() { if (!data.people.size || await ask('Get the city?', `This replaces everything on this phone (${count(data.people.size, 'person', 'people')}) with the shared city.`, 'Get the city', true)) await syncNow('get'); },
+  async 'sync-send'() { if (sy.far?.people == null || await ask('Replace the shared city?', `Everyone will get this phone's city (${count(data.people.size, 'person', 'people')}) instead of the shared one (${sy.far.people}).`, 'Replace it', true)) await syncNow('send'); },
+  async 'sync-stop'() { if (!await ask('Stop syncing?', `Your city stays on this phone.${toSend() ? ` You have ${count(toSend(), 'change', 'changes')} your friends don't have yet.` : ''} You can connect again later with the key.`, 'Stop syncing', true)) return; await unlink(); toast('Sync is off'); render(); scrollTo(0, 0); },
+  async 'sync-invite'() { try { await navigator.clipboard.writeText(inviteOf(link)); toast('Copied! Paste it in a text.'); } catch { openDlg(`<h2>Key for a friend</h2><p>Hold your finger on it, then copy it.</p><textarea readonly rows="5" style="user-select:text;-webkit-user-select:text">${esc(inviteOf(link))}</textarea>`); } },
   async 'end-flip'({ dataset: { k } }) {
     const x = inspector(), was = x.closed || [], off = was.includes(k); if (endMet(k)) return render();
     await keepBadge(tidyJobs({ ...x, closed: off ? was.filter(y => y !== k) : [...was, k] })); bumpChanges(); toast(off ? 'Those jobs are back' : 'No more of those jobs'); render();
@@ -2926,7 +3244,7 @@ history.scrollRestoration = 'manual';
   try {
     await openDb();
     await tagOldAges(); await moveWealth(); await moveWork(); await moveTree(); await moveCars(); await moveOwners();
-    render();
+    render(); bringPhotos();
     navigator.storage?.persist?.();
   } catch (e) { console.error(e); $('#main').innerHTML = empty("The app couldn't open its saved records. Close it and try again. If you're in a private tab, use a normal one."); }
   navigator.serviceWorker?.register('sw.js').catch(console.error);
