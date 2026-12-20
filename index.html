@@ -548,7 +548,7 @@ const pages = {
       <div id="backup"><button class="btn main" data-act="backup">Make a backup</button></div>
       <p style="margin-top:12px"><label class="btn filebtn">Load a backup<input type="file" id="restore" accept=".json,application/json"></label></p>
       <h2>Space on this phone</h2><p id="space">Checking...</p><p style="display:flex;flex-wrap:wrap;gap:8px"><a class="btn" href="#/phototest">Test smaller photos</a><button class="btn" data-act="shrink-all">Shrink my photos</button></p><p class="muted" id="shrinkst">${shrinking ? 'Shrinking your photos...' : ''}</p>
-      <h2>Gov passwords</h2><p><b>${PIN}</b> opens City Hall.<br><b>${PIN2}</b> opens ${UNDER} too, and a switch to flip between them.</p><p class="muted">It locks again each time you close the app, or when you tap Lock.</p>
+      <h2>Gov password</h2><p>The password for the Gov page is <b>${PIN}</b>.</p><p class="muted">It locks again each time you close the app, or when you tap Lock.</p>
       <h2>Offline</h2><p id="offline">Checking...</p>`;
   },
   person(id) {
