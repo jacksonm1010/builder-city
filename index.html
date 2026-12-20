@@ -198,6 +198,9 @@ dialog h2 { margin: 0 0 8px; font-size: 19px; }
 button.box { width: 100%; font: inherit; } .box u { display: block; margin-top: 4px; text-decoration: none; font-weight: 600; font-size: 14px; color: var(--link); }
 .box small, .box b, .box i { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
 .box small { margin-top: 6px; color: var(--muted); font-size: 13px; } .box b { font-weight: 600; font-size: 15px; } .box i { margin-top: 3px; font-style: normal; font-size: 13px; }
+.watching { display: block; width: 100%; margin: 0 0 16px; padding: 12px 14px 15px; border: 1px solid #3a2650; border-radius: 16px; text-align: center; color: #e9d6ff; background: radial-gradient(ellipse at 50% 0, #2a1140, #0a0410 75%); }
+.watching svg { display: block; width: 100%; height: auto; margin-bottom: 6px; filter: drop-shadow(0 0 5px #a855f7); } .watching q { display: block; quotes: none; font: italic 600 20px/1.3 Georgia, "Times New Roman", serif; } .watching small { display: block; margin-top: 5px; color: #b08fd0; font-size: 14px; }
+.eyes { animation: blink 5s infinite; } @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.08); } } @media (prefers-reduced-motion: reduce) { .eyes { animation: none; } }
 .hush { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: linear-gradient(#2b1440, #1a0c28); color: #f1e5ff; border: 1px solid #5b3480; } .hush h2 { margin: 0 0 6px; color: #cfa4ff; } .hush p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; } .hush p + p { margin-top: 8px; padding-top: 8px; border-top: 1px solid #4a2a69; }
 .govcard.laws { background: linear-gradient(#3d2512, #7a4e27); } .govcard.awards { background: linear-gradient(#5c3a00, #b07a10); }
 .laws .row b, .laws .row small { white-space: normal; overflow: visible; } .laws .row .gain { flex: none; color: var(--link); } .laws .row > span:empty { display: none; }
@@ -2129,14 +2132,21 @@ const PIN = '1234', PIN2 = '1988', UNDER = 'The Black Alley';
 let unlocked = false, underOpen = false, side = 'city', typed = '';
 const needsUnder = (a, b) => ['gangs', 'gang', 'market', 'item'].includes(a) || (a === 'crime' && !!data.crimes.get(b)?.secret);
 const sideBar = () => underOpen ? `<div class="seg" style="margin:0 0 18px">${[['city', 'City Hall'], ['under', UNDER]].map(([k, l]) => `<button class="chip" data-act="side" data-v="${k}" aria-pressed="${side === k}">${l}</button>`).join('')}</div>` : '';
+// Eyes in the dark, for everyone who thought their secret was locked away.
+function watching() {
+  const n = all('people').reduce((t, p) => t + (p.secrets?.length || 0), 0);
+  const eyes = [[34, 30, 1], [92, 17, .7], [150, 33, 1.150], [214, 16, .75], [270, 31, 1.050], [330, 19, .8]].map(([x, y, k], i) => `<g transform="translate(${x} ${y}) scale(${k})"><g class="eyes" style="animation-delay:${(i * 1.700) % 5}s"><path d="M-15 0q6.500-8 13 0-6.500 5-13 0zM2 0q6.500-8 13 0-6.500 5-13 0z" fill="#e3c4ff"/><circle cx="-8" cy="-1" r="2.300" fill="#1a0828"/><circle cx="9" cy="-1" r="2.300" fill="#1a0828"/></g></g>`).join('');
+  return `<${n ? 'button data-act="told"' : 'div'} class="watching"><svg viewBox="0 0 360 48" aria-hidden="true">${eyes}</svg><q>You told no one.<br>We heard anyway.</q><small>${n ? `We know ${count(n, 'secret', 'secrets')} so far` : "We're always listening"}</small></${n ? 'button' : 'div'}>`;
+}
 function underPage() {
   const gs = all('gangs').sort(byName), secret = all('crimes').filter(c => c.secret && data.people.has(c.personId)).sort((a, b) => b.date.localeCompare(a.date)), run = people().filter(wantedOf), members = new Set(gs.flatMap(g => g.memberIds.filter(x => data.people.has(x))));
   return `${sideBar()}<div class="look-gangs font-bold"><div class="site-top">${SCENES.gangs}<h1>${UNDER}</h1><p class="site-tag">What the police don't know</p></div></div>
+    ${watching()}
     <div class="tiles"><div><b>${gs.length}</b><small>Gangs</small></div><div><b>${members.size}</b><small>Members</small></div><div><b>${secret.length}</b><small>Secret crimes</small></div></div>
     <a class="govcard market" href="#/market">${SCENES.market}<em>${all('items').filter(x => !x.sold).length}</em><span><b>Black market</b><small>Stolen things for sale</small></span></a>
     <h2>Gangs</h2>${gs.length ? listOf(gs.map(g => `<li><a class="row" href="#/gang/${g.id}">${pic(g)}<span><b>${esc(g.name)}</b><small>${esc([count(g.memberIds.length, 'member', 'members'), data.people.has(g.leaderId) && 'led by ' + data.people.get(g.leaderId).name].filter(Boolean).join(', '))}</small></span><b class="gain">${esc(cash(gangCash(g.id)))}</b></a></li>`)) : '<p class="muted">No gangs yet.</p>'}<a class="btn wide" style="margin-top:14px" href="#/new/gang">Add a gang</a>
     ${secret.length ? `<h2>Secret crimes</h2>${listOf(secret.map(gangCrime))}` : ''}
-    ${(xs => xs.length ? `<h2>People's secrets</h2><div class="laws">${listOf(xs.map(p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b>${p.secrets.map(x => `<small>${esc(x.text)}</small>`).join('')}</span></a></li>`))}</div>` : '')(people().filter(p => p.secrets?.length))}
+    ${(xs => xs.length ? `<h2 id="told">People's secrets</h2><div class="laws">${listOf(xs.map(p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b>${p.secrets.map(x => `<small>${esc(x.text)}</small>`).join('')}</span></a></li>`))}</div>` : '')(people().filter(p => p.secrets?.length))}
     ${run.length ? `<h2>On the run</h2>${listOf(run.map(p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(lawStatus(p)[0] + ', ' + reward(wantedOf(p)).toLowerCase())}</small></span></a></li>`))}` : ''}`;
 }
 const lockPage = () => { typed = ''; return `<div class="lock" id="lock"><div><svg class="guy" viewBox="0 0 100 100" aria-hidden="true"><g fill="#08040d"><path d="M14 100c0-22 14-32 36-32s36 10 36 32z"/><circle cx="50" cy="48" r="20"/><rect x="14" y="31" width="72" height="8" rx="4"/><path d="M30 33l4-19q1-5 6-5h20q5 0 6 5l4 19z"/></g><g fill="#e9d2ff"><rect x="38" y="45" width="9" height="4" rx="2"/><rect x="53" y="45" width="9" height="4" rx="2"/></g></svg><svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.400 8.500-8 10-4.600-1.500-8-5-8-10v-6zM9 11.500h6v4.500H9zM10 11.500V10a2 2 0 0 1 4 0v1.500"/></svg><h1>Builder City Government</h1><p id="pinmsg" role="status">Enter your 4-digit password</p><div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-act="pin" data-v="${n}">${n}</button>`).join('')}<span></span><button data-act="pin" data-v="0">0</button><button class="del" data-act="pin" data-v="del">Delete</button></div></div></div>`; };
@@ -2316,6 +2326,7 @@ const acts = {
   law(el) { ui.law = el.dataset.v; document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el)); $('#results').innerHTML = policeResults(); },
   'edit-on'() { if (!editOn.delete(now)) editOn.add(now); render(); },
   done: () => finish(),
+  told: () => $('#told')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }),
   side(el) { side = el.dataset.v; scrolls['#/gov'] = 0; if (location.hash === '#/gov') { render(); scrollTo(0, 0); } else location.hash = '#/gov'; },
   'lock-up'() { unlocked = underOpen = false; side = 'city'; if (location.hash === '#/gov') { render(); scrollTo(0, 0); } else location.hash = '#/gov'; },
   pin: el => pressPin(el.dataset.v),
