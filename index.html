@@ -198,6 +198,13 @@ dialog h2 { margin: 0 0 8px; font-size: 19px; }
 button.box { width: 100%; font: inherit; } .box u { display: block; margin-top: 4px; text-decoration: none; font-weight: 600; font-size: 14px; color: var(--link); }
 .box small, .box b, .box i { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
 .box small { margin-top: 6px; color: var(--muted); font-size: 13px; } .box b { font-weight: 600; font-size: 15px; } .box i { margin-top: 3px; font-style: normal; font-size: 13px; }
+.phrase { margin: -4px 0 18px; font: italic 18px/1.35 Georgia, "Times New Roman", serif; overflow-wrap: anywhere; }
+.mug { flex: none; width: 150px; border: 2px solid #22282b; border-radius: 10px; overflow: hidden; background: repeating-linear-gradient(#e9ecee 0 17px, #8d989e 17px 19px); } .mug .pic { display: grid; width: 104px; height: 104px; margin: 12px auto 8px; border-radius: 4px; border: 2px solid #22282b; } .mug img.pic { display: block; }
+.mug p { margin: 0 8px 9px; padding: 5px 4px 6px; text-align: center; background: #16191b; color: #fff; border: 2px solid #fff; border-radius: 4px; line-height: 1.2; } .mug small, .mug b, .mug i { display: block; overflow-wrap: anywhere; } .mug small { font-size: 9px; letter-spacing: .06em; text-transform: uppercase; } .mug b { font-size: 14px; } .mug i { font: 700 13px/1.3 ui-monospace, Consolas, monospace; }
+.daybtn { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 12px; padding: 10px 16px; border: 0; border-radius: 14px; text-align: left; color: #fff; background: linear-gradient(100deg, #1d4f9c, #3f86d8); } .daybtn svg { flex: none; width: 38px; height: 38px; } .daybtn b, .daybtn small { display: block; line-height: 1.25; } .daybtn b { font-size: 17px; } .daybtn small { font-size: 14px; color: #dce9fb; }
+.dayev { margin-bottom: 12px; padding: 15px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); } .dayev p { margin: 0 0 12px; font-size: 17px; overflow-wrap: anywhere; } .dayev.no, .dayev.late { opacity: .6; } .dayev.yes { border-color: var(--link); } .dayev.dark { background: linear-gradient(#2b1440, #1a0c28); border-color: #5b3480; color: #f1e5ff; } .dayev.dark .textbtn { color: #cfa4ff; } .dayans { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.hunt { display: grid; gap: 10px; } .clue { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: inherit; text-decoration: none; } .clue b { display: block; font-weight: 600; overflow-wrap: anywhere; } .clue.won { border-color: var(--link); background: var(--soft); }
+.visitor a[href="#/streets"] { display: none; }
 .watching { display: block; width: 100%; margin: 0 0 16px; padding: 12px 14px 15px; border: 1px solid #3a2650; border-radius: 16px; text-align: center; color: #e9d6ff; background: radial-gradient(ellipse at 50% 0, #2a1140, #0a0410 75%); }
 .watching svg { display: block; width: 100%; height: auto; margin-bottom: 6px; filter: drop-shadow(0 0 5px #a855f7); } .watching q { display: block; quotes: none; font: italic 600 20px/1.3 Georgia, "Times New Roman", serif; } .watching small { display: block; margin-top: 5px; color: #b08fd0; font-size: 14px; }
 .eyes { animation: blink 5s infinite; } @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.08); } } @media (prefers-reduced-motion: reduce) { .eyes { animation: none; } }
@@ -288,6 +295,9 @@ const randomBday = () => { const m = Math.floor(Math.random() * 12), d = 1 + Mat
 const todayKey = () => { const d = new Date(); return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
 // Days until the next time this birthday comes around (0 means today).
 const daysTill = b => { const now = new Date(); now.setHours(0, 0, 0, 0); const [m, d] = b.split('-').map(Number); let x = new Date(now.getFullYear(), m - 1, d); if (x < now) x = new Date(now.getFullYear() + 1, m - 1, d); return Math.round((x - now) / 864e5); };
+const PHRASES = "I've got a brick for that.\nWho moved my hat?\nNot my fault this time.\nIt was like that when I got here.\nLet's build something!\nI had a plan. It's gone now.\nFive more minutes.\nDid somebody say pizza?\nTrust me, I watched a video.\nMy knees don't bend, but I try.\nI only fell apart once today.\nThat's a tomorrow problem.\nHold my coffee.\nI lost a hand. Has anyone seen it?\nSnap to it!\nNobody panic. I'm already panicking.\nI do my own stunts.\nThat sounds expensive.\nIs it lunch yet?\nI was told there would be cake.\nWatch your step. No, really.\nI'm not lost, I'm exploring.\nOops.\nI can explain.\nYou should see the other guy.\nEasy as stacking bricks.\nI'm kind of a big deal.\nNever trust a quiet goat.\nToday feels like a Tuesday.\nI make this look good.\nStep one: snacks.\nMy hair clicks off, what's your superpower?\nI put the fun in fundamentals.\nWait, what was the question?\nThat's going in my book.\nI've seen worse.\nI smell trouble. Or soup.\nDon't look in the closet.\nI'm smiling on the inside too.\nWe'll fix it with tape.\nBest day ever!\nWorst day ever!\nI never skip dessert.\nKeep it together, literally.\nI'm two bricks short of a wall.\nSomebody owes me a sandwich.\nI was born ready. Mostly.\nBack in my day, we had fewer colors.\nSay that to my good side.\nI know a guy.\nI AM the guy.\nNo refunds.\nIt's only weird if you stop.\nLet me sleep on it.\nI'll race you!\nFirst one there wins.\nThat wasn't in the instructions.\nInstructions are just suggestions.\nI skipped step nine.\nThere's always one piece left over.\nWhat does this button do?\nI pressed the button.\nWe don't talk about the button.\nMy cat said no.\nMy dog is the smart one.\nI'm allergic to mornings.\nCoffee first, then words.\nYou had me at free.\nIs this thing on?\nI'd like to speak to the builder.\nI'm on my way! (I'm not.)\nTwo minutes away. Promise.\nHave you tried turning it off and on?\nIt worked yesterday.\nLooks good from my house.\nMeasure twice, build once, cry later.\nI meant to do that.\nTa-da!\nAnd that's why I wear a helmet.\nSafety first. Well, second.\nI brake for ducks.\nNever race a mail truck.\nThe secret ingredient is cheese.\nExtra cheese, please.\nI could eat.\nI could nap.\nI could nap while eating.\nLife is short, take the slide.\nI counted to ten. Twice.\nWhy walk when you can roll?\nNice day for a parade.\nEvery day is a parade.\nI've got a song for this.\nPlease stop singing.\nI only know the chorus.\nDance like nobody's filming.\nSomebody is always filming.\nPut it on my tab.\nI left my wallet in my other legs.\nThese are my good pants.\nI only own one shirt.\nMy shirt is painted on.\nI'm fashionably early.\nSorry I'm late. I didn't want to come.\nShhh. Do you hear that?\nIt's quiet. Too quiet.\nThe moon looks suspicious.\nI don't trust that seagull.\nThat pigeon knows something.\nNever feed the statue.\nI saw a ghost, and he was nice.\nI believe in dinosaurs.\nOne day I'll have a jetpack.\nI'm saving up for a castle.\nMy other car is a spaceship.\nI parked it somewhere.\nWho needs a map?\nLeft. No, the other left.\nStraight ahead until something happens.\nI have a good feeling about this.\nI have a bad feeling about this.\nI have no feelings about this.\nRules are rules.\nRules are more like hints.\nI read the sign. I ignored the sign.\nThere was a sign?\nOfficially, I was never here.\nYou didn't see anything.\nI saw everything.\nAsk me anything. Except that.\nNo comment.\nNext question.\nThat's classified.\nI could tell you, but I forgot.\nI forgot what I forgot.\nMy memory is perfect. Who are you?\nNice to meet you again.\nCall me boss.\nCall me maybe later.\nDon't call me before noon.\nNew shoes, who dis?\nI woke up like this.\nMy face is stuck like this.\nThis is my serious face.\nThis is my happy face. It's the same one.\nI have three faces, pick one.\nHigh five! Sort of.\nI can't make a fist.\nI give great claw shakes.\nHands up! They only go up.\nI can turn my head all the way around.\nLook behind you.\nMade you look.\nGot your nose. Do we have noses?\nTeamwork makes the bricks work.\nTogether we're a whole set.\nYou complete my collection.\nYou're one of a kind. So am I.\nLimited edition.\nNot for children under three.\nSome assembly required.\nBatteries not included.\nHandle with care.\nDo not shake.\nI'm worth more in the box.\nFresh out of the box.\nA little dusty, still works.\nVintage, not old.\nI'm not old, I'm classic.\nRespect your elders. That's me.\nWhen I grow up, I want to be tall.\nI'm taller with the hat.\nHats fix everything.\nNever take off a wizard's hat.\nI'm basically a wizard.\nMagic is just fast hands.\nNothing up my sleeve.\nPick a card, any card.\nI let you win.\nBest two out of three?\nI demand a rematch.\nWinning isn't everything. It's most of it.\nI came second on purpose.\nI'm undefeated at naps.\nWorld champion of breakfast.\nPancakes solve most problems.\nBigger problem, bigger pancake.\nSoup is just hot juice.\nA hot dog is a sandwich.\nA hot dog is NOT a sandwich.\nI'd fight a bear for a taco.\nNever fight a bear.\nThe bear and I have an understanding.\nHave you met my llama?\nDucks are just boats.\nBoats are just wet cars.\nI'm more of a train person.\nAll aboard!\nFull speed ahead!\nSlow down, hotshot.\nFaster!\nAre we there yet?\nWe should turn back.\nToo late to turn back.\nOnward!\nTo the rooftop!\nEverybody stay calm!\nIs something burning?\nIt's supposed to smoke.\nThat's not supposed to smoke.\nNobody saw that, right?\nI'd do it again.\nI would not do that again.\nZero regrets. Maybe one.\nSounds like a job for someone else.\nI'm on break.\nI'm always on break.\nWork hard, snack harder.\nI deserve a raise.\nWho's in charge here? Oh no, it's me.\nI signed something, and now I'm here.\nPaperwork is my villain.\nI love a good list.\nItem one: more lists.\nCheck, check and check.\nI did the math. It was hard.\nNumbers scare me.\nScience says yes.\nMy horoscope said stay home.\nI'm feeling lucky.\nLuck is for people without glue.\nWe never use glue.\nGlue is cheating.\nRed bricks are the fastest.\nBlue is the best color, fight me.\nYellow looks great on everyone.\nGrey is a lifestyle.\nI sort my socks by color.\nI only have painted socks.\nWho vacuumed the garden?\nBeware of the vacuum.\nI lived under the couch for a year.\nThe couch people are real.\nGiants walk at night.\nDon't step on me!\nBarefoot people fear us.\nI was once a spaceship.\nI used to be a boat.\nThe end. Or is it?\nTo be continued.".split('\n');
+// Picks one nobody else is using, if there are any left.
+const randomPhrase = not => { const used = new Set(all('people').map(p => p.phrase)), free = PHRASES.filter(x => !used.has(x) && x !== not), xs = free.length ? free : PHRASES.filter(x => x !== not); return xs[Math.floor(Math.random() * xs.length)]; };
 const randomFood = not => { const fs = all('foods').map(f => f.name).filter(f => f !== not); return fs.length ? fs[Math.floor(Math.random() * fs.length)] : not || ''; };
 let toastTimer;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2600); }
@@ -470,7 +480,7 @@ function notices() {
   return h;
 }
 const pages = {
-  people: () => notices() + pageTop('People', '#/new/person', 'Add person') +
+  people: () => (visitor() ? '' : notices()) + pageTop('People', '#/new/person', 'Add person') + (visitor() || !data.people.size ? '' : `<button class="daybtn" data-act="day"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="10" fill="#ffd84d"/><path d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4" stroke="#ffd84d" stroke-width="3.500" stroke-linecap="round"/></svg><span><b>Pass a day</b><small>See what your citizens get up to</small></span></button>`) +
     `<input class="search" type="search" id="q" placeholder="Name, tag, family, job, street..." aria-label="Search people" value="${esc(ui.q)}" autocomplete="off">
      <div class="chips">${Object.entries(FILTERS).map(([k, f]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${ui.filter === k}">${f[0]}</button>`).join('')}</div>
      <select class="search" id="tagpick" aria-label="Show people with a tag" style="margin-bottom:12px"><option value="">Any tag</option>${groups().map(g => `<optgroup label="${esc(g.name)}">${options(tagsIn(g.id), t => t.name, ui.tag)}</optgroup>`).join('')}</select>
@@ -527,7 +537,7 @@ const pages = {
       ${wanted.length ? `<h2>Most wanted</h2><div class="posters">${wanted.map(poster).join('')}</div>` : ''}
       <button class="btn wide" style="margin:0 0 16px" data-act="crime-add">Add a crime</button>
       <input class="search" type="search" id="lq" placeholder="Name, crime or job" aria-label="Search criminal records" value="${esc(ui.lq)}" autocomplete="off">
-      <div class="chips">${Object.entries(LAW).map(([k, f]) => `<button class="chip" data-act="law" data-v="${k}" aria-pressed="${ui.law === k}">${f[0]}</button>`).join('')}</div>
+      <div class="chips">${Object.entries(LAW).map(([k, f]) => `<button class="chip" data-act="police-filter" data-v="${k}" aria-pressed="${ui.law === k}">${f[0]}</button>`).join('')}</div>
       <div id="results">${policeResults()}</div>${topCops()}${underOpen && allCovers().length ? `<h2>Undercover cops</h2><p class="muted">Top secret. The gangs don't know.</p>${listOf(allCovers().map(({ g, p }) => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc('Hiding in ' + g.name)}</small></span></a></li>`))}` : ''}</div>`;
   },
   crime(id) {
@@ -538,7 +548,7 @@ const pages = {
       c.escaped && line('Escaped on', esc(dateText(c.escapedOn))), c.arrestedOn && line('Arrested on', esc(dateText(c.arrestedOn))), (c.escaped || c.loose) && line('Bounty', c.bounty != null ? esc(money(c.bounty)) : 'None yet'), got.length && line('Caught', got.join('\n')), c.loot && line('Cash stolen', esc(money(c.loot))), c.notes && line('Notes', esc(c.notes))].filter(Boolean);
     if (c.secret) rows.splice(0, rows.length, line('Who did it', `<a href="#/person/${p.id}">${esc(p.name)}</a>`), line('When', esc(whenText(c))), line('Who knows', data.gangs.has(c.gangId) ? `Only <a href="#/gang/${c.gangId}">${esc(data.gangs.get(c.gangId).name)}</a>` : 'Nobody'), ...(c.loot ? [line('Cash stolen', esc(money(c.loot)))] : []), ...(c.notes ? [line('Notes', esc(c.notes))] : []));
     else if (c.foundOn) rows.splice(2, 0, line('Police found out', esc(dateText(c.foundOn))));
-    return `<div class="hero"><div data-photo="${p.id}">${pic(p)}</div><div><h1>${esc(c.name)}</h1><p style="margin:8px 0 0">${lawBadge(crimeState(c))}</p></div></div><dl>${rows.join('')}</dl>${crimeButtons(c)}`;
+    return `<div class="hero">${heroPic(p, !c.secret && inJail(c))}<div><h1>${esc(c.name)}</h1><p style="margin:8px 0 0">${lawBadge(crimeState(c))}</p></div></div><dl>${rows.join('')}</dl>${crimeButtons(c)}`;
   },
   funds: () => fundsPage(),
   laws: () => lawsPage(),
@@ -564,6 +574,11 @@ const pages = {
       ${secret.length ? `<h2>Secret crimes (${secret.length})</h2><p class="muted">Only the gang knows about these.</p>${listOf(secret.map(gangCrime))}` : ''}${known.length ? `<h2>Crimes the police know about (${known.length})</h2>${listOf(known.map(gangCrime))}` : ''}${ms.length ? `<button class="btn wide" style="margin-top:18px" data-act="gang-crime" data-id="${id}">Add a crime</button>` : ''}
       ${g.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(g.notes)}</p>` : ''}`;
   },
+  phrases() {
+    const ps = people().filter(p => p.phrase), none = data.people.size - ps.length;
+    return pageTop('Catchphrases') + '<p class="muted">What everyone always says. Tap someone to open their page.</p>' + (none ? `<button class="btn main wide" style="margin:0 0 18px" data-act="phrase-all">Give random ones to the ${count(none, 'person', 'people')} without one</button>` : '') + (ps.length ? `<div class="laws">${listOf(ps.map(p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc('“' + p.phrase + '”')}</small></span></a></li>`))}</div>` : empty('Nobody has a catchphrase yet.'));
+  },
+  day: () => dayPage(),
   birthdays() {
     const ps = people().filter(p => bdayText(p.birthday)), none = data.people.size - ps.length, soon = ps.filter(p => daysTill(p.birthday) <= 30).sort((a, b) => daysTill(a.birthday) - daysTill(b.birthday) || byName(a, b));
     const row = p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(bdayText(p.birthday) + ([', today', ', tomorrow'][daysTill(p.birthday)] || ''))}</small></span></a></li>`;
@@ -581,12 +596,14 @@ const pages = {
   foods: () => pageTop('Favourite foods', '#/new/food', 'Add food') + '<p class="muted">The Random button picks from this list. Tap a food to rename or delete it.</p>' + (data.foods.size ? `<div class="chips">${all('foods').sort(byName).map(f => `<a class="chip tag" href="#/edit/food/${f.id}">${esc(f.name)}</a>`).join('')}</div>` : empty('No foods yet.')),
   tags: () => pageTop('Tags') + '<p class="muted">Tap a tag to rename, move or delete it.</p>' + groups().map(g => `<div class="head" style="margin:22px 0 8px"><h2 style="margin:0">${esc(g.name)}</h2><a class="textbtn" href="#/edit/group/${g.id}" aria-label="Edit category ${esc(g.name)}">Edit</a></div><div class="chips" style="margin:0">${tagsIn(g.id).map(t => `<a class="chip tag" href="#/edit/tag/${t.id}">${esc(t.name)}</a>`).join('')}<a class="chip tag add" href="#/new/tag?group=${g.id}">+ New tag</a></div>`).join('') + '<a class="btn main wide" style="margin-top:26px" href="#/new/group">Add category</a>',
   more() {
+    if (visitor()) return visitorPage();
     const last = localStorage.getItem('bc-backup'), samples = KINDS.some(k => all(k).some(x => x.sample));
     return pageTop('More') +
       `<dl>${line('Citizens', data.people.size)}${line('Families', data.families.size)}${line('Residential properties', data.houses.size)}${line('Commercial properties', all('workplaces').filter(w => useOf(w) === 'commercial').length)}${line('Recreational properties', all('workplaces').filter(w => useOf(w) === 'recreational').length)}${line('Vehicles', data.vehicles.size)}${line('Pets', data.pets.size)}</dl>
       ${['people', 'families', 'houses', 'vehicles', 'streets', 'workplaces'].every(k => !data[k].size) ? `<h2>Just want to try it?</h2><p>This adds some made-up people to play with. You can clear them later.</p><button class="btn" data-act="add-samples">Add pretend citizens</button>` : ''}
       ${samples ? `<h2>Pretend citizens</h2><p>This clears the made-up people and keeps anything you added or changed.</p><button class="btn" data-act="clear-samples">Clear the pretend citizens</button>` : ''}
-      <h2>Customize your city</h2>${listOf([['tags', data.tags.size, 'Tags', 'Hair colour, age and your own'], ['streets', data.streets.size, 'Streets', 'Add, rename or delete streets'], ['jobs', jobList().length, 'Jobs', 'Fix or rename jobs for everyone'], ['foods', data.foods.size, 'Favourite foods', 'What the Random button can pick'], ['relations', Object.values(BONDS).filter(b => !b[3]).length, 'Relationships', 'Friend, rival, boss and your own'], ['birthdays', people().filter(p => bdayText(p.birthday)).length, 'Birthdays', 'Who has a birthday coming up']].map(([k, n, l, t]) => `<li><a class="row" href="#/${k}"><span class="plate none">${n}</span><span><b>${l}</b><small>${t}</small></span></a></li>`))}
+      <h2>Customize your city</h2>${listOf([['tags', data.tags.size, 'Tags', 'Hair colour, age and your own'], ['streets', data.streets.size, 'Streets', 'Add, rename or delete streets'], ['jobs', jobList().length, 'Jobs', 'Fix or rename jobs for everyone'], ['foods', data.foods.size, 'Favourite foods', 'What the Random button can pick'], ['relations', Object.values(BONDS).filter(b => !b[3]).length, 'Relationships', 'Friend, rival, boss and your own'], ['phrases', people().filter(p => p.phrase).length, 'Catchphrases', 'What everyone always says'], ['birthdays', people().filter(p => bdayText(p.birthday)).length, 'Birthdays', 'Who has a birthday coming up']].map(([k, n, l, t]) => `<li><a class="row" href="#/${k}"><span class="plate none">${n}</span><span><b>${l}</b><small>${t}</small></span></a></li>`))}
+      <h2>Visitor mode</h2><p>Let a friend explore your city without changing anything. It can come with a hunt.</p><button class="btn" data-act="visit-on">Turn on visitor mode</button>
       <h2>Backup</h2><p>Your city is only saved on this device. A backup is one file with everything in it, photos too. Keep it somewhere safe, like iCloud Drive.</p>
       <p class="muted">Last backup: ${last ? esc(new Date(last).toLocaleDateString(undefined, { dateStyle: 'long' })) : 'never'}</p>
       <div id="backup"><button class="btn main" data-act="backup">Make a backup</button></div>
@@ -597,7 +614,7 @@ const pages = {
   },
   person(id) {
     const p = data.people.get(id), f = p && famOf(p), t = profTab.get(id) || 'info'; if (!p) return missing();
-    return `${jailNote(p)}<div class="hero"><div data-photo="${id}">${pic(p)}</div><div><h1>${esc(p.name)}</h1>${p.job ? `<div class="muted">${esc(jobTitle(p))}</div>` : ''}${f ? `<a class="btn" href="#/family/${f.id}">${esc(famLabel(f))}</a>` : ''}</div></div>${medals(id)}
+    return `${jailNote(p)}<div class="hero">${heroPic(p, !escapeOf(p) && jailOf(p))}<div><h1>${esc(p.name)}</h1>${p.job ? `<div class="muted">${esc(jobTitle(p))}</div>` : ''}${f ? `<a class="btn" href="#/family/${f.id}">${esc(famLabel(f))}</a>` : ''}</div></div>${p.phrase ? `<p class="phrase">“${esc(p.phrase)}”</p>` : ''}${medals(id)}
       ${tabBar(id, PROFILE, t)}<div id="prof">${PROFILE[t][1](id)}</div>`;
   },
   family(id) {
@@ -761,6 +778,9 @@ function recordBox(id) {
   const cs = crimesOf(id);
   return `<h2>Criminal record${cs.length ? ` (${cs.length})` : ''}</h2>${cs.length ? `<div class="crimes">${listOf(cs.map(crimeRow))}</div>` : '<p class="muted">Clean record.</p>'}<a class="btn wide" style="margin-top:14px" href="#/new/crime?person=${id}">Add a crime</a>`;
 }
+// In jail, the photo gets a height chart behind it and a sign. The photo itself never changes.
+const mugNo = id => String([...id].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 9973, 7) + 1000).slice(-4);
+const heroPic = (p, jailed) => jailed ? `<div class="mug"><div data-photo="${p.id}">${pic(p)}</div><p><small>Builder City Jail</small><b>${esc(p.name)}</b><i>No. ${mugNo(p.id)}</i></p></div>` : `<div data-photo="${p.id}">${pic(p)}</div>`;
 const poster = p => { const c = wantedOf(p); return `<a class="poster" href="#/crime/${c.id}"><i>Wanted</i>${pic(p)}<b>${esc(p.name)}</b><small>${esc(c.name)}</small><u>${c.bounty != null ? esc(money(c.bounty)) + ' reward' : 'No reward yet'}</u></a>`; };
 const LAW = { all: ['Everyone', () => true], jail: ['In jail', p => !escapeOf(p) && !!jailOf(p)], loose: ['On the loose', p => !escapeOf(p) && !!looseOf(p)], escaped: ['Escaped', p => !!escapeOf(p)], free: ['Free now', p => !wantedOf(p) && !jailOf(p)] };
 const gangCrime = c => `<li><a class="row" href="#/crime/${c.id}">${pic(data.people.get(c.personId))}<span><b>${esc(c.name)}</b><small>${esc(data.people.get(c.personId).name)}</small><small>${esc(whenText(c))}</small></span>${lawBadge(crimeState(c))}</a></li>`;
@@ -1671,7 +1691,8 @@ const forms = {
         <div class="sub" data-when="homeType=work">${field('Which workplace', `<select id="homeWork" name="homeWork"><option value="same">Default</option>${options(all('workplaces').sort(byName), w => w.name, r.homeType === 'work' && r.homeId !== r.workIds?.[0] ? r.homeId : '')}</select>`, 'homeWork')}<p class="muted" data-when="homeWork=same" style="margin:0">Default means the first place they work.</p></div></fieldset>` +
       `<div data-when="familyId=">${text('wealth', 'Wealth in dollars', r.wealth ?? '', 'inputmode="decimal" placeholder="Like 5000"')}</div>` +
       `<fieldset><legend>Tags</legend><div id="tagbox">${tagBox(r.tagIds || [])}</div></fieldset>` +
-      field('Favourite food', `<div class="pair"><input id="food" name="food" value="${esc(r.food)}" maxlength="200" autocomplete="off"><button type="button" class="btn" data-act="roll">Random</button></div>`, 'food') + notesBox(r.notes) +
+      field('Favourite food', `<div class="pair"><input id="food" name="food" value="${esc(r.food)}" maxlength="200" autocomplete="off"><button type="button" class="btn" data-act="roll">Random</button></div>`, 'food') +
+      field('Catchphrase', `<div class="pair"><input id="phrase" name="phrase" value="${esc(r.phrase)}" maxlength="120" autocomplete="off" placeholder="What do they always say?"><button type="button" class="btn" data-act="roll-phrase">Random</button></div>`, 'phrase') + notesBox(r.notes) +
       (underOpen && r.secrets?.length ? `<fieldset><legend>Secrets they already have</legend>${r.secrets.map((x, i) => `<textarea id="old${i}" aria-label="Secret ${i + 1}" style="width:100%;min-height:70px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px">${esc(x.text)}</textarea>`).join('')}<p class="muted" style="margin:0">Empty one to take it off.</p></fieldset>` : '') +
       field('Add a secret (can be blank)', `<textarea id="hush" name="hush" style="min-height:80px" placeholder="Like They can't actually swim"></textarea>`, 'hush') + '<p class="muted" style="margin:-12px 0 0">Once you save it, it gets locked away. It won\'t show on their page.</p>';
   },
@@ -1727,6 +1748,7 @@ function openForm(kind, id, query) {
   if (!old && kind === 'person') {
     rec.food = randomFood();
     rec.birthday = randomBday();
+    rec.phrase = randomPhrase();
     if (query.get('work')) rec.workIds = [query.get('work')];
     if (query.get('school')) rec.schoolId = query.get('school');
     if (query.get('family')) rec.familyId = query.get('family');
@@ -1785,7 +1807,7 @@ function build(kind, rec, v) {
     rec.familyId = v('familyId') === 'new' ? (n => (twinFam(n), add('families', { name: n, wealth: null })))(need(v('newFamily').replace(/\s+family$/i, ''), 'Type the new family name.')) : v('familyId');
     rec.alsoFamilyIds = [...document.querySelectorAll('[name=fam]:checked')].map(x => x.value).filter(x => x !== rec.familyId && data.families.has(x));
     const oldJob = form.rec.job || '', oldTitle = jobTitle(form.rec);
-    for (const k of ['job', 'food', 'notes']) rec[k] = v(k);
+    for (const k of ['job', 'food', 'notes', 'phrase']) rec[k] = v(k);
     if (!same(oldJob, rec.job)) { rec.rank = ''; if (oldJob && !form.isNew) rec.pastJobs = [...(rec.pastJobs || []), { title: oldTitle, date: todayIso() }]; }
     if (underOpen) rec.secrets = (rec.secrets || []).map((x, i) => ({ ...x, text: $(`#old${i}`) ? $(`#old${i}`).value.trim() : x.text })).filter(x => x.text);
     if (v('hush')) rec.secrets = [...(rec.secrets || []), { text: v('hush'), date: todayIso() }];
@@ -1915,9 +1937,9 @@ const onStreet = id => ['houses', 'workplaces'].flatMap(k => all(k).filter(x => 
 // Promoting someone, at their job or in a gang (g).
 function rankBox(id, g) {
   const p = data.people.get(id), gang = g && data.gangs.get(g); if (!p || (!g && !p.job)) return toast('Give them a job first.');
-  const list = gang ? gangLadder(gang) : ladderOf(p.job), title = gang ? gangRank(gang, id) : jobTitle(p), at = list.findIndex(x => same(x, title)), b = (i, label, kind = '') => `<button class="btn wide ${kind}" data-act="rank-set" data-p="${id}" data-g="${g || ''}" data-i="${i}">${label}</button>`;
+  const list = gang ? gangLadder(gang) : ladderOf(p.job), title = gang ? gangRank(gang, id) : jobTitle(p), spot = list.findIndex(x => same(x, title)), at = gang ? Math.max(0, spot) : spot, b = (i, label, kind = '') => `<button class="btn wide ${kind}" data-act="rank-set" data-p="${id}" data-g="${g || ''}" data-i="${i}">${label}</button>`;
   openDlg(`<h2>${esc(p.name)}</h2><p>${esc((gang ? gang.name + ': ' : 'Now: ') + title)}</p>${at < list.length - 1 ? b(at + 1, 'Promote to ' + esc(list[at + 1]), 'main') : '<p class="muted">They are at the top!</p>'}${at > 0 ? b(at - 1, 'Move down to ' + esc(list[at - 1])) : ''}
-    <h3>Or pick any rank</h3>${listOf(list.map((x, i) => `<li><button class="row" data-act="rank-set" data-p="${id}" data-g="${g || ''}" data-i="${i}"><span class="plate none">${i + 1}</span><span><b>${esc(x)}</b></span>${i === at ? '<span class="badge">Now</span>' : ''}</button></li>`).reverse())}
+    <h3>Or pick any rank</h3>${listOf(list.map((x, i) => `<li><button class="row" data-act="rank-set" data-p="${id}" data-g="${g || ''}" data-i="${i}"><span class="plate none">${i + 1}</span><span><b>${esc(x)}</b></span>${i === spot ? '<span class="badge">Now</span>' : ''}</button></li>`).reverse())}
     ${!gang && p.pastJobs?.length ? `<h3>Past jobs</h3>${listOf(p.pastJobs.map((x, i) => `<li class="rel"><div class="row"><span></span><span><b>${esc(x.title)}</b><small>${esc('Until ' + dateText(x.date))}</small></span></div><button class="textbtn" data-act="past-off" data-p="${id}" data-i="${i}" aria-label="Remove ${esc(x.title)}">Remove</button></li>`).reverse())}` : ''}`);
 }
 async function setRank(id, g, i) {
@@ -2125,7 +2147,7 @@ let trail = [], scrolls = {}, now = '';
 function swap(hash) { trail.pop(); if (location.hash === hash) render(); else location.replace(hash); }
 function goBack() { trail.length > 1 ? history.back() : location.replace('#/people'); }
 async function leaveForm() { if (form?.dirty && !await ask('Leave without saving?', 'Your changes on this page will be lost.', 'Leave', true)) return; form = null; goBack(); }
-const PARENT = { people: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
+const PARENT = { people: 'people', day: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', phrases: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
 /* ---------- the Gov lock: just for fun, it locks again each time the app is opened ---------- */
 // 1234 opens City Hall. 1988 opens both sides, and then a switch shows up to flip between them.
 const PIN = '1234', PIN2 = '1988', UNDER = 'The Black Alley';
@@ -2192,6 +2214,78 @@ function pressPin(k) {
     box.dataset.frozen = 'yes'; setTimeout(() => { if (here()) deny(); }, 200);
   } else setTimeout(() => { if (here()) { typed = ''; deny(); show(); } }, 200);
 }
+/* ---------- visitor mode: friends can look, but not change anything ---------- */
+// Kept outside the city's data, so closing the app doesn't end it. It ends by itself after a day, in case the password is forgotten.
+let guest = null; try { guest = JSON.parse(localStorage.getItem('bc-visitor')); } catch {}
+const saveGuest = () => guest ? localStorage.setItem('bc-visitor', JSON.stringify(guest)) : localStorage.removeItem('bc-visitor');
+const visitor = () => { if (guest && !(Date.now() - guest.at < 864e5)) { guest = null; saveGuest(); } return guest; };
+const LOOK = new Set(['close-dlg', 'tree-tap', 'zoom', 'zoom-all', 'zoom-fam', 'forrent', 'use', 'back', 'filter', 'jump', 'jump-tag', 'prof', 'police-filter', 'told', 'side', 'lock-up', 'pin', 'fund-past', 'visit-off', 'visit-try']);
+const NOGO = ['new', 'edit', 'streets', 'jobs', 'foods', 'relations', 'tags', 'birthdays', 'phrases', 'phototest', 'day'];
+function factsOf(p) {
+  const f = famOf(p), h = houseOf(p), st = data.streets.get(h?.streetId)?.name, pets = f ? all('pets').filter(x => x.familyId === f.id) : [], cars = carsOf(p), m = Number(String(p.birthday || '').slice(0, 2));
+  return [p.job && ['Works as: ' + jobTitle(p), x => jobTitle(x) === jobTitle(p)], p.food && ['Loves ' + p.food, x => x.food === p.food], p.age != null && ['Is ' + p.age + ' years old', x => x.age === p.age], st && ['Lives on ' + st, x => data.streets.get(houseOf(x)?.streetId)?.name === st],
+    m && ['Has a birthday in ' + MONTHS[m - 1], x => Number(String(x.birthday || '').slice(0, 2)) === m], pets[0] && ['Has a pet named ' + pets[0].name, x => x.familyId === p.familyId], cars[0] && ['Drives: ' + cars[0].name, x => carsOf(x).some(c => c.id === cars[0].id)], p.phrase && ['Always says “' + p.phrase + '”', x => x.phrase === p.phrase]].filter(Boolean);
+}
+// Enough true things to point at one person, never their name.
+function clueFor(p) { let left = all('people'); const out = []; for (const [t, ok] of factsOf(p)) { const next = left.filter(ok); if (next.length < left.length || !out.length) { out.push(t); left = next; } if (left.length === 1 && out.length > 1 || out.length === 4) break; } return out; }
+function makeHunt() { const xs = all('people').filter(p => factsOf(p).length > 1); for (let i = xs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [xs[i], xs[j]] = [xs[j], xs[i]]; } return xs.slice(0, 5).map(p => p.id); }
+function huntCheck(id) {
+  if (!guest) return; if (underOpen && !guest.deep) { guest.deep = true; saveGuest(); }
+  if (!guest.hunt?.includes(id) || guest.found.includes(id) || !data.people.has(id)) return;
+  guest.found.push(id); saveGuest(); const n = guest.hunt.filter(x => data.people.has(x)).length; toast(guest.found.length >= n ? 'You found everyone! You win!' : `You found ${firstName(id)}! ${guest.found.length} of ${n}`);
+}
+function visitorPage() {
+  const hunt = (guest.hunt || []).filter(x => data.people.has(x)), got = hunt.filter(x => guest.found.includes(x)).length;
+  return pageTop('Welcome, visitor!') + '<p>Look around all you want. You can\'t break anything.</p>' + (hunt.length ? `<h2>The hunt: ${got} of ${hunt.length}</h2><p class="muted">${got === hunt.length ? 'You found everyone! Nice work.' : 'Who is it? Open their page when you think you know.'}</p><div class="hunt">${hunt.map((id, i) => { const p = data.people.get(id), yes = guest.found.includes(id); return yes ? `<a class="clue won" href="#/person/${id}">${pic(p)}<span><b>Found: ${esc(p.name)}</b></span></a>` : `<div class="clue"><span class="pic">${i + 1}</span><span>${clueFor(p).map(t => `<b>${esc(t)}</b>`).join('')}</span></div>`; }).join('')}</div>` : '') + (guest.deep ? '<div class="hush"><h2>Bonus</h2><p>You found somewhere you were not supposed to be. Tell nobody.</p></div>' : '') + '<button class="btn wide" style="margin-top:26px" data-act="visit-off">Turn off visitor mode</button>';
+}
+
+/* ---------- pass a day ---------- */
+const dice = n => Math.floor(Math.random() * n), oneOf = xs => xs[dice(xs.length)], bare1 = ({ sample, ...x }) => x;
+const grown = p => !isYoung(p), PETTY = ['Shoplifting', 'Pickpocketing', 'Graffiti', 'Speeding', 'Trespassing', 'Stealing a bike', 'Painting a statue pink', 'Letting the ducks out'], PETS = [['Biscuit', 'Dog'], ['Pebble', 'Cat'], ['Nacho', 'Parrot'], ['Waffles', 'Dog'], ['Sir Hops', 'Rabbit'], ['Button', 'Hamster'], ['Captain Quack', 'Duck'], ['Noodle', 'Snake'], ['Marble', 'Cat'], ['Turbo', 'Turtle']], LOOT = [['Golden trophy', 900], ['Rare blue brick', 350], ['Antique clock', 600], ['Signed guitar', 750], ['Diamond ring', 2500], ['Old treasure map', 450]];
+// Each maker gives back what might happen, or nothing if it can't. "go" works out the change when Yes is tapped, so it is always up to date.
+function dayMakers(free) {
+  const out = free.filter(p => !jailOf(p)), who = f => oneOf(out.filter(f)), P = id => data.people.get(id), put = (k, x) => ({ in: k, put: x }), linked = (a, b) => [...relatives(a)].some(([r]) => r === b);
+  const pay = (id, n) => { const w = purse(id); return w && w.rec.wealth != null && w.rec.wealth + n >= 0 ? put(w.in, { ...bare1(w.rec), wealth: cents(w.rec.wealth + n) }) : null; }, two = f => { const a = who(() => true), b = a && who(x => x.id !== a.id && f(a, x)); return a && b ? [a, b] : null; };
+  const bond = (a, b, kind, note) => { const g = BONDS[kind]?.[0]; return P(a) && P(b) && g && !BONDS[kind][3] && !bondIn(a, b, g) ? [put('bonds', { id: newId(), a, b, kind, label: '', note })] : null; };
+  const M = {
+    promote() { const p = who(p => p.job && p.rank !== ladderOf(p.job).at(-1) && ladderOf(p.job).findIndex(x => same(x, jobTitle(p))) < ladderOf(p.job).length - 1); if (!p) return; const l = ladderOf(p.job), old = jobTitle(p), rank = l[l.findIndex(x => same(x, old)) + 1]; return { ids: [p.id], t: `${p.name} got promoted to ${rank}!`, go: () => P(p.id)?.job === p.job && jobTitle(P(p.id)) === old ? [put('people', { ...bare1(P(p.id)), rank, pastJobs: [...(P(p.id).pastJobs || []), { title: old, date: todayIso() }] })] : null }; },
+    friends() { const x = two((a, b) => !bondIn(a.id, b.id, 'friend') && !bondIn(a.id, b.id, 'rival') && !linked(a.id, b.id)); if (!x) return; const how = oneOf(['Met in line for pizza', 'Both missed the same bus', 'Built a snowman together', 'Laughed at the same bad joke']); return { ids: x.map(p => p.id), t: `${x[0].name} and ${x[1].name} became friends. ${how}!`, go: () => bond(x[0].id, x[1].id, 'friend', how) }; },
+    fight() { const x = two((a, b) => !bondIn(a.id, b.id, 'rival')); if (!x) return; const why = oneOf(['who makes the best pizza', 'a parking spot', 'a borrowed hat', 'the last donut', 'whose turn it was', 'a very loud trumpet']); return { ids: x.map(p => p.id), t: `${x[0].name} and ${x[1].name} had a big fight about ${why}. Make them rivals?`, go: () => bond(x[0].id, x[1].id, 'rival', 'Fought about ' + why) }; },
+    dating() { const x = two((a, b) => a.age > 18 && b.age > 18 && Math.abs(a.age - b.age) <= 12 && !(a.familyId && a.familyId === b.familyId) && !linked(a.id, b.id) && ![a, b].some(p => bondsOf(p.id).some(y => y.group === 'love') || relativesLove(p.id))); return x && { ids: x.map(p => p.id), t: `${x[0].name} and ${x[1].name} went on a date, and it went really well! Are they dating now?`, go: () => bond(x[0].id, x[1].id, 'dating', '') }; },
+    lucky() { const p = who(p => purse(p.id).rec.wealth != null); if (!p) return; const n = oneOf([20, 50, 100, 250]), how = oneOf(['found a treasure chest in the garden', 'won a pie eating contest', 'sold an old painting', 'won the city raffle']); return { ids: [p.id], t: `${p.name} ${how} and got ${money(n)}.`, go: () => { const o = pay(p.id, n); return o && [o]; } }; },
+    oops() { const p = who(p => purse(p.id).rec.wealth >= 200); if (!p) return; const n = oneOf([10, 20]), how = oneOf(['dropped their wallet in the fountain', 'broke a shop window with a football', 'bought a hat that was way too big', 'let the bath overflow']); return { ids: [p.id], t: `${p.name} ${how}. It cost ${money(n)}.`, go: () => { const o = pay(p.id, -n); return o && [o]; } }; },
+    ticket() { const x = oneOf(all('laws').filter(l => l.fine)), p = x && who(p => purse(p.id).rec.wealth >= x.fine); return p && { ids: [p.id], t: `${p.name} broke a city law: ${x.name}. Give them the ${money(x.fine)} fine?`, go: () => { const o = data.laws.has(x.id) && P(p.id) && pay(p.id, -x.fine), w = purse(p.id); return o ? [o, put('funds', { id: newId(), type: 'fine', name: x.name, lawId: x.id, personId: p.id, who: p.name, amount: x.fine, date: todayIso(), at: Date.now(), from: { in: w.in, id: w.rec.id } })] : null; } }; },
+    medal() { const k = oneOf(awardsOf('kind')), p = k && who(() => true); if (!p) return; const why = oneOf(['Saved a cat from a tree', 'Helped a stranger carry boxes', 'Put out a kitchen fire', 'Found a lost kid', 'Fixed the town clock']); return { ids: [p.id], t: `${why}! Should ${p.name} get ${k.name}?`, go: () => P(p.id) && data.awards.has(k.id) ? [put('awards', { id: newId(), type: 'given', awardId: k.id, name: k.name, personId: p.id, why, date: todayIso(), at: Date.now() })] : null }; },
+    crime() { const p = who(p => grown(p) && !jailOf(p) && !wantedOf(p)); if (!p) return; const name = oneOf(PETTY), months = 1 + dice(3); return { ids: [p.id], t: `Someone saw ${p.name} doing it: ${name.toLowerCase()}! Are they on the loose?`, go: () => P(p.id) ? [put('crimes', { id: newId(), personId: p.id, name, date: todayIso(), months, days: 0, release: '', bail: null, loose: true, notes: '' })] : null }; },
+    escape() { const p = oneOf(free.filter(p => jailOf(p) && !escapeOf(p))); if (!p) return; const c = jailOf(p), how = oneOf(['in a laundry cart', 'dressed as a guard', 'through a tunnel', 'while everyone was watching the game']); return { ids: [p.id], t: `${p.name} escaped from jail ${how}!`, go: () => { const x = data.crimes.get(c.id); return x && inJail(x) ? [put('crimes', { ...x, escaped: true, escapedOn: todayIso(), bounty: null })] : null; } }; },
+    arrest() { const p = who(p => looseOf(p)); if (!p) return; const c = looseOf(p), cop = oneOf(people().filter(x => x.id !== p.id && isCop(x) && !jailOf(x))); return { ids: [p.id], t: `${cop ? cop.name : 'The police'} caught ${p.name}!`, go: () => { const x = data.crimes.get(c.id), m = x?.months || (x?.days ? 0 : 1); return x?.loose ? [put('crimes', { ...x, loose: false, arrestedOn: todayIso(), months: m, release: addTime(todayIso(), m, x.days || 0), bounty: null, catches: [...(x.catches || []), { by: cop?.id || '', date: todayIso(), bounty: cop ? x.bounty ?? null : null }] })] : null; } }; },
+    pet() { const p = who(p => famOf(p)), [name, kind] = oneOf(PETS); return p && !all('pets').some(x => same(x.name, name)) && { ids: [p.id], t: `A ${kind.toLowerCase()} followed ${p.name} home. Keep it and call it ${name}?`, go: () => data.families.has(p.familyId) ? [put('pets', { id: newId(), name, kind, familyId: p.familyId, notes: '' })] : null }; },
+    food() { const p = who(p => p.food), food = p && randomFood(p.food); return p && food && food !== p.food && { ids: [p.id], t: `${p.name} is sick of ${p.food} and has a new favourite food: ${food}.`, go: () => P(p.id) ? [put('people', { ...bare1(P(p.id)), food })] : null }; },
+    saying() { const p = who(() => true), phrase = p && randomPhrase(p.phrase); return p && { ids: [p.id], t: `${p.name} won't stop saying “${phrase}” Make it their catchphrase?`, go: () => P(p.id) ? [put('people', { ...bare1(P(p.id)), phrase })] : null }; }
+  };
+  // Only if The Black Alley is already unlocked.
+  const gangster = g => oneOf(g.memberIds.map(P).filter(p => p && free.includes(p) && grown(p) && !jailOf(p)));
+  const D = {
+    robbery() { const g = oneOf(all('gangs')), p = g && gangster(g), w = oneOf(all('workplaces')); if (!p || !w) return; const loot = oneOf([300, 800, 1500, 4000]); return { dark: true, ids: [p.id], t: `${p.name} robbed ${w.name} for ${g.name} and got away with ${money(loot)}. Nobody knows.`, go: () => P(p.id) && data.gangs.has(g.id) ? [put('crimes', { id: newId(), personId: p.id, name: 'Robbed ' + w.name, date: todayIso(), when: 'day', endDate: '', noStart: false, months: 0, days: 0, release: '', bail: null, secret: true, gangId: g.id, loot, notes: '' })] : null }; },
+    stolen() { const g = oneOf(all('gangs')), w = oneOf(all('workplaces')), [name, price] = oneOf(LOOT); return g && w && { dark: true, ids: [], t: `${g.name} stole something from ${w.name}: ${name.toLowerCase()}. Put it on the black market for ${money(price)}?`, go: () => data.gangs.has(g.id) ? [put('items', { id: newId(), name, price, gangId: g.id, fromId: w.id, notes: '' })] : null }; },
+    climb() { const g = oneOf(all('gangs')), p = g && gangster(g); if (!p || p.id === g.leaderId) return; const l = gangLadder(g), at = Math.max(0, l.findIndex(x => same(x, gangRank(g, p.id)))), rank = l[at + 1]; return rank && { dark: true, ids: [p.id], t: `${p.name} impressed ${g.name} and moved up to ${rank}.`, go: () => { const x = data.gangs.get(g.id); return x?.memberIds.includes(p.id) ? [put('gangs', { ...x, memberRanks: { ...x.memberRanks, [p.id]: rank } })] : null; } }; }
+  };
+  return { M, D };
+}
+const relativesLove = id => [...relatives(id)].some(([, l]) => l === 'Partner');
+const shuffled = xs => { xs = [...xs]; for (let i = xs.length - 1; i > 0; i--) { const j = dice(i + 1); [xs[i], xs[j]] = [xs[j], xs[i]]; } return xs; };
+function makeDay() {
+  const out = [], used = new Set(), want = 3 + dice(3), free = () => people().filter(p => !used.has(p.id)), add = e => { if (!e) return; out.push({ ...e, state: '' }); e.ids.forEach(x => used.add(x)); };
+  if (underOpen && all('gangs').length) for (const k of shuffled(['robbery', 'stolen', 'climb']).slice(0, 1 + dice(2))) add(dayMakers(free()).D[k]());
+  for (const k of shuffled(Object.keys(dayMakers([]).M))) { if (out.length >= want) break; const f = free(); if (!f.length) break; add(dayMakers(f).M[k]()); }
+  return shuffled(out);
+}
+const dayNo = () => Number(localStorage.getItem('bc-day') || 0);
+function dayPage() {
+  const ev = ui.day, left = ev?.filter(e => !e.state).length;
+  return `<div class="look-day font-bold" style="--sacc:#2d6cc0;--son:#ffffff"><div class="site-top">${SCENES.custom}<h1>${ev ? 'Day ' + dayNo() : 'Pass a day'}</h1><p class="site-tag">${ev ? (left ? 'Here is what happened. You decide!' : 'That was quite a day.') : 'See what your citizens get up to'}</p></div>${ev ? ev.map((e, i) => `<div class="dayev ${e.dark ? 'dark' : ''} ${e.state}"><p>${esc(e.t)}</p>${e.state ? `<div class="dayans"><b>${e.state === 'yes' ? 'It happened' : e.state === 'no' ? 'It never happened' : "That can't happen anymore"}</b>${e.state === 'late' ? '' : `<button class="textbtn" data-act="day-undo" data-i="${i}">Undo</button>`}</div>` : `<div class="pair"><button class="btn main" style="flex:1" data-act="day-yes" data-i="${i}">Yes</button><button class="btn" style="flex:1" data-act="day-no" data-i="${i}">No</button></div>`}</div>`).join('') : ''}${ev && !ev.length ? empty('Nothing happened today. Add more people first!') : ''}<button class="btn ${left ? '' : 'main'} wide" style="margin-top:16px" data-act="day">${ev ? 'Pass another day' : 'Pass a day'}</button>${left ? '<p class="muted" style="margin-top:10px;text-align:center">Anything you skip never happened.</p>' : ''}</div>`;
+}
+
 /* ---------- just looking, or editing ---------- */
 // Every page is just for looking: anything that adds or changes something is hidden.
 // On a list, Edit shows those buttons. On a person, house and so on, Edit opens one screen with the form and those same buttons.
@@ -2200,6 +2294,7 @@ const editOn = new Set(), LISTS = ['people', 'families', 'solo', 'properties', '
 { const el = document.createElement('style'); el.textContent = `body.view :is(${CHANGES}), body.view :is([data-act="tree-add"], [data-act="tree-cut"], [data-act="fund-undo"]), body:not(.view) .vw { display: none !important; } body.view #main .row:is([data-act="fund"], [data-act="law"], [data-act="award"]) { pointer-events: none; }`; document.head.append(el); }
 function render() {
   const hash = location.hash || '#/people', [path, qs] = hash.slice(2).split('?'), [a, b, c] = path.split('/');
+  document.body.classList.toggle('visitor', !!visitor()); if (guest && NOGO.includes(a)) return location.replace('#/more');
   if (trail.at(-2) === hash) trail.pop(); else if (trail.at(-1) !== hash) trail.push(hash);
   form = null;
   const isForm = a === 'new' || a === 'edit', isTab = ['people', 'families', 'properties', 'vehicles', 'gov', 'gangs', 'more'].includes(a);
@@ -2208,10 +2303,11 @@ function render() {
   if (!locked && ['gangs', 'gang', 'market', 'item'].includes(a)) side = 'under'; else if (['police', 'funds', 'laws', 'awards'].includes(a)) side = 'city';
   $('#nav').hidden = isForm; document.body.classList.toggle('locked', locked);
   document.querySelectorAll('#nav a').forEach(l => l.getAttribute('href') === '#/' + PARENT[a] ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'));
-  const record = !locked && !isForm && data[PLURAL[a]]?.has(b) && Object.hasOwn(pages, a), canEdit = record || (!locked && (LISTS.includes(a) || (a === 'gov' && side === 'under'))), editing = canEdit && !record && editOn.has(hash);
-  document.body.classList.toggle('view', canEdit && !editing);
+  const record = !guest && !locked && !isForm && data[PLURAL[a]]?.has(b) && Object.hasOwn(pages, a), canEdit = record || (!guest && !locked && (LISTS.includes(a) || (a === 'gov' && side === 'under'))), editing = canEdit && !record && editOn.has(hash);
+  document.body.classList.toggle('view', !!guest || (canEdit && !editing));
   const editBtn = record ? `<a class="textbtn" href="#/edit/${a}/${b}">Edit</a>` : canEdit ? `<button class="textbtn" data-act="edit-on">${editing ? 'Done' : 'Edit'}</button>` : '';
-  $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' + (data[PLURAL[b]]?.has(c) ? '<button class="textbtn" data-act="done">Done</button>' : '') : isTab ? '<span class="brand">Builder City</span>' + (!locked && ['gov', 'gangs'].includes(a) ? `<span style="display:flex;gap:18px"><button class="textbtn" data-act="lock-up">Lock</button>${editBtn}</span>` : editBtn)
+  const gotN = guest?.hunt?.length ? `<a class="textbtn" href="#/more">Hunt ${guest.found.length}/${guest.hunt.length}</a>` : '';
+  $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' + (data[PLURAL[b]]?.has(c) ? '<button class="textbtn" data-act="done">Done</button>' : '') : isTab ? '<span class="brand">Builder City</span>' + (!locked && ['gov', 'gangs'].includes(a) ? `<span style="display:flex;gap:18px"><button class="textbtn" data-act="lock-up">Lock</button>${editBtn}</span>` : editBtn || gotN)
     : '<button class="textbtn" data-act="back">Back</button>' + editBtn;
   if (isForm) openForm(b, a === 'edit' ? c : null, new URLSearchParams(qs));
   else $('#main').innerHTML = locked ? lockPage() : Object.hasOwn(pages, a) ? pages[a](b) : missing();
@@ -2219,6 +2315,7 @@ function render() {
   const moved = now !== hash; now = hash;
   if (isForm && !moved) toast('Saved');
   if (moved) closeDlg();
+  if (guest) huntCheck(a === 'person' ? b : null);
   startTree(hash);
   if (moved) { scrollTo(0, isForm ? 0 : scrolls[hash] || 0); $('#main').focus({ preventScroll: true }); }
   fillPhotos(hash); if (a === 'more') { offlineStatus(); spaceStatus(); }
@@ -2323,7 +2420,28 @@ const acts = {
   prof(el) {
     if (form) return showTab(el.dataset.id, el.dataset.v);
     profTab.set(el.dataset.id, el.dataset.v); document.querySelectorAll('.seg .chip').forEach(c => c.setAttribute('aria-pressed', c === el)); const { id, v } = el.dataset; $('#prof').innerHTML = data.people.has(id) ? PROFILE[v][1](id) : pages.workplace(id, v); fillPhotos(now); },
-  law(el) { ui.law = el.dataset.v; document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el)); $('#results').innerHTML = policeResults(); },
+  'police-filter'(el) { ui.law = el.dataset.v; document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el)); $('#results').innerHTML = policeResults(); },
+  day() { ui.day = makeDay(); localStorage.setItem('bc-day', dayNo() + 1); if (location.hash === '#/day') { render(); scrollTo(0, 0); } else location.hash = '#/day'; },
+  async 'day-yes'({ dataset: { i } }) {
+    const e = ui.day[i]; if (e.state) return; const ops = e.go(); if (!ops || ops.some(o => !o)) { e.state = 'late'; return render(); }
+    const back = ops.map(o => ({ o, was: data[o.in].get(o.put.id) }));
+    try { await commit(ops); bumpChanges(); } catch (x) { console.error(x); return toast("That didn't save. Try again."); }
+    e.state = 'yes'; e.back = back; render();
+  },
+  'day-no'({ dataset: { i } }) { ui.day[i].state = 'no'; render(); },
+  async 'day-undo'({ dataset: { i } }) {
+    const e = ui.day[i]; if (e.state === 'no') { e.state = ''; return render(); }
+    if (e.back.some(({ o }) => data[o.in].get(o.put.id) !== o.put)) return toast('Something changed since then, so this can\'t be undone here.');
+    try { await commit(e.back.map(({ o, was }) => was ? { in: o.in, put: was } : { in: o.in, del: o.put.id })); bumpChanges(); } catch (x) { console.error(x); return toast("That didn't save. Try again."); }
+    e.state = ''; e.back = null; render();
+  },
+  'visit-on'() { openDlg(`<h2>Visitor mode</h2><p>Pick a password. You'll need it to turn this off.</p>${text('vpin', 'Password', '', 'autocapitalize="none" placeholder="At least 3 letters or numbers"')}<label class="check"><input type="checkbox" id="vhunt" checked><span>Add a hunt: find 5 people from clues</span></label><p class="muted" style="font-size:14px">If you forget the password, it turns off by itself after 24 hours.</p><p class="err" id="verr" role="alert"></p><button class="btn main wide" data-act="visit-start">Turn it on</button>`); },
+  'visit-start'() {
+    const pin = $('#vpin').value.trim(); if (pin.length < 3) { $('#verr').textContent = 'Use at least 3 letters or numbers.'; return; }
+    guest = { pin, at: Date.now(), hunt: $('#vhunt').checked ? makeHunt() : [], found: [], deep: false }; saveGuest(); editOn.clear(); ui.day = null; unlocked = underOpen = false; side = 'city'; closeDlg(); trail = []; toast('Visitor mode is on'); if (location.hash === '#/more') { render(); scrollTo(0, 0); } else location.hash = '#/more';
+  },
+  'visit-off'() { openDlg(`<h2>Turn off visitor mode</h2>${text('vpin', 'Password', '', 'autocapitalize="none"')}<p class="err" id="verr" role="alert"></p><button class="btn main wide" data-act="visit-try">Turn it off</button>`); },
+  'visit-try'() { if (!guest) { closeDlg(); return render(); } if ($('#vpin').value.trim().toLowerCase() !== guest.pin.toLowerCase()) { $('#verr').textContent = "That's not it."; return; } guest = null; saveGuest(); unlocked = underOpen = false; side = 'city'; closeDlg(); toast('Welcome back!'); render(); },
   'edit-on'() { if (!editOn.delete(now)) editOn.add(now); render(); },
   done: () => finish(),
   told: () => $('#told')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }),
@@ -2524,6 +2642,14 @@ const acts = {
   'shrink-all': () => shrinkAll(),
   'ph-random'() { const xs = withPhotos().filter(x => x.id !== ui.photo); if (xs.length) { ui.photo = xs[Math.floor(Math.random() * xs.length)].id; render(); } },
   'roll-bday'() { const [m, d] = randomBday().split('-').map(Number); $('#bmonth').value = m; $('#bday').value = d; form.dirty = true; },
+  'roll-phrase'() { const f = $('#phrase'); f.value = randomPhrase(f.value); form.dirty = true; },
+  async 'phrase-all'() {
+    const ps = all('people').filter(p => !p.phrase); if (!await ask('Give random catchphrases?', `This picks one for ${count(ps.length, 'person', 'people')}. Nobody who already has one changes.`, 'Give catchphrases')) return;
+    const used = new Set(all('people').map(p => p.phrase)), bag = () => { const xs = PHRASES.filter(x => !used.has(x)); for (let i = xs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [xs[i], xs[j]] = [xs[j], xs[i]]; } return xs; };
+    let xs = bag(); const next = () => { if (!xs.length) { used.clear(); xs = bag(); } return xs.pop(); };
+    try { await commit(ps.map(({ sample, ...p }) => ({ in: 'people', put: { ...p, phrase: next() } }))); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
+    render();
+  },
   roll() { const f = $('#food'); f.value = randomFood(f.value); form.dirty = true; },
   'no-photo'() { form.photo = null; form.dirty = true; $('#preview').innerHTML = '<span class="pic">No photo</span>'; $('#nophoto').hidden = true; }
 };
@@ -2534,7 +2660,7 @@ document.addEventListener('click', async e => {
   if (form?.dirty && !await save('stay')) return;
   if (href?.includes('found=1')) swap(href); else if (href) location.hash = href; else acts[el.dataset.act](el);
 }, true);
-document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) acts[el.dataset.act](el); });
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; if (visitor() && !LOOK.has(el.dataset.act)) return toast('Visitors can only look around.'); acts[el.dataset.act](el); });
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { ui.q = e.target.value; $('#results').innerHTML = peopleResults(); }
   if (e.target.id === 'linkq') $('#linklist').innerHTML = linkChoices(e.target.value.trim());
