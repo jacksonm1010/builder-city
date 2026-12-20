@@ -509,7 +509,7 @@ function notices() {
 // Streets, homes, shops, vehicles and people each belong to a place. Most work it out from something else: a home from
 // its street, a person from their home. Nothing written down means the main city, so everything from before is there.
 // The names are set here on purpose. Nobody can change them in the app.
-const PLACES = { city: 'Builder City', country: 'Country', ocean: 'Ocean' };
+const PLACES = { city: 'Builder City', country: 'Robert Meadows', ocean: 'Scholtens Bay' };
 const placeName = k => PLACES[k], okPlace = k => Object.hasOwn(PLACES, k || '') ? k : 'city';
 ui.place = okPlace(localStorage.getItem('bc-place')); ui.stats = 'all';
 const placeOfRec = x => okPlace(x?.place);
@@ -575,14 +575,17 @@ const priceOf = x => { const n = Number(x.price.replace(/[$,]/g, '')); return x.
 const menuOf = w => siteItems(w.site?.items).map(x => ({ name: x.name, price: priceOf(x) })).filter(x => x.price);
 // A place is owned by people, or by the city itself. Places with no owner sit out payday: no wages, no customers.
 const cityOwns = w => !!w.cityOwned && !ownersOf(w).length, owned = w => cityOwns(w) || ownersOf(w).length > 0;
-const sells = w => owned(w) && !w.school && (menuOf(w).length > 0 || (useOf(w) === 'commercial' && ownersOf(w).length > 0 && !['police', 'hospital', 'fire'].includes(w.site?.style)));
+// Payday only touches people with the NPC tag. Everyone else is left alone: no wages, no shopping, and no money from their shops.
+const isNpc = p => tagsOf(p || {}).some(t => ['npc', 'npcs'].includes(t.name.trim().toLowerCase()));
+const payers = w => ownersOf(w).filter(isNpc), inPlay = w => cityOwns(w) || payers(w).length > 0;
+const sells = w => inPlay(w) && !w.school && (menuOf(w).length > 0 || (useOf(w) === 'commercial' && payers(w).length > 0 && !['police', 'hospital', 'fire'].includes(w.site?.style)));
 const paydayOn = d => data.paydays.get('pay-' + d), paydaysPast = () => all('paydays').sort((a, b) => b.day.localeCompare(a.day));
 const gotPaid = (p, w) => shiftOf(p, w).paid === todayIso() || !!paydayOn(todayIso())?.paid.some(x => x[0] === p.id && x[1] === w.id);
 // Keeps track of everyone's money while a payday is worked out. Nothing is saved until the end.
 function ledger() {
   const bal = new Map(), L = { city: { wages: 0, sales: 0 }, cash: cityCash() };
   const key = id => { const w = purse(id), k = w.in + '/' + w.rec.id; if (!bal.has(k)) bal.set(k, { in: w.in, id: w.rec.id, was: w.rec.wealth || 0, now: w.rec.wealth || 0 }); return bal.get(k); };
-  const owners = w => [...new Set(ownersOf(w).map(p => key(p.id)))];
+  const owners = w => [...new Set(payers(w).map(p => key(p.id)))];
   L.has = id => key(id).now;
   L.add = (id, n) => { const x = key(id); x.now = cents(x.now + n); };
   // Owners split it evenly. If one runs out, the others cover the rest.
@@ -609,15 +612,17 @@ function makePayday(day = todayIso()) {
   const [y, m, d] = day.split('-').map(Number), dow = new Date(y, m - 1, d).getDay(), L = ledger(), shops = new Map(), lines = new Map(), paid = [], budget = new Map();
   const shop = w => { if (!shops.has(w.id)) shops.set(w.id, { id: w.id, name: w.name, sold: 0, paid: 0, things: 0 }); return shops.get(w.id); };
   const say = (id, t, miss) => { const x = lines.get(id) || { p: id, name: data.people.get(id).name, t: [], k: 'ok' }; x.t.push(t); if (miss) x.k = 'miss'; lines.set(id, x); };
-  for (const w of all('workplaces').filter(owned).sort(byName)) for (const p of staffOf(w)) {
+  for (const w of all('workplaces').filter(owned).sort(byName)) for (const p of staffOf(w).filter(isNpc)) {
     const s = shiftOf(p, w); if (!s.pay || !s.days.includes(dow) || gotPaid(p, w) || jailOf(p)) continue;
+    // Working for someone who isn't an NPC: no pay, but they may still go shopping with their family's money.
+    if (!inPlay(w)) { if (!budget.has(p.id) && L.has(p.id) >= 20) { budget.set(p.id, 20 + dice(50)); say(p.id, `worked at ${w.name}`); } continue; }
     if (!L.take(w, s.pay)) { say(p.id, `worked at ${w.name} but didn't get paid, because ${ownersOf(w).length ? 'the owner' : 'the city'} doesn't have enough money`, true); continue; }
     L.add(p.id, s.pay); paid.push([p.id, w.id]); const t = shop(w); t.paid = cents(t.paid + s.pay); budget.set(p.id, (budget.get(p.id) || 0) + s.pay * (.6 + Math.random() * .6)); say(p.id, `earned ${money(s.pay)} at ${w.name}`);
   }
   const open = all('workplaces').filter(sells);
-  if (paid.length && open.length) {
+  if (open.length) {
     // A few people who didn't work today go shopping too.
-    for (const p of all('people')) if (!budget.has(p.id) && !jailOf(p) && (p.age == null || p.age > 12) && purse(p.id).rec.wealth >= 200 && dice(4) === 0) budget.set(p.id, 20 + dice(50));
+    for (const p of all('people')) if (isNpc(p) && !budget.has(p.id) && !jailOf(p) && (p.age == null || p.age > 12) && purse(p.id).rec.wealth >= 200 && dice(4) === 0) budget.set(p.id, 20 + dice(50));
     for (const [id, want] of budget) {
       const p = data.people.get(id), got = new Set(); let left = want;
       for (let i = 0; i < 3 && left >= 3; i++) {
@@ -635,14 +640,17 @@ function makePayday(day = todayIso()) {
     }
   }
   const sum = k => cents([...shops.values()].reduce((t, x) => t + x[k], 0));
-  return { L, row: { id: 'pay-' + day, name: 'Payday', day, at: Date.now(), paid, lines: [...lines.values()].map(x => ({ p: x.p, name: x.name, k: x.k, t: x.t.join(', then ') })), shops: [...shops.values()], moves: L.moves(), wages: sum('paid'), sales: sum('sold') } };
+  const told = [...lines.values()].filter(x => x.t.length > 1 || x.k === 'miss' || !x.t[0].startsWith('worked at'));
+  return { L, row: { id: 'pay-' + day, name: 'Payday', day, at: Date.now(), paid, lines: told.map(x => ({ p: x.p, name: x.name, k: x.k, t: x.t.join(', then ') })), shops: [...shops.values()], moves: L.moves(), wages: sum('paid'), sales: sum('sold') } };
 }
+const NPCHELP = 'Payday is only for people with the NPC tag. The owner needs the NPC tag too, or it can be Builder City.';
 let paying = false;
 async function runPayday() {
   const day = todayIso(); if (paying) return; if (paydayOn(day)) return render(); paying = true;
   try {
     const { row, L } = makePayday(day);
-    if (!row.paid.length) return openDlg(`<h2>Nobody got paid</h2><p>${row.lines.length ? `${count(row.lines.length, 'person', 'people')} worked today, but the owners don't have enough money. Give the owner's family some wealth, add money to City funds, or lower the pay.` : `A place needs an owner, and workers who work on ${WEEKLONG[new Date().getDay()]}s. Or maybe everyone got paid already.`}</p>`);
+    const miss = row.lines.filter(l => l.k === 'miss').length;
+    if (!row.paid.length && !row.sales) return openDlg(`<h2>Nobody got paid</h2><p>${miss ? `${count(miss, 'person', 'people')} worked today, but the owners don't have enough money. Give the owner's family some wealth, add money to City funds, or lower the pay.` : `${NPCHELP} They also have to work on ${WEEKLONG[new Date().getDay()]}s. Or maybe everyone got paid already.`}</p>`);
     await commit([{ in: 'paydays', put: row }, ...L.ops(day), ...paydaysPast().slice(13).map(x => ({ in: 'paydays', del: x.id }))]); bumpChanges(); toast(`${count(row.paid.length, 'person', 'people')} got paid!`); render(); scrollTo(0, 0);
   } catch (e) { console.error(e); toast("That didn't save. Try again."); } finally { paying = false; }
 }
@@ -654,7 +662,7 @@ async function undoPayday() {
 }
 // One worker, one day, right now.
 async function payOne(pid, wid) {
-  const w = data.workplaces.get(wid), was = data.people.get(pid); if (!was || !w || paying) return; const s = shiftOf(was, w); if (!owned(w)) return toast('Pick an owner first, so someone can pay them.'); if (!s.pay) return toast('Pick their pay first.');
+  const w = data.workplaces.get(wid), was = data.people.get(pid); if (!was || !w || paying) return; const s = shiftOf(was, w); if (!isNpc(was) || !inPlay(w)) return toast('Payday is only for people with the NPC tag.'); if (!s.pay) return toast('Pick their pay first.');
   if (gotPaid(was, w) && !await ask('Pay them again?', `${was.name} already got paid today.`, `Pay ${money(s.pay)} more`)) return;
   const L = ledger(); if (!L.take(w, s.pay)) return toast(`${ownersOf(w).length ? 'The owner' : 'The city'} doesn't have ${money(s.pay)}.`);
   L.add(pid, s.pay); paying = true;
@@ -665,23 +673,23 @@ async function payOne(pid, wid) {
   render();
 }
 const COIN = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17" fill="#ffd23f"/><circle cx="24" cy="24" r="13" fill="none" stroke="#b98a00" stroke-width="2"/><path d="M29 18q-5-4-9 0-2 4 4 6t5 5q-4 5-10 1M24 13v22" fill="none" stroke="#7a5a00" stroke-width="3" stroke-linecap="round"/></svg>';
-function paydayCard() { if (visitor() || !all('workplaces').some(w => staffOf(w).length)) return ''; const x = paydayOn(todayIso()); return `<a class="daybtn pay" href="#/payday">${COIN}<span><b>Payday</b><small>${x ? `Done today: ${money(x.wages)} in wages, ${money(x.sales)} in sales` : 'Pay everyone who works today'}</small></span></a>`; }
+function paydayCard() { if (visitor() || !all('workplaces').some(w => staffOf(w).some(isNpc))) return ''; const x = paydayOn(todayIso()); return `<a class="daybtn pay" href="#/payday">${COIN}<span><b>Payday</b><small>${x ? `Done today: ${money(x.wages)} in wages, ${money(x.sales)} in sales` : 'Pay the NPCs who work today'}</small></span></a>`; }
 function paydayPage() {
-  const x = paydayOn(todayIso()), past = paydaysPast().filter(y => y !== x).slice(0, 6), dow = new Date().getDay(), lost = all('workplaces').filter(w => !owned(w) && staffOf(w).length).sort(byName), n = all('workplaces').filter(owned).reduce((t, w) => t + staffOf(w).filter(p => shiftOf(p, w).days.includes(dow) && !jailOf(p)).length, 0);
+  const x = paydayOn(todayIso()), past = paydaysPast().filter(y => y !== x).slice(0, 6), dow = new Date().getDay(), lost = all('workplaces').filter(w => !owned(w) && staffOf(w).some(isNpc)).sort(byName), n = all('workplaces').filter(inPlay).reduce((t, w) => t + staffOf(w).filter(p => isNpc(p) && shiftOf(p, w).days.includes(dow) && !jailOf(p)).length, 0);
   const shopRow = s => `<li><a class="row" href="#/workplace/${s.id}"><span></span><span><b>${esc(s.name)}</b><small>${esc([s.things && `Sold ${count(s.things, 'time', 'times')} for ${money(s.sold)}`, s.paid && `${s.things ? 'paid' : 'Paid'} ${money(s.paid)} in wages`].filter(Boolean).join(', '))}</small></span><b class="gain"${s.sold < s.paid ? ' style="color:var(--bad)"' : ''}>${esc((s.sold > s.paid ? '+' : '') + cash(cents(s.sold - s.paid)))}</b></a></li>`;
   const who = l => { const p = data.people.get(l.p), tag = p ? `a href="#/person/${l.p}"` : 'div'; return `<li><${tag} class="row">${pic(p || { name: l.name })}<span><b>${esc(l.name)}</b><small>${esc(l.t[0].toUpperCase() + l.t.slice(1))}.</small></span></${p ? 'a' : 'div'}></li>`; };
   const told = y => `<div class="tiles"><div><b>${y.paid.length}</b><small>Got paid</small></div><div><b>${esc(money(y.wages))}</b><small>In wages</small></div><div><b>${esc(money(y.sales))}</b><small>In sales</small></div></div>
     <h2>What happened</h2><div class="laws">${listOf(y.lines.slice().sort((a, b) => (b.k === 'miss') - (a.k === 'miss')).map(who))}</div>${y.shops.length ? `<h2>How the shops did</h2><div class="funds">${listOf(y.shops.slice().sort((a, b) => (b.sold - b.paid) - (a.sold - a.paid)).map(shopRow))}</div>` : ''}<button class="btn wide" style="margin-top:20px" data-act="payday-undo">Undo today's payday</button>`;
   return `<div class="look-funds font-bold" style="--sacc:#8a6100;--son:#ffffff"><div class="site-top">${SCENES.funds}<h1>Payday</h1><p class="site-tag">${WEEKLONG[dow]}</p></div>
-    ${x ? told(x) : `<p>${n ? `${count(n, 'worker has', 'workers have')} a shift today. The owners pay them, and then people go spend money at your shops.` : `Nobody can get paid today. A place needs an owner, and workers who work on ${WEEKLONG[dow]}s.`}</p><button class="btn main wide syncbig" data-act="payday-go">Payday!</button><p class="muted" style="text-align:center;margin-top:12px">You can do this once a day, and you can undo it.</p>`}
-    ${lost.length ? `<h2>Need an owner (${lost.length})</h2><p class="muted">These sit out payday until you pick who owns them.</p><div class="funds">${listOf(lost.map(w => `<li><a class="row" href="#/workplace/${w.id}"><span></span><span><b>${esc(w.name)}</b><small>${count(staffOf(w).length, 'worker', 'workers')}</small></span></a></li>`))}</div>` : ''}
+    ${x ? told(x) : `<p>${n ? `${count(n, 'NPC has', 'NPCs have')} a shift today. The owners pay them, and then they go spend money at your shops. People without the NPC tag are left alone.` : `Nobody can get paid today. ${NPCHELP} They also have to work on ${WEEKLONG[dow]}s.`}</p><button class="btn main wide syncbig" data-act="payday-go">Payday!</button><p class="muted" style="text-align:center;margin-top:12px">You can do this once a day, and you can undo it.</p>`}
+    ${lost.length ? `<h2>Need an owner (${lost.length})</h2><p class="muted">These sit out payday until you pick who owns them.</p><div class="funds">${listOf(lost.map(w => `<li><a class="row" href="#/workplace/${w.id}"><span></span><span><b>${esc(w.name)}</b><small>${count(staffOf(w).filter(isNpc).length, 'NPC works here', 'NPCs work here')}</small></span></a></li>`))}</div>` : ''}
     ${past.length ? `<h2>Paydays before</h2>${listOf(past.map(y => `<li><div class="row"><span></span><span><b>${esc(dateText(y.day))}</b><small>${esc(`${count(y.paid.length, 'person', 'people')} got ${money(y.wages)}, and shops sold ${money(y.sales)}`)}</small></span></div></li>`))}` : ''}</div>`;
 }
 // The pay part of a shop's page.
 function payBox(w) {
   const staff = staffOf(w); if (!staff.length) return ''; const s = paydaysPast().flatMap(x => x.shops).find(y => y.id === w.id);
-  const row = p => { const t = shiftOf(p, w); return `<li class="rel"><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(`${money(t.pay)} a day, ${daysText(t.days)}`)}</small></span></a>${visitor() ? '' : `<button class="textbtn" data-act="pay-one" data-p="${p.id}" data-w="${w.id}" aria-label="Pay ${esc(p.name)} for a day">${gotPaid(p, w) ? 'Paid ✓' : 'Pay'}</button>`}</li>`; };
-  return `<h2>Pay</h2><div class="laws">${listOf(staff.map(row))}</div><button class="btn wide" style="margin-top:14px" data-act="pay-set" data-id="${w.id}">Change pay and work days</button>${s ? `<p class="muted" style="margin-top:12px">${esc(`Last payday: sold ${money(s.sold)}, paid ${money(s.paid)} in wages.`)}</p>` : ''}${owned(w) ? '' : '<p class="muted" style="margin-top:12px">Nobody owns this place yet, so it sits out payday. Tap Edit to pick an owner.</p>'}`;
+  const row = p => { const t = shiftOf(p, w); return `<li class="rel"><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(isNpc(p) ? `${money(t.pay)} a day, ${daysText(t.days)}` : 'No NPC tag, so payday skips them')}</small></span></a>${visitor() || !isNpc(p) || !inPlay(w) ? '' : `<button class="textbtn" data-act="pay-one" data-p="${p.id}" data-w="${w.id}" aria-label="Pay ${esc(p.name)} for a day">${gotPaid(p, w) ? 'Paid ✓' : 'Pay'}</button>`}</li>`; };
+  return `<h2>Pay</h2><div class="laws">${listOf(staff.map(row))}</div><button class="btn wide" style="margin-top:14px" data-act="pay-set" data-id="${w.id}">Change pay and work days</button>${s ? `<p class="muted" style="margin-top:12px">${esc(`Last payday: sold ${money(s.sold)}, paid ${money(s.paid)} in wages.`)}</p>` : ''}${owned(w) && !inPlay(w) ? '<p class="muted" style="margin-top:12px">The owner doesn\'t have the NPC tag, so payday skips this place.</p>' : ''}${owned(w) ? '' : '<p class="muted" style="margin-top:12px">Nobody owns this place yet, so it sits out payday. Tap Edit to pick an owner.</p>'}`;
 }
 function menuBox(w) {
   const items = siteOf(w) ? [] : siteItems(w.site?.items);
@@ -1068,7 +1076,15 @@ function relationsPage() {
   return pageTop('Relationships') + '<p class="muted">Tap one to rename it or take it off the list. The number is how many pairs of people have it.</p>' + '<button class="btn main wide" data-act="relation">Add a relationship type</button>' +
     Object.entries(GROUPS).filter(([g]) => inGroup(g).length).map(([g, l]) => `<h2>${l}</h2>${listOf(inGroup(g).map(row))}`).join('') + (off.length ? '<h2>Off the list</h2><p class="muted">People who already have these keep them.</p>' + listOf(off.map(row)) : '');
 }
-const bondsOf = id => all('bonds').filter(b => BONDS[b.kind] && (b.a === id || b.b === id)).map(b => ({ b, other: data.people.get(b.a === id ? b.b : b.a), group: BONDS[b.kind][0], label: b.label || (b.a === id ? BONDS[b.kind][1] : BONDS[b.kind][2] || BONDS[b.kind][1]) })).filter(x => x.other);
+// A tag like Male or Female picks the word: husband or wife, dad or mom. With no tag, or both, the plain word stays.
+const HE = ['male', 'man', 'boy', 'guy'], SHE = ['female', 'woman', 'girl', 'lady'];
+const sexOf = p => { const has = xs => tagsOf(p || {}).some(t => xs.includes(t.name.trim().toLowerCase())), m = has(HE), f = has(SHE); return m === f ? '' : m ? 'm' : 'f'; };
+const SEXED = { 'Partner': ['Husband', 'Wife'], 'Married': ['Husband', 'Wife'], 'Engaged': ['Fiancé', 'Fiancée'], 'Dating': ['Boyfriend', 'Girlfriend'], 'Parent': ['Dad', 'Mom'], 'Child': ['Son', 'Daughter'], 'Brother or sister': ['Brother', 'Sister'], 'Half-brother or sister': ['Half-brother', 'Half-sister'], 'Twin': ['Twin brother', 'Twin sister'],
+  'Grandparent': ['Grandpa', 'Grandma'], 'Grandchild': ['Grandson', 'Granddaughter'], 'Great-grandparent': ['Great-grandpa', 'Great-grandma'], 'Great-grandchild': ['Great-grandson', 'Great-granddaughter'], 'Aunt or uncle': ['Uncle', 'Aunt'], 'Niece or nephew': ['Nephew', 'Niece'], 'Great-aunt or uncle': ['Great-uncle', 'Great-aunt'], 'Great-niece or nephew': ['Great-nephew', 'Great-niece'],
+  'Parent-in-law': ['Father-in-law', 'Mother-in-law'], 'Brother or sister-in-law': ['Brother-in-law', 'Sister-in-law'], 'Son or daughter-in-law': ['Son-in-law', 'Daughter-in-law'], 'Step-parent': ['Stepdad', 'Stepmom'], 'Step-child': ['Stepson', 'Stepdaughter'], 'Step-brother or sister': ['Stepbrother', 'Stepsister'], 'Godparent': ['Godfather', 'Godmother'], 'Godchild': ['Godson', 'Goddaughter'] };
+// The word for what this person is to someone else.
+const sexed = (word, p) => { const x = Object.hasOwn(SEXED, word) && SEXED[word], g = x && sexOf(p); return g ? x[g === 'm' ? 0 : 1] : word; };
+const bondsOf = id => all('bonds').filter(b => BONDS[b.kind] && (b.a === id || b.b === id)).map(b => ({ b, other: data.people.get(b.a === id ? b.b : b.a), group: BONDS[b.kind][0], label: b.label || (b.a === id ? BONDS[b.kind][1] : BONDS[b.kind][2] || BONDS[b.kind][1]) })).filter(x => x.other).map(x => x.b.label ? x : { ...x, label: sexed(x.label, x.other) });
 // Works out how people are related by reading the family tree. The closest relation wins.
 function relatives(id, C = all('couples')) {
   const out = new Map(), par = x => upOf(C, x)?.who || [], kids = x => couplesOf(C, x).flatMap(c => c.kids), add = (xs, l) => { for (const x of xs) if (x !== id && data.people.has(x) && !out.has(x)) out.set(x, l); };
@@ -1087,7 +1103,7 @@ function bondsBox(id, editing) {
   const bs = bondsOf(id), set = Object.fromEntries(Object.keys(GROUPS).map(g => [g, []]));
   for (const x of bs) set[x.group].push([x.other, x.label, x.b]);
   const said = new Set([...set.love, ...set.family].map(x => x[0].id));
-  for (const [r, l] of relatives(id)) if (!said.has(r)) set[l === 'Partner' ? 'love' : 'family'].push([data.people.get(r), l]);
+  for (const [r, l] of relatives(id)) if (!said.has(r)) set[l === 'Partner' ? 'love' : 'family'].push([data.people.get(r), sexed(l, data.people.get(r))]);
   // Small boxes, three across. Family goes last because it is usually the biggest.
   const boxes = xs => `<div class="boxes">${xs.map(([p, t, b]) => `<${editing && b ? `button type="button" class="box" data-act="bond-edit" data-id="${b.id}" data-p="${id}"` : `a class="box" href="#/person/${p.id}"`}>${pic(p)}<small>${esc(t)}</small><b>${esc(p.name)}</b>${b?.note ? `<i>${esc(b.note)}</i>` : ''}${editing && b ? '<u>Edit</u></button>' : '</a>'}`).join('')}</div>`;
   const rest = Object.keys(GROUPS).filter(g => g !== 'family').flatMap(g => set[g]);
@@ -1111,7 +1127,7 @@ function editBond(id, p, note = '') {
   const b = data.bonds.get(id); if (!b) return;
   const flip = BONDS[b.kind][2] && b.a !== p ? '1' : '', q = b.a === p ? b.b : b.a;
   openDlg(`<h2>${esc(firstName(p))} and ${esc(firstName(q))}</h2>${note ? `<p class="lawnote todo" role="status">${esc(note)}</p>` : ''}
-    ${field(`What ${esc(firstName(q))} is to ${esc(firstName(p))}`, `<select id="bkind">${Object.entries(GROUPS).map(([g, l]) => `<optgroup label="${l}">${bondPicks(g, b.kind).map(([k, f, t]) => `<option value="${k}|${f}" ${k === b.kind && f === flip ? 'selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select>`, 'bkind')}
+    ${field(`What ${esc(firstName(q))} is to ${esc(firstName(p))}`, `<select id="bkind">${Object.entries(GROUPS).map(([g, l]) => `<optgroup label="${l}">${bondPicks(g, b.kind).map(([k, f, t]) => `<option value="${k}|${f}" ${k === b.kind && f === flip ? 'selected' : ''}>${esc(sexed(t, data.people.get(q)))}</option>`).join('')}</optgroup>`).join('')}</select>`, 'bkind')}
     ${field('Say it your own way (can be blank)', `<input id="blabel" value="${esc(b.label)}" maxlength="60" autocomplete="off" autocapitalize="sentences" placeholder="Like Secretly dating">`, 'blabel')}
     ${field('Describe it (can be blank)', `<textarea id="bnote" placeholder="Like They both want the best pizza shop in town">${esc(b.note)}</textarea>`, 'bnote')}
     <p class="err" id="bonderr" role="alert"></p><button class="btn main wide" data-act="bond-save" data-id="${id}" data-p="${p}">Save</button><button class="btn bad wide" data-act="bond-off" data-id="${id}" data-p="${p}">Take off this relationship</button>`);
@@ -1580,12 +1596,12 @@ const NEEDS = { grandparent: b => `Add ${fullName(b.a)}'s parents to the tree fi
 // Puts one link in a copy of the tree. Gives back 'had', 'done', 'skip', or a sentence that says why not.
 async function growTree(C, b) {
   if (treeHas(C, b)) return 'had';
-  const now = relatives(b.a, C).get(b.b); if (now) return `The tree already says ${fullName(b.b)} is ${fullName(b.a)}'s ${now.toLowerCase()}, so it stayed the same.`;
+  const now = relatives(b.a, C).get(b.b); if (now) return `The tree already says ${fullName(b.b)} is ${fullName(b.a)}'s ${sexed(now, data.people.get(b.b)).toLowerCase()}, so it stayed the same.`;
   let r;
   if (b.kind === 'parent') r = await treeParent(C, b.a, b.b); else if (b.kind === 'married') r = await treePartner(C, b.a, b.b); else if (b.kind === 'sibling' || b.kind === 'twin') r = await treeSib(C, b.a, b.b);
   else {
     const w = ways(C, b); if (!w.length) return NEEDS[b.kind](b);
-    const v = await choose('How are they related?', `${fullName(b.b)} is ${fullName(b.a)}'s ${BASE_BONDS[b.kind][1].toLowerCase()}. Which one is true?`, [...w.map((x, i) => [String(i), x[0]]), ['', 'Not sure']]);
+    const v = await choose('How are they related?', `${fullName(b.b)} is ${fullName(b.a)}'s ${sexed(BASE_BONDS[b.kind][1], data.people.get(b.b)).toLowerCase()}. Which one is true?`, [...w.map((x, i) => [String(i), x[0]]), ['', 'Not sure']]);
     if (v === '') return 'skip'; r = await w[v][1]();
   }
   return r || 'done';
@@ -1636,7 +1652,7 @@ async function kinCheck() {
   const skipped = new Set(); let added = 0, b;
   while ((b = toPlace().find(x => !skipped.has(x.id)))) {
     skipped.add(b.id); let v;
-    try { v = await choose(`${fullName(b.b)} is ${fullName(b.a)}'s ${b.kind === 'married' ? 'husband or wife' : BASE_BONDS[b.kind][1].toLowerCase()}`, 'Put this in the family tree?', [['yes', 'Yes'], ['no', 'No, and stop asking']]); } catch { break; }
+    try { v = await choose(`${fullName(b.b)} is ${fullName(b.a)}'s ${(w => w === 'Married' ? 'husband or wife' : w.toLowerCase())(sexed(BASE_BONDS[b.kind][1], data.people.get(b.b)))}`, 'Put this in the family tree?', [['yes', 'Yes'], ['no', 'No, and stop asking']]); } catch { break; }
     const r = v === 'yes' ? await placeBond(b) : 'skip'; if (r === 'stop') break;
     if (r === 'done') added++; else if (r === 'skip') { try { await commit([{ in: 'bonds', put: { ...data.bonds.get(b.id), noTree: true } }]); } catch (e) { console.error(e); } } else if (r !== 'had') { try { await choose('This one stays out of the tree', r, [['ok', 'Okay']]); } catch { break; } }
   }
@@ -2413,7 +2429,7 @@ async function shrink(file) {
 /* ---------- backup ---------- */
 let backupFile;
 async function makeBackup() {
-  const out = { app: 'builder-city', version: 20, made: new Date().toISOString() };
+  const out = { app: 'builder-city', version: 21, made: new Date().toISOString() };
   for (const s of STORES) out[s] = await wait(idb.transaction(s).objectStore(s).getAll());
   backupFile = new File([JSON.stringify(out)], `builder-city-${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
   $('#backup').innerHTML = `${sy.need.size ? '<p class="err">Some big photos are still coming in from Sync, so they aren\'t in this backup.</p>' : ''}<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
@@ -2432,7 +2448,7 @@ async function saveBackup() {
 function checkBackup(b) {
   const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
   const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
-  if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].includes(b.version)) throw 0;
+  if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].includes(b.version)) throw 0;
   if (b.version === 1) Object.assign(b, starterTags());
   if (b.version < 4) b.workplaces = [];
   if (b.version < 6) b.couples = [];
@@ -2480,7 +2496,7 @@ async function restore(file) {
 // The shared city lives in a private GitHub folder: city.json holds every record, img/ holds every picture once.
 // Each phone remembers the city as it was at its last sync (the base). Comparing base, this phone and the shared
 // city shows who changed what, so both people's work is kept. If both changed the same box, the newest change wins.
-const SHARED = KINDS.filter(k => k !== 'inspector'), CITY_V = 20, HOME_REPO = 'jacksonm1010/builder-city-shared';
+const SHARED = KINDS.filter(k => k !== 'inspector'), CITY_V = 21, HOME_REPO = 'jacksonm1010/builder-city-shared';
 let link = null; try { link = JSON.parse(localStorage.getItem('bc-sync')); } catch {}
 const sy = { base: null, dirty: new Map(), need: new Map(), n: 0, busy: false, far: null, log: null, pics: false, err: '' };
 const syncOn = () => !!(link && sy.base);
