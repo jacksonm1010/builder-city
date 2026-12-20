@@ -465,7 +465,7 @@ function familyResults() {
 const TREE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.500V12M5 16.500V12h14v4.500"/></svg>';
 function soloRow() {
   const n = people().filter(p => !famOf(p)).length;
-  return `<ul class="list" style="margin-bottom:14px"><li><a class="row" href="#/solo"><span class="plate none">${n}</span><span><b>On their own</b><small>People with no family</small></span></a></li>${data.couples.size ? `<li><a class="row" href="#/tree"><span class="plate none">${TREE_ICON}</span><span><b>All family trees</b><small>Every connected family at once</small></span></a></li>` : ''}</ul>`;
+  return `<ul class="list" style="margin-bottom:14px"><li><a class="row" href="#/solo"><span class="plate none">${n}</span><span><b>On their own</b><small>People with no family</small></span></a></li>${data.couples.size ? `<li><a class="row" href="#/tree"><span class="plate none">${TREE_ICON}</span><span><b>All family trees</b><small>Every connected family at once</small></span></a></li>` : ''}${kinRow()}</ul>`;
 }
 function propertyResults() {
   const q = ui.hq.trim(), tally = new Map(), bump = (k, id) => { if (id) tally.set(k + id, (tally.get(k + id) || 0) + 1); }, staff = new Map(), got = (k, id) => tally.get(k + id) || 0;
@@ -851,7 +851,7 @@ function ppChoices(q) {
 const GROUPS = { love: 'Love life', family: 'Family', friend: 'Friends', work: 'Work', rival: 'Rivals and enemies' };
 const BASE_BONDS = {
   dating: ['love', 'Dating'], engaged: ['love', 'Engaged'], married: ['love', 'Married'], crush: ['love', 'Crush', 'Secret admirer'], ex: ['love', 'Ex'],
-  sibling: ['family', 'Brother or sister'], twin: ['family', 'Twin'], cousin: ['family', 'Cousin'], parent: ['family', 'Parent', 'Child'], grandparent: ['family', 'Grandparent', 'Grandchild'], aunt: ['family', 'Aunt or uncle', 'Niece or nephew'], stepparent: ['family', 'Step-parent', 'Step-child'], stepsibling: ['family', 'Step-brother or sister'], inlaw: ['family', 'In-law'], godparent: ['family', 'Godparent', 'Godchild'],
+  sibling: ['family', 'Brother or sister'], twin: ['family', 'Twin'], cousin: ['family', 'Cousin'], cousin2: ['family', 'Second cousin'], parent: ['family', 'Parent', 'Child'], grandparent: ['family', 'Grandparent', 'Grandchild'], aunt: ['family', 'Aunt or uncle', 'Niece or nephew'], stepparent: ['family', 'Step-parent', 'Step-child'], stepsibling: ['family', 'Step-brother or sister'], inlaw: ['family', 'In-law'], godparent: ['family', 'Godparent', 'Godchild'],
   best: ['friend', 'Best friend'], friend: ['friend', 'Friend'], friendly: ['friend', 'Friendly with'], childhood: ['friend', 'Childhood friend'], neighbour: ['friend', 'Neighbour'], roommate: ['friend', 'Roommate'],
   partner: ['work', 'Business partner'], coworker: ['work', 'Coworker'], boss: ['work', 'Boss', 'Employee'], mentor: ['work', 'Mentor', 'Learner'], crime: ['work', 'Partner in crime'],
   rival: ['rival', 'Rival'], bizrival: ['rival', 'Business rival'], enemy: ['rival', 'Enemy'], frenemy: ['rival', 'Frenemy']
@@ -872,14 +872,17 @@ function relationsPage() {
 }
 const bondsOf = id => all('bonds').filter(b => BONDS[b.kind] && (b.a === id || b.b === id)).map(b => ({ b, other: data.people.get(b.a === id ? b.b : b.a), group: BONDS[b.kind][0], label: b.label || (b.a === id ? BONDS[b.kind][1] : BONDS[b.kind][2] || BONDS[b.kind][1]) })).filter(x => x.other);
 // Works out how people are related by reading the family tree. The closest relation wins.
-function relatives(id) {
-  const C = all('couples'), out = new Map(), par = x => upOf(C, x)?.who || [], kids = x => couplesOf(C, x).flatMap(c => c.kids), add = (xs, l) => { for (const x of xs) if (x !== id && data.people.has(x) && !out.has(x)) out.set(x, l); };
+function relatives(id, C = all('couples')) {
+  const out = new Map(), par = x => upOf(C, x)?.who || [], kids = x => couplesOf(C, x).flatMap(c => c.kids), add = (xs, l) => { for (const x of xs) if (x !== id && data.people.has(x) && !out.has(x)) out.set(x, l); };
   const full = x => (upOf(C, x)?.kids || []).filter(k => k !== x), sibs = x => [...new Set([...full(x), ...par(x).flatMap(kids)])].filter(k => k !== x);
   const mates = x => couplesOf(C, x).flatMap(c => c.who).filter(w => w !== x), up = par(id), grand = up.flatMap(par), au = up.flatMap(sibs), sib = sibs(id), mine = kids(id);
   add(mates(id), 'Partner'); add(up, 'Parent'); add(mine, 'Child'); add(full(id), 'Brother or sister'); add(sib, 'Half-brother or sister');
   add(grand, 'Grandparent'); add(mine.flatMap(kids), 'Grandchild'); add(grand.flatMap(par), 'Great-grandparent'); add(mine.flatMap(kids).flatMap(kids), 'Great-grandchild');
   add([...au, ...au.flatMap(mates)].filter(x => !up.includes(x)), 'Aunt or uncle'); add(sib.flatMap(kids), 'Niece or nephew'); add(au.flatMap(kids), 'Cousin');
   add(mates(id).flatMap(par), 'Parent-in-law'); add([...mates(id).flatMap(sibs), ...sib.flatMap(mates)], 'Brother or sister-in-law'); add(mine.flatMap(mates), 'Son or daughter-in-law');
+  const ga = grand.flatMap(sibs).filter(x => !grand.includes(x));
+  add([...ga, ...ga.flatMap(mates)].filter(x => !grand.includes(x)), 'Great-aunt or uncle'); add(sib.flatMap(kids).flatMap(kids), 'Great-niece or nephew');
+  add(ga.flatMap(kids), "Parent's cousin"); add(au.flatMap(kids).flatMap(kids), "Cousin's child"); add(ga.flatMap(kids).flatMap(kids), 'Second cousin');
   return out;
 }
 function bondsBox(id, editing) {
@@ -897,16 +900,19 @@ function bondsBox(id, editing) {
 const bondPicks = (g, keep) => Object.entries(BONDS).filter(([k, b]) => b[0] === g && (!b[3] || k === keep)).flatMap(([k, b]) => [[k, '', b[1]], ...(b[2] ? [[k, '1', b[2]]] : [])]);
 async function saveBond(p, q, kind, flip) {
   // One link of each group for two people, so Dating turns into Married, but they can still be business partners too.
-  const { sample, ...old } = bondIn(p, q, BONDS[kind][0]) || {}, put = { ...old, id: old.id || newId(), a: flip ? q : p, b: flip ? p : q, kind, label: '' };
-  try { await commit([{ in: 'bonds', put }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); closeDlg(); return render(); }
-  closeDlg(); render(); editBond(put.id, p);
+  const { sample, noTree, ...old } = bondIn(p, q, BONDS[kind][0]) || {}, put = { ...old, id: old.id || newId(), a: flip ? q : p, b: flip ? p : q, kind, label: '' };
+  try { await commit([{ in: 'bonds', put }, ...(old.id && !sameBond(old, put) ? shrinkOps(old) : [])]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); closeDlg(); return render(); }
+  const r = await placeBond(put); if (r === 'skip') await commit([{ in: 'bonds', put: { ...put, noTree: true } }]);
+  closeDlg(); render(); editBond(put.id, p, r === 'done' ? 'Added to the family tree too.' : ['had', 'skip', 'stop'].includes(r) ? '' : r);
 }
+const sameBond = (x, y) => x.kind === y.kind && x.a === y.a && x.b === y.b;
+const treeToast = (r, saved) => r === 'done' ? toast('Added to the family tree too') : !['had', 'skip', 'stop'].includes(r) ? toast(r) : saved && toast('Saved');
 const bondIn = (p, q, group, not) => all('bonds').find(b => b.id !== not && BONDS[b.kind]?.[0] === group && ((b.a === p && b.b === q) || (b.a === q && b.b === p)));
 // Seen from p's side, so "Boss" means the other person is p's boss.
-function editBond(id, p) {
+function editBond(id, p, note = '') {
   const b = data.bonds.get(id); if (!b) return;
   const flip = BONDS[b.kind][2] && b.a !== p ? '1' : '', q = b.a === p ? b.b : b.a;
-  openDlg(`<h2>${esc(firstName(p))} and ${esc(firstName(q))}</h2>
+  openDlg(`<h2>${esc(firstName(p))} and ${esc(firstName(q))}</h2>${note ? `<p class="lawnote todo" role="status">${esc(note)}</p>` : ''}
     ${field(`What ${esc(firstName(q))} is to ${esc(firstName(p))}`, `<select id="bkind">${Object.entries(GROUPS).map(([g, l]) => `<optgroup label="${l}">${bondPicks(g, b.kind).map(([k, f, t]) => `<option value="${k}|${f}" ${k === b.kind && f === flip ? 'selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select>`, 'bkind')}
     ${field('Say it your own way (can be blank)', `<input id="blabel" value="${esc(b.label)}" maxlength="60" autocomplete="off" autocapitalize="sentences" placeholder="Like Secretly dating">`, 'blabel')}
     ${field('Describe it (can be blank)', `<textarea id="bnote" placeholder="Like They both want the best pizza shop in town">${esc(b.note)}</textarea>`, 'bnote')}
@@ -1198,16 +1204,18 @@ function loops(C) {
   const bad = x => { if (state.get(x) === 1) return true; if (state.get(x)) return false; state.set(x, 1); const r = (next.get(x) || []).some(bad); state.set(x, 2); return r; };
   return [...next.keys()].some(bad);
 }
-function linkOps(change) {
-  const C = copyOf(all('couples')); change(C);
+// The saves that turn the tree into this new one.
+function opsFrom(C) {
   const out = tidy(C), keep = new Set(out.map(c => c.id));
   if (loops(out)) throw new Oops("That can't work. Someone would end up being their own parent or grandparent.");
   const was = c => data.couples.get(c.id), eq = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
-  return [...all('couples').filter(c => !keep.has(c.id)).map(c => ({ in: 'couples', del: c.id })), ...out.filter(c => !was(c) || !eq(was(c).who, c.who) || !eq(was(c).kids, c.kids)).map(put => ({ in: 'couples', put }))];
+  const ops = [...all('couples').filter(c => !keep.has(c.id)).map(c => ({ in: 'couples', del: c.id })), ...out.filter(c => !was(c) || !eq(was(c).who, c.who) || !eq(was(c).kids, c.kids)).map(put => ({ in: 'couples', put }))];
+  return { ops, out };
 }
-async function saveLinks(change, extra = [], hold) {
+function linkOps(change, loose) { const C = copyOf(all('couples')); change(C); const { ops, out } = opsFrom(C); return loose ? ops : [...ops, ...followTree(all('couples'), out)]; }
+async function saveLinks(change, extra = [], hold, loose) {
   try {
-    const ops = [...extra, ...linkOps(change)];
+    const ops = [...extra, ...linkOps(change, loose)];
     if (hold) holdTree(hold);
     if (ops.length) { await commit(ops); bumpChanges(); }
   } catch (e) { if (!(e instanceof Oops)) console.error(e); toast(e instanceof Oops ? e.message : "That didn't save. Try again."); }
@@ -1311,6 +1319,132 @@ function answer(v) {
     else { cutKid(C, q); up.kids.push(q); }
   }, ops, p);
 }
+
+/* ---------- family links: type it once, and the tree and everyone's page agree ---------- */
+// Relationships the tree can hold, and what the tree calls them. In a link, b.b is the Parent (or whatever it is) of b.a.
+const TREE_SAYS = { married: ['Partner'], parent: ['Parent'], sibling: ['Brother or sister', 'Half-brother or sister'], twin: ['Brother or sister', 'Half-brother or sister'], grandparent: ['Grandparent'], aunt: ['Aunt or uncle'], cousin: ['Cousin'], cousin2: ['Second cousin'] };
+const STRAIGHT = ['married', 'parent', 'sibling', 'twin'], inTreeKind = b => Object.hasOwn(TREE_SAYS, b.kind);
+const treeHas = (C, b) => TREE_SAYS[b.kind].includes(relatives(b.a, C).get(b.b));
+const fullName = id => data.people.get(id)?.name || 'Someone', listNames = ids => ids.map(fullName).join(', ').replace(/, ([^,]*)$/, ' and $1');
+class Halt extends Error {} // Cancel was tapped
+let choosing = null;
+// Asks one question and waits. Every button gives back its own value.
+function choose(title, words, btns) {
+  return new Promise((ok, no) => {
+    choosing = ok; openDlg(`<h2>${esc(title)}</h2>${words ? `<p>${esc(words)}</p>` : ''}${btns.map(([v, l]) => `<button class="btn wide" data-act="kin-ans" data-v="${esc(v)}">${esc(l)}</button>`).join('')}`);
+    $('#dlg').onclose = () => no(new Halt());
+  });
+}
+const parentsIn = (C, x) => upOf(C, x)?.who || [], kidsIn = (C, x) => [...new Set(couplesOf(C, x).flatMap(c => c.kids))];
+async function treeParent(C, k, x) {
+  const up = upOf(C, k); let kids = [k], mate = up?.who[0];
+  if (up?.who.length === 2) return `${fullName(k)} already has 2 parents in the tree, so the tree stayed the same.`;
+  const rest = up ? up.kids.filter(y => y !== k) : [];
+  if (rest.length && await choose(`Is ${fullName(x)} also their parent?`, `${fullName(k)}'s brothers and sisters: ${listNames(rest)}.`, [['yes', 'Yes, all of them'], ['no', `No, just ${fullName(k)}`]]) === 'yes') kids = [...up.kids];
+  const pairs = couplesOf(C, x).filter(c => c.who.length === 2).map(c => c.who.find(y => y !== x)).filter(y => !kids.includes(y));
+  if (!mate && pairs.length) mate = await choose('Who is the other parent?', `${fullName(x)} has a partner.`, [...pairs.map(y => [y, fullName(y)]), ['', 'Someone else, or not known']]);
+  if (up) up.kids = up.kids.filter(y => !kids.includes(y));
+  C.push(couple(mate ? [mate, x] : [x], kids));
+}
+async function treePartner(C, p, q) {
+  for (const [me, other] of [[p, q], [q, p]]) for (const c of couplesOf(C, me).filter(c => c.who.length === 1 && c.kids.length))
+    if (await choose(`Is ${fullName(other)} also their parent?`, `${fullName(me)}'s kids: ${listNames(c.kids)}.`, [['yes', 'Yes'], ['no', 'No']]) === 'yes') c.who = [p, q];
+  C.push(couple([p, q], []));
+}
+async function treeSib(C, p, q) {
+  const up = upOf(C, p), qUp = upOf(C, q), P = up?.who || [], Q = qUp?.who || [], empty = c => { if (c) { c.who = []; c.kids = []; } };
+  if (!P.length && !Q.length) { const kids = [...(up?.kids || [p]), ...(qUp?.kids || [q])]; empty(up); empty(qUp); C.push(couple([], kids)); return; }
+  const leave = ['', 'Leave the tree alone'];
+  if (P.length && Q.length) {
+    const v = await choose('Who are their parents?', `${fullName(p)} and ${fullName(q)} have different parents in the tree.`, [...(P.length === 1 && Q.length === 1 ? [['both', `${listNames([...P, ...Q])}, for both of them`]] : []), ['p', `${listNames(P)}, for both of them`], ['q', `${listNames(Q)}, for both of them`], leave]);
+    if (!v) return 'skip';
+    if (v === 'both') { const kids = [...up.kids, ...qUp.kids]; up.kids = []; qUp.kids = []; C.push(couple([...P, ...Q], kids)); }
+    else { const [to, from, who] = v === 'p' ? [up, qUp, q] : [qUp, up, p]; from.kids = from.kids.filter(x => x !== who); to.kids.push(who); }
+    return;
+  }
+  const has = P.length ? up : qUp, lone = P.length ? qUp : up, group = lone?.kids || [P.length ? q : p];
+  const v = await choose(`Who ${group.length > 1 ? 'are' : 'is'} ${listNames(group)}'s parent${has.who.length > 1 ? 's' : ''}?`, '', has.who.length === 2 ? [['all', listNames(has.who)], ...has.who.map(x => [x, `Only ${fullName(x)}`]), leave] : [['all', listNames(has.who)], leave]);
+  if (!v) return 'skip';
+  const who = v === 'all' ? [...has.who] : [v]; empty(lone); C.push(couple(who, [...group]));
+}
+// Grandparents, aunts and cousins go through someone in the middle. These are all the ways the tree could fit them in.
+function ways(C, { kind, a, b }) {
+  const ps = parentsIn(C, a), out = [], room = x => parentsIn(C, x).length < 2, sibs = (x, y, words) => { if (x !== y && (room(x) || room(y))) out.push([words || `${fullName(x)} and ${fullName(y)} are brothers or sisters`, () => treeSib(C, x, y)]); };
+  if (kind === 'grandparent') {
+    for (const x of ps) if (x !== b && room(x)) out.push([`${fullName(b)} is ${fullName(x)}'s parent`, () => treeParent(C, x, b)]);
+    if (room(a)) for (const x of kidsIn(C, b)) if (x !== a && !ps.includes(x)) out.push([`${fullName(x)} is ${fullName(a)}'s parent`, () => treeParent(C, a, x)]);
+  } else if (kind === 'aunt') for (const x of ps) sibs(x, b, `${fullName(b)} is ${fullName(x)}'s brother or sister`);
+  else if (kind === 'cousin') for (const x of ps) for (const y of parentsIn(C, b)) sibs(x, y);
+  else if (kind === 'cousin2') for (const x of ps.flatMap(y => parentsIn(C, y))) for (const y of parentsIn(C, b).flatMap(z => parentsIn(C, z))) sibs(x, y);
+  return out.slice(0, 8);
+}
+const NEEDS = { grandparent: b => `Add ${fullName(b.a)}'s parents to the tree first.`, aunt: b => `Add ${fullName(b.a)}'s parents to the tree first.`, cousin: b => `Add parents for both ${fullName(b.a)} and ${fullName(b.b)} to the tree first.`, cousin2: b => `Add grandparents for both ${fullName(b.a)} and ${fullName(b.b)} to the tree first.` };
+// Puts one link in a copy of the tree. Gives back 'had', 'done', 'skip', or a sentence that says why not.
+async function growTree(C, b) {
+  if (treeHas(C, b)) return 'had';
+  const now = relatives(b.a, C).get(b.b); if (now) return `The tree already says ${fullName(b.b)} is ${fullName(b.a)}'s ${now.toLowerCase()}, so it stayed the same.`;
+  let r;
+  if (b.kind === 'parent') r = await treeParent(C, b.a, b.b); else if (b.kind === 'married') r = await treePartner(C, b.a, b.b); else if (b.kind === 'sibling' || b.kind === 'twin') r = await treeSib(C, b.a, b.b);
+  else {
+    const w = ways(C, b); if (!w.length) return NEEDS[b.kind](b);
+    const v = await choose('How are they related?', `${fullName(b.b)} is ${fullName(b.a)}'s ${BASE_BONDS[b.kind][1].toLowerCase()}. Which one is true?`, [...w.map((x, i) => [String(i), x[0]]), ['', 'Not sure']]);
+    if (v === '') return 'skip'; r = await w[v][1]();
+  }
+  return r || 'done';
+}
+// Could the tree still take this link? Used by the checkup.
+function canPlace(b) {
+  if (!inTreeKind(b) || b.noTree || !data.people.has(b.a) || !data.people.has(b.b)) return false;
+  const C = all('couples'); if (relatives(b.a, C).has(b.b)) return false;
+  return b.kind === 'parent' ? parentsIn(C, b.a).length < 2 : STRAIGHT.includes(b.kind) || ways(C, b).length > 0;
+}
+const ORDER = Object.keys({ parent: 1, married: 1, sibling: 1, twin: 1, grandparent: 1, aunt: 1, cousin: 1, cousin2: 1 });
+const toPlace = () => all('bonds').filter(canPlace).sort((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind));
+// Takes a link out of the tree when its relationship is taken off. Kids keep their parents. Says if it changed anything.
+function shrinkTree(C, b) {
+  if (b.kind === 'parent') {
+    const up = upOf(C, b.a); if (!up?.who.includes(b.b)) return false;
+    const other = up.who.filter(x => x !== b.b); up.kids = up.kids.filter(x => x !== b.a); if (other.length) C.push(couple(other, [b.a])); return true;
+  }
+  if (b.kind === 'married') { const c = C.find(c => c.who.includes(b.a) && c.who.includes(b.b)); if (!c || c.kids.length) return false; c.who = []; return true; }
+  return false;
+}
+function shrinkOps(b) { if (!inTreeKind(b)) return []; const C = copyOf(all('couples')); return shrinkTree(C, b) ? opsFrom(C).ops : []; }
+// When the tree changes, relationships that came from it follow. Ones with a description stay.
+function followTree(before, after) {
+  return all('bonds').filter(b => STRAIGHT.includes(b.kind) && treeHas(before, b) && !treeHas(after, b)).map(b => b.note || b.label ? { in: 'bonds', put: { ...b, noTree: true } } : { in: 'bonds', del: b.id });
+}
+// Puts a saved relationship in the tree. Says what happened, or 'stop' if Cancel was tapped.
+async function placeBond(b) {
+  if (!inTreeKind(b)) return 'had';
+  const C = copyOf(all('couples'));
+  try {
+    const r = await growTree(C, b); if (r !== 'done') return r;
+    await commit(opsFrom(C).ops); bumpChanges(); await joinFamily(b); return 'done';
+  } catch (e) { if (e instanceof Halt) return 'stop'; if (e instanceof Oops) return e.message; console.error(e); return "The tree didn't save. Try again."; }
+}
+// Someone with no family can join the family they were just linked to.
+async function joinFamily(b) {
+  const pair = b.kind === 'parent' ? [[b.a, b.b]] : b.kind === 'married' ? [[b.a, b.b], [b.b, b.a]] : []; if (!pair.length) return;
+  for (const [x, y] of pair) {
+    const p = data.people.get(x), f = famOf(data.people.get(y)); if (famOf(p) || !f) continue;
+    let v; try { v = await choose(`Put ${p.name} in the ${famName(f)}?`, p.wealth ? `Their ${money(p.wealth)} goes in with the family's money.` : 'They have no family yet.', [['yes', 'Yes'], ['no', 'No']]); } catch { return; }
+    if (v !== 'yes') continue; const { sample, ...q } = data.people.get(x), g = data.families.get(f.id); if (!g) continue;
+    await commit([{ in: 'people', put: { ...q, familyId: g.id, wealth: null } }, ...(p.wealth ? [{ in: 'families', put: { ...g, wealth: cents((g.wealth || 0) + p.wealth) } }] : [])]); bumpChanges();
+  }
+}
+// The checkup: goes through relationships that aren't in the tree yet, one at a time.
+async function kinCheck() {
+  const skipped = new Set(); let added = 0, b;
+  while ((b = toPlace().find(x => !skipped.has(x.id)))) {
+    skipped.add(b.id); let v;
+    try { v = await choose(`${fullName(b.b)} is ${fullName(b.a)}'s ${b.kind === 'married' ? 'husband or wife' : BASE_BONDS[b.kind][1].toLowerCase()}`, 'Put this in the family tree?', [['yes', 'Yes'], ['no', 'No, and stop asking']]); } catch { break; }
+    const r = v === 'yes' ? await placeBond(b) : 'skip'; if (r === 'stop') break;
+    if (r === 'done') added++; else if (r === 'skip') { try { await commit([{ in: 'bonds', put: { ...data.bonds.get(b.id), noTree: true } }]); } catch (e) { console.error(e); } } else if (r !== 'had') { try { await choose('This one stays out of the tree', r, [['ok', 'Okay']]); } catch { break; } }
+  }
+  closeDlg(); toast(added ? count(added, 'link', 'links') + ' added to the tree' : 'The tree is the same as before'); render();
+}
+const kinRow = () => { const n = visitor() ? 0 : toPlace().length; return n ? `<li><button class="row" data-act="kin-check"><span class="plate none">${n}</span><span><b>Family tree checkup</b><small>${n === 1 ? 'A relationship that is' : "Relationships that are"} not in the tree yet</small></span></button></li>` : ''; };
 
 /* ---------- family tree: working out where everyone goes ---------- */
 const NW = 96, NH = 106, PG = 20, BG = 26;
@@ -2052,7 +2186,7 @@ async function remove() {
   if (kind === 'person') for (const g of gangsOf(rec.id)) ops.push({ in: 'gangs', put: { ...g, memberIds: g.memberIds.filter(x => x !== rec.id), leaderId: g.leaderId === rec.id ? '' : g.leaderId } });
   if (kind === 'person') for (const x of all('awards')) if (x.personId === rec.id) ops.push({ in: 'awards', del: x.id });
   if (kind === 'person') for (const b of all('bonds')) if (b.a === rec.id || b.b === rec.id) ops.push({ in: 'bonds', del: b.id });
-  if (kind === 'person') ops.push(...linkOps(C => dropPerson(C, rec.id)));
+  if (kind === 'person') ops.push(...linkOps(C => dropPerson(C, rec.id), true));
   if (kind === 'person') for (const w of ownedBy(rec.id)) ops.push({ in: 'workplaces', put: { ...w, ownerIds: w.ownerIds.filter(x => x !== rec.id) } });
   if (kind === 'workplace') for (const v of carsAt(rec.id)) ops.push({ in: 'vehicles', put: { ...v, workId: '' } });
   if (kind === 'family') for (const x of all('pets')) if (x.familyId === rec.id) ops.push({ in: 'pets', put: { ...x, familyId: '' } });
@@ -2078,7 +2212,7 @@ async function shrink(file) {
 /* ---------- backup ---------- */
 let backupFile;
 async function makeBackup() {
-  const out = { app: 'builder-city', version: 18, made: new Date().toISOString() };
+  const out = { app: 'builder-city', version: 19, made: new Date().toISOString() };
   for (const s of STORES) out[s] = await wait(idb.transaction(s).objectStore(s).getAll());
   backupFile = new File([JSON.stringify(out)], `builder-city-${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
   $('#backup').innerHTML = `${sy.need.size ? '<p class="err">Some big photos are still coming in from Sync, so they aren\'t in this backup.</p>' : ''}<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
@@ -2097,7 +2231,7 @@ async function saveBackup() {
 function checkBackup(b) {
   const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
   const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
-  if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].includes(b.version)) throw 0;
+  if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].includes(b.version)) throw 0;
   if (b.version === 1) Object.assign(b, starterTags());
   if (b.version < 4) b.workplaces = [];
   if (b.version < 6) b.couples = [];
@@ -2141,7 +2275,7 @@ async function restore(file) {
 // The shared city lives in a private GitHub folder: city.json holds every record, img/ holds every picture once.
 // Each phone remembers the city as it was at its last sync (the base). Comparing base, this phone and the shared
 // city shows who changed what, so both people's work is kept. If both changed the same box, the newest change wins.
-const SHARED = KINDS.filter(k => k !== 'inspector'), CITY_V = 18, HOME_REPO = 'jacksonm1010/builder-city-shared';
+const SHARED = KINDS.filter(k => k !== 'inspector'), CITY_V = 19, HOME_REPO = 'jacksonm1010/builder-city-shared';
 let link = null; try { link = JSON.parse(localStorage.getItem('bc-sync')); } catch {}
 const sy = { base: null, dirty: new Map(), need: new Map(), n: 0, busy: false, far: null, log: null, pics: false, err: '' };
 const syncOn = () => !!(link && sy.base);
@@ -2481,7 +2615,7 @@ async function clearSamples() {
   const gonePeople = new Set(drop.people.map(p => p.id));
   drop.crimes = all('crimes').filter(c => gonePeople.has(c.personId));
   const ops = Object.entries(drop).flatMap(([k, xs]) => xs.map(x => ({ in: k, del: x.id })));
-  ops.push(...linkOps(C => drop.people.forEach(p => dropPerson(C, p.id))));
+  ops.push(...linkOps(C => drop.people.forEach(p => dropPerson(C, p.id)), true));
   for (const g of all('gangs')) if (g.memberIds.some(x => gonePeople.has(x))) ops.push({ in: 'gangs', put: { ...g, memberIds: g.memberIds.filter(x => !gonePeople.has(x)), leaderId: gonePeople.has(g.leaderId) ? '' : g.leaderId } });
   // Anything still in use belongs to the user's city now.
   for (const k of KINDS) for (const x of data[k].values()) if (x.sample && !drop[k].includes(x)) { const { sample, ...rest } = x; ops.push({ in: k, put: rest }); }
@@ -2867,7 +3001,9 @@ const acts = {
   'tree-pick': ({ dataset: d }) => picked(d.q),
   'tree-new'() { const name = $('#linkq').value.trim(); if (name) return picked('', name); },
   'tree-ans': ({ dataset: d }) => answer(d.v),
-  'tree-do': ({ dataset: d }) => saveLinks(C => d.how === 'all' ? dropPerson(C, d.p) : d.how === 'up' ? cutKid(C, d.p) : cutPartner(C, d.u, d.p), [], d.p),
+  'tree-do': ({ dataset: d }) => saveLinks(C => d.how === 'all' ? dropPerson(C, d.p) : d.how === 'up' ? cutKid(C, d.p) : cutPartner(C, d.u, d.p), [], d.p, d.how === 'all'),
+  'kin-ans'({ dataset: { v } }) { const f = choosing; choosing = null; f?.(v); },
+  'kin-check': () => kinCheck(),
   'tree-quick'({ dataset: d }) { const c = quickLink(data.families.get(d.id)); if (c) { ui.view = null; return saveLinks(C => C.push(c)); } },
   zoom: ({ dataset: d }) => zoomBy(Number(d.by)),
   'zoom-all': () => fitTree(false), 'zoom-fam': () => fitTree(true),
@@ -3153,14 +3289,19 @@ const acts = {
     const b = data.bonds.get(id), q = b.a === p ? b.b : b.a, [kind, flip] = $('#bkind').value.split('|');
     const clash = bondIn(p, q, BONDS[kind][0], id);
     if (clash) { $('#bonderr').textContent = `They already have a relationship in ${GROUPS[BONDS[kind][0]]}. Change that one instead.`; return; }
-    return saveStaff('bonds', b, { kind, a: flip ? q : p, b: flip ? p : q, label: $('#blabel').value.trim(), note: $('#bnote').value.trim() });
+    const { sample, ...old } = b, put = { ...old, kind, a: flip ? q : p, b: flip ? p : q, label: $('#blabel').value.trim(), note: $('#bnote').value.trim() }, moved = !sameBond(b, put); if (moved) delete put.noTree;
+    if (!moved) return saveStaff('bonds', b, put);
+    return (async () => {
+      try { await commit([{ in: 'bonds', put }, ...shrinkOps(b)]); bumpChanges(); } catch (e) { console.error(e); return toast("That didn't save. Try again."); }
+      const r = await placeBond(put); if (r === 'skip') await commit([{ in: 'bonds', put: { ...put, noTree: true } }]); closeDlg(); render(); treeToast(r, true);
+    })();
   },
   'bond-off'({ dataset: { id, p } }) {
     const x = bondsOf(p).find(x => x.b.id === id); if (!x) return closeDlg();
-    openDlg(`<h2>Are you sure?</h2><p>This takes "${esc(x.label)}" off both ${esc(firstName(p))}'s and ${esc(firstName(x.other.id))}'s pages${x.b.note ? ', and deletes the description' : ''}. You'll get a few seconds to undo it.</p><button class="btn bad wide" data-act="bond-gone" data-id="${id}">Yes, take it off</button>`);
+    openDlg(`<h2>Are you sure?</h2><p>This takes "${esc(x.label)}" off both ${esc(firstName(p))}'s and ${esc(firstName(x.other.id))}'s pages${x.b.note ? ', and deletes the description' : ''}. ${shrinkOps(x.b).length ? 'It also comes off the family tree. ' : relatives(p).has(x.other.id) ? 'The family tree will still show how they are related. To change that, tap them in the tree. ' : ''}You'll get a few seconds to undo it.</p><button class="btn bad wide" data-act="bond-gone" data-id="${id}">Yes, take it off</button>`);
   },
   async 'bond-gone'({ dataset: d }) {
-    try { await commitGone([{ in: 'bonds', del: d.id }], 'Relationship'); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
+    try { const b = data.bonds.get(d.id); if (b) await commitGone([{ in: 'bonds', del: d.id }, ...shrinkOps(b)], 'Relationship'); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
     closeDlg(); render();
   },
   async 'bday-all'() {
