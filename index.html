@@ -46,7 +46,7 @@ header { position: sticky; top: 0; z-index: 5; background: var(--card); border-b
 .placebar { display: flex; align-items: flex-end; gap: 14px; height: 84px; margin: 0 0 16px; padding: 0 16px; border-radius: 16px; overflow: hidden; color: #fff; } .placebar svg { height: 70px; width: 112px; flex: none; } .placebar b { align-self: center; font-size: 22px; font-weight: 800; overflow-wrap: anywhere; min-width: 0; }
 .country.placebar, .country.placerow { background: linear-gradient(100deg, #4f6b1d, #7a5312); } .ocean.placebar, .ocean.placerow { background: linear-gradient(100deg, #063f66, #0c6d9b); } .ocean.placebar { background: linear-gradient(#7cc8ee, #7cc8ee) bottom / 100% 12px no-repeat, linear-gradient(100deg, #063f66, #0c6d9b); } .country.placebar { background: linear-gradient(#2f7a3f, #2f7a3f) bottom / 100% 6px no-repeat, linear-gradient(100deg, #4f6b1d, #7a5312); } .city.placerow { background: linear-gradient(100deg, #0a5a3f, #17885f); }
 .placelist { display: grid; gap: 10px; } .placerow { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 10px 16px; border: 0; border-radius: 14px; color: #fff; text-align: left; } .placerow svg { flex: none; width: 70px; height: 44px; } .placerow span { flex: 1; min-width: 0; } .placerow b, .placerow small { display: block; } .placerow b { font-size: 18px; overflow-wrap: anywhere; } .placerow i { font-style: normal; font-size: 22px; font-weight: 700; } .placerow[aria-current=true] { outline: 3px solid var(--ink); outline-offset: 2px; }
-.placenote { display: table; margin: 0 0 12px; padding: 3px 12px; border-radius: 14px; background: var(--soft); color: var(--link); font-size: 14px; font-weight: 600; }
+.citylogo { flex: none; display: grid; place-items: center; width: 52px; height: 44px; border-radius: 10px; background: linear-gradient(100deg, #0a5a3f, #17885f); } .citylogo svg { width: 42px; } .placenote { display: table; margin: 0 0 12px; padding: 3px 12px; border-radius: 14px; background: var(--soft); color: var(--link); font-size: 14px; font-weight: 600; }
 .daybtn.pay { margin-top: 14px; background: linear-gradient(100deg, #7a5600, #956c00); text-decoration: none; } .daybtn.pay small { color: #fff3cf; }
 .textbtn { background: none; border: 0; color: var(--link); font-weight: 600; min-height: 44px; padding: 0 4px; text-decoration: none; display: inline-flex; align-items: center; }
 main { max-width: 720px; margin: 0 auto; padding: 20px 16px calc(100px + env(safe-area-inset-bottom)); }
@@ -484,7 +484,7 @@ function propertyResults() {
   }
   const found = [
     ...hereOf('houses').map(h => ({ x: h, use: 'residential', href: '#/house/' + h.id, name: h.nick || houseName(h), addr: h.nick ? houseName(h) : '', rentable: forRent(h), info: [count(got('lives', h.id), 'person', 'people'), got('rent', h.id) && count(got('rent', h.id), 'tenant', 'tenants'), forRent(h) && 'For rent'].filter(Boolean).join(', '), words: [h.nick, houseName(h), h.desc, 'residential', forRent(h) && 'for rent', got('rent', h.id) && 'tenant', landlord(h) && famName(landlord(h))] })),
-    ...hereOf('workplaces').map(w => ({ x: w, use: useOf(w), href: '#/workplace/' + w.id, name: w.name, addr: workAddr(w), info: [(useOf(w) === 'commercial' || got('works', w.id)) && count(got('works', w.id), 'employee', 'employees'), w.school && count(got('school', w.id), 'student', 'students')].filter(Boolean).join(', '), words: [w.name, workAddr(w), w.desc, useOf(w), w.school && 'school education', ...ownersOf(w).map(p => p.name), ...carsAt(w.id).flatMap(v => [v.name, v.plate]), ...(staff.get(w.id) || []).flatMap(p => [p.name, p.job])] }))
+    ...hereOf('workplaces').map(w => ({ x: w, use: useOf(w), href: '#/workplace/' + w.id, name: w.name, addr: workAddr(w), info: [(useOf(w) === 'commercial' || got('works', w.id)) && count(got('works', w.id), 'employee', 'employees'), w.school && count(got('school', w.id), 'student', 'students')].filter(Boolean).join(', '), words: [w.name, workAddr(w), w.desc, useOf(w), w.school && 'school education', ...ownersOf(w).map(p => p.name), cityOwns(w) && 'owned by builder city', ...carsAt(w.id).flatMap(v => [v.name, v.plate]), ...(staff.get(w.id) || []).flatMap(p => [p.name, p.job])] }))
   ].filter(o => (ui.use === 'all' || o.use === ui.use) && (!ui.rent || o.rentable) && matches(o.words.filter(Boolean).join(' ').toLowerCase(), q));
   found.sort((a, b) => houseSort(a.x, b.x) || byName(a, b));
   const row = o => `<li><a class="row" href="${o.href}"><span class="plate ${o.x.number ? '' : 'none'}">${esc(o.x.number || 'No #')}</span><span><b>${esc(o.name)}</b>${o.addr ? `<small>${esc(o.addr)}</small>` : ''}<small>${esc([ui.use === 'all' && USES[o.use], o.info].filter(Boolean).join(', ') || USES[o.use])}</small></span>${o.x.thumb ? pic(o.x) : ''}</a></li>`;
@@ -573,7 +573,9 @@ const shiftOf = (p, w) => { const s = p.shifts?.[w.id] || {}; return { pay: s.pa
 const staffOf = w => people().filter(p => p.workIds?.includes(w.id) && !w.ownerIds?.includes(p.id));
 const priceOf = x => { const n = Number(x.price.replace(/[$,]/g, '')); return x.price && Number.isFinite(n) && n > 0 && n < 1e7 ? n : 0; };
 const menuOf = w => siteItems(w.site?.items).map(x => ({ name: x.name, price: priceOf(x) })).filter(x => x.price);
-const sells = w => !w.school && (menuOf(w).length > 0 || (useOf(w) === 'commercial' && ownersOf(w).length > 0 && !['police', 'hospital', 'fire'].includes(w.site?.style)));
+// A place is owned by people, or by the city itself. Places with no owner sit out payday: no wages, no customers.
+const cityOwns = w => !!w.cityOwned && !ownersOf(w).length, owned = w => cityOwns(w) || ownersOf(w).length > 0;
+const sells = w => owned(w) && !w.school && (menuOf(w).length > 0 || (useOf(w) === 'commercial' && ownersOf(w).length > 0 && !['police', 'hospital', 'fire'].includes(w.site?.style)));
 const paydayOn = d => data.paydays.get('pay-' + d), paydaysPast = () => all('paydays').sort((a, b) => b.day.localeCompare(a.day));
 const gotPaid = (p, w) => shiftOf(p, w).paid === todayIso() || !!paydayOn(todayIso())?.paid.some(x => x[0] === p.id && x[1] === w.id);
 // Keeps track of everyone's money while a payday is worked out. Nothing is saved until the end.
@@ -607,7 +609,7 @@ function makePayday(day = todayIso()) {
   const [y, m, d] = day.split('-').map(Number), dow = new Date(y, m - 1, d).getDay(), L = ledger(), shops = new Map(), lines = new Map(), paid = [], budget = new Map();
   const shop = w => { if (!shops.has(w.id)) shops.set(w.id, { id: w.id, name: w.name, sold: 0, paid: 0, things: 0 }); return shops.get(w.id); };
   const say = (id, t, miss) => { const x = lines.get(id) || { p: id, name: data.people.get(id).name, t: [], k: 'ok' }; x.t.push(t); if (miss) x.k = 'miss'; lines.set(id, x); };
-  for (const w of all('workplaces').sort(byName)) for (const p of staffOf(w)) {
+  for (const w of all('workplaces').filter(owned).sort(byName)) for (const p of staffOf(w)) {
     const s = shiftOf(p, w); if (!s.pay || !s.days.includes(dow) || gotPaid(p, w) || jailOf(p)) continue;
     if (!L.take(w, s.pay)) { say(p.id, `worked at ${w.name} but didn't get paid, because ${ownersOf(w).length ? 'the owner' : 'the city'} doesn't have enough money`, true); continue; }
     L.add(p.id, s.pay); paid.push([p.id, w.id]); const t = shop(w); t.paid = cents(t.paid + s.pay); budget.set(p.id, (budget.get(p.id) || 0) + s.pay * (.6 + Math.random() * .6)); say(p.id, `earned ${money(s.pay)} at ${w.name}`);
@@ -640,7 +642,7 @@ async function runPayday() {
   const day = todayIso(); if (paying) return; if (paydayOn(day)) return render(); paying = true;
   try {
     const { row, L } = makePayday(day);
-    if (!row.paid.length) return openDlg(`<h2>Nobody got paid</h2><p>${row.lines.length ? `${count(row.lines.length, 'person', 'people')} worked today, but the owners don't have enough money. Give the owner's family some wealth, or lower the pay.` : `Nobody works on ${WEEKLONG[new Date().getDay()]}s, or they all got paid already. You can change work days on each shop's page.`}</p>`);
+    if (!row.paid.length) return openDlg(`<h2>Nobody got paid</h2><p>${row.lines.length ? `${count(row.lines.length, 'person', 'people')} worked today, but the owners don't have enough money. Give the owner's family some wealth, add money to City funds, or lower the pay.` : `A place needs an owner, and workers who work on ${WEEKLONG[new Date().getDay()]}s. Or maybe everyone got paid already.`}</p>`);
     await commit([{ in: 'paydays', put: row }, ...L.ops(day), ...paydaysPast().slice(13).map(x => ({ in: 'paydays', del: x.id }))]); bumpChanges(); toast(`${count(row.paid.length, 'person', 'people')} got paid!`); render(); scrollTo(0, 0);
   } catch (e) { console.error(e); toast("That didn't save. Try again."); } finally { paying = false; }
 }
@@ -652,7 +654,7 @@ async function undoPayday() {
 }
 // One worker, one day, right now.
 async function payOne(pid, wid) {
-  const w = data.workplaces.get(wid), was = data.people.get(pid); if (!was || !w || paying) return; const s = shiftOf(was, w); if (!s.pay) return toast('Pick their pay first.');
+  const w = data.workplaces.get(wid), was = data.people.get(pid); if (!was || !w || paying) return; const s = shiftOf(was, w); if (!owned(w)) return toast('Pick an owner first, so someone can pay them.'); if (!s.pay) return toast('Pick their pay first.');
   if (gotPaid(was, w) && !await ask('Pay them again?', `${was.name} already got paid today.`, `Pay ${money(s.pay)} more`)) return;
   const L = ledger(); if (!L.take(w, s.pay)) return toast(`${ownersOf(w).length ? 'The owner' : 'The city'} doesn't have ${money(s.pay)}.`);
   L.add(pid, s.pay); paying = true;
@@ -665,20 +667,21 @@ async function payOne(pid, wid) {
 const COIN = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17" fill="#ffd23f"/><circle cx="24" cy="24" r="13" fill="none" stroke="#b98a00" stroke-width="2"/><path d="M29 18q-5-4-9 0-2 4 4 6t5 5q-4 5-10 1M24 13v22" fill="none" stroke="#7a5a00" stroke-width="3" stroke-linecap="round"/></svg>';
 function paydayCard() { if (visitor() || !all('workplaces').some(w => staffOf(w).length)) return ''; const x = paydayOn(todayIso()); return `<a class="daybtn pay" href="#/payday">${COIN}<span><b>Payday</b><small>${x ? `Done today: ${money(x.wages)} in wages, ${money(x.sales)} in sales` : 'Pay everyone who works today'}</small></span></a>`; }
 function paydayPage() {
-  const x = paydayOn(todayIso()), past = paydaysPast().filter(y => y !== x).slice(0, 6), dow = new Date().getDay(), n = all('workplaces').reduce((t, w) => t + staffOf(w).filter(p => shiftOf(p, w).days.includes(dow) && !jailOf(p)).length, 0);
+  const x = paydayOn(todayIso()), past = paydaysPast().filter(y => y !== x).slice(0, 6), dow = new Date().getDay(), lost = all('workplaces').filter(w => !owned(w) && staffOf(w).length).sort(byName), n = all('workplaces').filter(owned).reduce((t, w) => t + staffOf(w).filter(p => shiftOf(p, w).days.includes(dow) && !jailOf(p)).length, 0);
   const shopRow = s => `<li><a class="row" href="#/workplace/${s.id}"><span></span><span><b>${esc(s.name)}</b><small>${esc([s.things && `Sold ${count(s.things, 'time', 'times')} for ${money(s.sold)}`, s.paid && `${s.things ? 'paid' : 'Paid'} ${money(s.paid)} in wages`].filter(Boolean).join(', '))}</small></span><b class="gain"${s.sold < s.paid ? ' style="color:var(--bad)"' : ''}>${esc((s.sold > s.paid ? '+' : '') + cash(cents(s.sold - s.paid)))}</b></a></li>`;
   const who = l => { const p = data.people.get(l.p), tag = p ? `a href="#/person/${l.p}"` : 'div'; return `<li><${tag} class="row">${pic(p || { name: l.name })}<span><b>${esc(l.name)}</b><small>${esc(l.t[0].toUpperCase() + l.t.slice(1))}.</small></span></${p ? 'a' : 'div'}></li>`; };
   const told = y => `<div class="tiles"><div><b>${y.paid.length}</b><small>Got paid</small></div><div><b>${esc(money(y.wages))}</b><small>In wages</small></div><div><b>${esc(money(y.sales))}</b><small>In sales</small></div></div>
     <h2>What happened</h2><div class="laws">${listOf(y.lines.slice().sort((a, b) => (b.k === 'miss') - (a.k === 'miss')).map(who))}</div>${y.shops.length ? `<h2>How the shops did</h2><div class="funds">${listOf(y.shops.slice().sort((a, b) => (b.sold - b.paid) - (a.sold - a.paid)).map(shopRow))}</div>` : ''}<button class="btn wide" style="margin-top:20px" data-act="payday-undo">Undo today's payday</button>`;
   return `<div class="look-funds font-bold" style="--sacc:#8a6100;--son:#ffffff"><div class="site-top">${SCENES.funds}<h1>Payday</h1><p class="site-tag">${WEEKLONG[dow]}</p></div>
-    ${x ? told(x) : `<p>${n ? `${count(n, 'worker has', 'workers have')} a shift today. The owners pay them, and then people go spend money at your shops.` : `Nobody has a shift on ${WEEKLONG[dow]}s. You can change work days on each shop's page.`}</p><button class="btn main wide syncbig" data-act="payday-go">Payday!</button><p class="muted" style="text-align:center;margin-top:12px">You can do this once a day, and you can undo it.</p>`}
+    ${x ? told(x) : `<p>${n ? `${count(n, 'worker has', 'workers have')} a shift today. The owners pay them, and then people go spend money at your shops.` : `Nobody can get paid today. A place needs an owner, and workers who work on ${WEEKLONG[dow]}s.`}</p><button class="btn main wide syncbig" data-act="payday-go">Payday!</button><p class="muted" style="text-align:center;margin-top:12px">You can do this once a day, and you can undo it.</p>`}
+    ${lost.length ? `<h2>Need an owner (${lost.length})</h2><p class="muted">These sit out payday until you pick who owns them.</p><div class="funds">${listOf(lost.map(w => `<li><a class="row" href="#/workplace/${w.id}"><span></span><span><b>${esc(w.name)}</b><small>${count(staffOf(w).length, 'worker', 'workers')}</small></span></a></li>`))}</div>` : ''}
     ${past.length ? `<h2>Paydays before</h2>${listOf(past.map(y => `<li><div class="row"><span></span><span><b>${esc(dateText(y.day))}</b><small>${esc(`${count(y.paid.length, 'person', 'people')} got ${money(y.wages)}, and shops sold ${money(y.sales)}`)}</small></span></div></li>`))}` : ''}</div>`;
 }
 // The pay part of a shop's page.
 function payBox(w) {
   const staff = staffOf(w); if (!staff.length) return ''; const s = paydaysPast().flatMap(x => x.shops).find(y => y.id === w.id);
   const row = p => { const t = shiftOf(p, w); return `<li class="rel"><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(`${money(t.pay)} a day, ${daysText(t.days)}`)}</small></span></a>${visitor() ? '' : `<button class="textbtn" data-act="pay-one" data-p="${p.id}" data-w="${w.id}" aria-label="Pay ${esc(p.name)} for a day">${gotPaid(p, w) ? 'Paid ✓' : 'Pay'}</button>`}</li>`; };
-  return `<h2>Pay</h2><div class="laws">${listOf(staff.map(row))}</div><button class="btn wide" style="margin-top:14px" data-act="pay-set" data-id="${w.id}">Change pay and work days</button>${s ? `<p class="muted" style="margin-top:12px">${esc(`Last payday: sold ${money(s.sold)}, paid ${money(s.paid)} in wages.`)}</p>` : ''}${ownersOf(w).length ? '' : '<p class="muted" style="margin-top:12px">Nobody owns this place, so City funds pays the workers.</p>'}`;
+  return `<h2>Pay</h2><div class="laws">${listOf(staff.map(row))}</div><button class="btn wide" style="margin-top:14px" data-act="pay-set" data-id="${w.id}">Change pay and work days</button>${s ? `<p class="muted" style="margin-top:12px">${esc(`Last payday: sold ${money(s.sold)}, paid ${money(s.paid)} in wages.`)}</p>` : ''}${owned(w) ? '' : '<p class="muted" style="margin-top:12px">Nobody owns this place yet, so it sits out payday. Tap Edit to pick an owner.</p>'}`;
 }
 function menuBox(w) {
   const items = siteOf(w) ? [] : siteItems(w.site?.items);
@@ -715,7 +718,7 @@ const pages = {
     const bosses = ownersOf(w), staff = people().filter(p => p.workIds?.includes(id) && !bosses.includes(p)), live = people().filter(p => p.homeType === 'work' && p.homeId === id), pupils = people().filter(p => p.schoolId === id), cars = carsAt(id);
     const btn = (role, label) => `<button class="btn wide" style="margin-top:14px" data-act="staff-add" data-id="${id}" data-role="${role}">${label}</button>`, n = x => x ? ` (${x})` : '';
     const inside = `
-      ${bosses.length || staff.length || cars.length || pupils.length || live.length ? '' : '<p class="muted vw" style="margin-top:18px">Nobody works here yet. Tap Edit to add people.</p>'}<h2${bosses.length ? '' : ' class="ed"'}>${w.manyOwners || bosses.length > 1 ? 'Owners' + n(bosses.length) : 'Owner'}</h2>${bosses.length ? faces(bosses) : ''}${btn('owner', w.manyOwners ? (bosses.length ? 'Add or take off owners' : 'Add an owner') : bosses.length ? 'Change owner' : 'Pick an owner')}
+      ${bosses.length || staff.length || cars.length || pupils.length || live.length ? '' : '<p class="muted vw" style="margin-top:18px">Nobody works here yet. Tap Edit to add people.</p>'}<h2${owned(w) ? '' : ' class="ed"'}>${w.manyOwners && !cityOwns(w) || bosses.length > 1 ? 'Owners' + n(bosses.length) : 'Owner'}</h2>${bosses.length ? faces(bosses) : cityOwns(w) ? listOf([`<li><div class="row"><span class="citylogo">${PLACE_ART.city}</span><span><b>Builder City</b><small>City funds pays the workers and gets the sales</small></span></div></li>`]) : ''}${btn('owner', cityOwns(w) ? 'Change owner' : w.manyOwners ? (bosses.length ? 'Add or take off owners' : 'Add an owner') : bosses.length ? 'Change owner' : 'Pick an owner')}
       <h2${staff.length ? '' : ' class="ed"'}>Employees${n(staff.length)}</h2>${staff.length ? faces(staff) : ''}${btn('employee', 'Add an employee')}${payBox(w)}
       <h2${cars.length ? '' : ' class="ed"'}>Company vehicles${n(cars.length)}</h2>${cars.length ? listOf(cars.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}</b></span>${lic(v)}</a></li>`)) : ''}<button class="btn wide" style="margin-top:14px" data-act="car-add" data-id="${id}">Add a company vehicle</button>
       ${w.school ? `<h2${pupils.length ? '' : ' class="ed"'}>Students${n(pupils.length)}</h2>${pupils.length ? faces(pupils) : ''}${btn('student', 'Add a student')}` : ''}
@@ -1863,8 +1866,8 @@ function carChoices(id, q) {
   return (vs.length ? listOf(vs.slice(0, 40).map(v => `<li><button class="row" data-act="car-put" data-id="${id}" data-v="${v.id}">${pic(v)}<span><b>${esc(v.name)}</b><small>${esc(at(v) ? 'Moves here from ' + at(v).name : who(v).length ? 'Owned by ' + who(v).join(', ') : 'No owner')}</small></span>${lic(v)}</button></li>`)) : `<p class="muted">${q ? 'No vehicles match that.' : 'No other vehicles yet. Make a new one below.'}</p>`) + (vs.length > 40 ? '<p class="muted">Search to see more vehicles.</p>' : '');
 }
 function ownerOff(id) {
-  const w = data.workplaces.get(id), bs = ownersOf(w); if (!bs.length) return '';
-  return w.manyOwners ? '<h2 style="margin-top:20px">Take off an owner</h2>' + listOf(bs.map(p => `<li><button class="row" data-act="owner-off" data-id="${id}" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>Tap to take them off</small></span></button></li>`)) : `<button class="btn bad wide" data-act="owner-none" data-id="${id}">Remove the owner</button>`;
+  const w = data.workplaces.get(id), bs = ownersOf(w), gone = `<button class="btn bad wide" data-act="owner-none" data-id="${id}">Remove the owner</button>`; if (!bs.length) return cityOwns(w) ? gone : '';
+  return w.manyOwners ? '<h2 style="margin-top:20px">Take off an owner</h2>' + listOf(bs.map(p => `<li><button class="row" data-act="owner-off" data-id="${id}" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>Tap to take them off</small></span></button></li>`)) : gone;
 }
 /* ---------- undo delete ---------- */
 let lastGone = null, goneTimer;
@@ -2202,7 +2205,7 @@ function build(kind, rec, v) {
       o ? Object.assign(o.put, change) : ops.push({ in: 'workplaces', put: { ...x, ...change } });
     };
     for (const w of ownedBy(rec.id)) if (!owns.has(w.id)) touch(w.id, { ownerIds: w.ownerIds.filter(x => x !== rec.id) });
-    for (const id of owns) { const w = data.workplaces.get(id); if (!w?.ownerIds?.includes(rec.id)) touch(id, { ownerIds: w?.manyOwners ? [...(w.ownerIds || []), rec.id] : [rec.id] }); }
+    for (const id of owns) { const w = data.workplaces.get(id); if (!w?.ownerIds?.includes(rec.id)) touch(id, { cityOwned: false, ownerIds: w?.manyOwners ? [...(w.ownerIds || []), rec.id] : [rec.id] }); }
     rec.schoolId = place(v('schoolId') === 'new' ? 'new:' + need(v('newSchool'), 'Type the name of the place of education.') : v('schoolId'));
     if (rec.schoolId && !data.workplaces.get(rec.schoolId)?.school) touch(rec.schoolId, { school: true });
     if (!rec.familyId) rec.wealth = dollars();
@@ -3184,14 +3187,15 @@ const acts = {
   'close-dlg': closeDlg,
   'add-place'(el) { const inp = el.previousElementSibling, name = inp.value.trim(); if (name) { inp.value = ''; return addPlace(inp.dataset.newplace, findWork(name), name); } },
   'staff-add'({ dataset: { id, role } }) {
-    openDlg(`<h2>${{ owner: data.workplaces.get(id).manyOwners ? 'Add an owner' : 'Pick the owner', student: 'Add a student' }[role] || 'Add an employee'}</h2><input class="search" type="search" id="staffq" data-id="${id}" data-role="${role}" placeholder="Search the whole city" aria-label="Search the whole city" autocomplete="off"><div id="stafflist">${staffChoices(id, role, '')}</div>${role !== 'owner' ? `<a class="btn wide" href="#/new/person?${role === 'student' ? 'school' : 'work'}=${id}">Make a new person</a>` : ownerOff(id)}`);
+    openDlg(`<h2>${{ owner: data.workplaces.get(id).manyOwners ? 'Add an owner' : 'Pick the owner', student: 'Add a student' }[role] || 'Add an employee'}</h2>${role === 'owner' && !cityOwns(data.workplaces.get(id)) ? `<button class="placerow city" style="margin-bottom:14px" data-act="owner-city" data-id="${id}">${PLACE_ART.city}<span><b>Builder City</b><small>For the police station, fire hall and places like that</small></span></button>` : ''}<input class="search" type="search" id="staffq" data-id="${id}" data-role="${role}" placeholder="Search the whole city" aria-label="Search the whole city" autocomplete="off"><div id="stafflist">${staffChoices(id, role, '')}</div>${role !== 'owner' ? `<a class="btn wide" href="#/new/person?${role === 'student' ? 'school' : 'work'}=${id}">Make a new person</a>` : ownerOff(id)}`);
   },
   'car-add'({ dataset: { id } }) {
     openDlg(`<h2>Add a company vehicle</h2><input class="search" type="search" id="carq" data-id="${id}" placeholder="Search vehicles" aria-label="Search vehicles" autocomplete="off"><div id="stafflist">${carChoices(id, '')}</div><a class="btn wide" href="#/new/vehicle?work=${id}">Make a new vehicle</a>`);
   },
   'car-put': ({ dataset: d }) => saveStaff('vehicles', data.vehicles.get(d.v), { workId: d.id }),
-  'staff-put': ({ dataset: d }) => d.role === 'owner' ? (w => saveStaff('workplaces', w, { ownerIds: w.manyOwners ? [...(w.ownerIds || []), d.p] : [d.p] }))(data.workplaces.get(d.id)) : d.role === 'student' ? saveStaff('people', data.people.get(d.p), { schoolId: d.id }) : saveStaff('people', data.people.get(d.p), { workIds: [...(data.people.get(d.p).workIds || []), d.id] }),
-  'owner-none': ({ dataset: d }) => saveStaff('workplaces', data.workplaces.get(d.id), { ownerIds: [] }),
+  'staff-put': ({ dataset: d }) => d.role === 'owner' ? (w => saveStaff('workplaces', w, { cityOwned: false, ownerIds: w.manyOwners ? [...(w.ownerIds || []), d.p] : [d.p] }))(data.workplaces.get(d.id)) : d.role === 'student' ? saveStaff('people', data.people.get(d.p), { schoolId: d.id }) : saveStaff('people', data.people.get(d.p), { workIds: [...(data.people.get(d.p).workIds || []), d.id] }),
+  'owner-none': ({ dataset: d }) => saveStaff('workplaces', data.workplaces.get(d.id), { ownerIds: [], cityOwned: false }),
+  'owner-city': ({ dataset: d }) => saveStaff('workplaces', data.workplaces.get(d.id), { ownerIds: [], cityOwned: true }),
   'owner-off': ({ dataset: d }) => (w => saveStaff('workplaces', w, { ownerIds: w.ownerIds.filter(x => x !== d.p) }))(data.workplaces.get(d.id)),
   prime({ dataset: { id, what } }) {
     const pr = primary(data.families.get(id)), xs = pr[what === 'home' ? 'homes' : 'vehicles'];
@@ -3362,7 +3366,7 @@ const acts = {
   },
   'fund-past'({ dataset: { id } }) {
     const x = data.funds.get(id);
-    openDlg(`<h2>${esc(x.name)}</h2><p>${x.type === 'pay' ? `The city paid ${esc(money(x.amount))} to ${esc(x.to.name)} on ${esc(dateText(x.date))}.` : esc(cash(x.amount) + ' on ' + dateText(x.date) + '.')}</p>${['wages', 'sales'].includes(x.type) ? `<p class="muted">${x.type === 'wages' ? 'The city pays the workers at places that nobody owns.' : 'The city gets the money from places that nobody owns.'}</p>` : ''}${x.type === 'fine' ? `<p class="muted">${esc(x.who)} got this fine.</p>${fundUndo(id, x.from ? 'Undo it and give the money back' : 'Take the fine off')}` : x.type === 'pay' ? `<p class="err" id="funderr" role="alert"></p><button class="btn wide" data-act="fund-undo" data-id="${id}">Undo it and give the money back</button>` : x.type === 'bail' ? '<p class="muted">To undo this, open the crime, tap Edit, then Put them back in jail.</p>' : ''}`);
+    openDlg(`<h2>${esc(x.name)}</h2><p>${x.type === 'pay' ? `The city paid ${esc(money(x.amount))} to ${esc(x.to.name)} on ${esc(dateText(x.date))}.` : esc(cash(x.amount) + ' on ' + dateText(x.date) + '.')}</p>${['wages', 'sales'].includes(x.type) ? `<p class="muted">${x.type === 'wages' ? 'The city pays the workers at places that Builder City owns.' : 'The city gets the money from places that Builder City owns.'}</p>` : ''}${x.type === 'fine' ? `<p class="muted">${esc(x.who)} got this fine.</p>${fundUndo(id, x.from ? 'Undo it and give the money back' : 'Take the fine off')}` : x.type === 'pay' ? `<p class="err" id="funderr" role="alert"></p><button class="btn wide" data-act="fund-undo" data-id="${id}">Undo it and give the money back</button>` : x.type === 'bail' ? '<p class="muted">To undo this, open the crime, tap Edit, then Put them back in jail.</p>' : ''}`);
   },
   async 'fund-undo'({ dataset: { id } }) {
     const x = data.funds.get(id);
