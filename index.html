@@ -208,6 +208,10 @@ button.box { width: 100%; font: inherit; } .box u { display: block; margin-top: 
 .watching { display: block; width: 100%; margin: 0 0 16px; padding: 10px 16px 18px; border: 1px solid #241534; border-radius: 16px; text-align: center; color: #cdb9e2; background: radial-gradient(ellipse 60% 75% at 50% 18%, #1c0b2c, #07030c 80%); }
 .watching svg { display: block; width: 100%; height: auto; margin-bottom: 4px; filter: drop-shadow(0 0 7px #9a4bea88); } .watching q { display: block; quotes: none; font: 400 18px/1.5 Georgia, "Times New Roman", serif; letter-spacing: .02em; } .watching small { display: block; margin-top: 8px; color: #8a73a3; font-size: 13px; }
 .eyes { transform-origin: 180px 22px; animation: blink 9s infinite; } @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.05); } } @media (prefers-reduced-motion: reduce) { .eyes { animation: none; } }
+.barright { display: flex; align-items: center; gap: 18px; } .find svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+#undo { position: fixed; z-index: 10; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 16px; width: max-content; max-width: calc(100vw - 24px); padding: 7px 8px 7px 18px; border-radius: 12px; background: #1b2220; color: #fff; border: 1px solid #48524e; } #undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #undo button { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 9px; background: #5fcb9f; color: #06261a; font-weight: 700; }
+.lawnote.todo { background: var(--soft); color: var(--ink); border: 1px dashed var(--link); }
+.fast { display: grid; gap: 12px; } .fastpic { position: relative; display: block; justify-self: center; width: 128px; height: 128px; border-radius: 16px; overflow: hidden; border: 2px dashed var(--link); background: var(--soft); color: var(--link); cursor: pointer; } .fastpic span { display: grid; place-items: center; width: 100%; height: 100%; padding: 10px; text-align: center; font-weight: 600; } .fastpic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .fastpic input { position: absolute; inset: 0; opacity: 0; font-size: 100px; cursor: pointer; }
 .hush { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: linear-gradient(#2b1440, #1a0c28); color: #f1e5ff; border: 1px solid #5b3480; } .hush h2 { margin: 0 0 6px; color: #cfa4ff; } .hush p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; } .hush p + p { margin-top: 8px; padding-top: 8px; border-top: 1px solid #4a2a69; }
 .govcard.laws { background: linear-gradient(#3d2512, #7a4e27); } .govcard.awards { background: linear-gradient(#5c3a00, #b07a10); }
 .laws .row b, .laws .row small { white-space: normal; overflow: visible; } .laws .row .gain { flex: none; color: var(--link); } .laws .row > span:empty { display: none; }
@@ -274,6 +278,7 @@ dialog .field { margin: 14px 0; }
 </div></nav>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
+<div id="undo" role="status" hidden></div>
 
 <script>
 'use strict';
@@ -430,7 +435,9 @@ const blank = '<span class="muted">Not filled in yet</span>';
 
 /* ---------- pages ---------- */
 const ui = { hq: '', use: 'all', rent: false, law: 'all', lq: '', view: null, hold: null, tag: '', q: '', fq: '', filter: 'all' };
-const FILTERS = { all: ['Everyone', () => true], nohome: ['No home', p => p.homeType === 'none'], vehicle: ['Lives in a vehicle', p => p.homeType === 'vehicle'], work: ['Lives at work', p => p.homeType === 'work'], nofam: ['No family', p => !famOf(p)], tenant: ['Tenants', p => isTenant(p)], jail: ['In jail', p => LAW.jail[1](p)], nophoto: ['Needs a photo', p => !p.thumb] };
+const FILTERS = { all: ['Everyone', () => true], nohome: ['No home', p => p.homeType === 'none'], vehicle: ['Lives in a vehicle', p => p.homeType === 'vehicle'], work: ['Lives at work', p => p.homeType === 'work'], nofam: ['No family', p => !famOf(p)], tenant: ['Tenants', p => isTenant(p)], jail: ['In jail', p => LAW.jail[1](p)], nophoto: ['Needs a photo', p => !p.thumb], todo: ['Finish later', p => !!p.todo] };
+// What is still empty for someone.
+const missingOf = p => [!p.thumb && 'photo', !famOf(p) && 'family', !p.homeType && 'home', !p.job && !isYoung(p) && 'job', p.age == null && 'age'].filter(Boolean);
 
 function peopleResults() {
   const found = people().filter(p => FILTERS[ui.filter][1](p) && (!data.tags.has(ui.tag) || p.tagIds?.includes(ui.tag)) && matches(searchText(p), ui.q.trim()));
@@ -480,9 +487,9 @@ function notices() {
   return h;
 }
 const pages = {
-  people: () => (visitor() ? '' : notices()) + pageTop('People', '#/new/person', 'Add person') + (visitor() || !data.people.size ? '' : `<button class="daybtn" data-act="day"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="10" fill="#ffd84d"/><path d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4" stroke="#ffd84d" stroke-width="3.500" stroke-linecap="round"/></svg><span><b>Pass a day</b><small>See what your citizens get up to</small></span></button>`) +
+  people: () => (visitor() ? '' : notices()) + pageTop('People', '#/new/person', 'Add person') + '<a class="btn wide" style="margin:0 0 12px" href="#/fast">Speed adding</a>' + (visitor() || !data.people.size ? '' : `<button class="daybtn" data-act="day"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="10" fill="#ffd84d"/><path d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4" stroke="#ffd84d" stroke-width="3.500" stroke-linecap="round"/></svg><span><b>Pass a day</b><small>See what your citizens get up to</small></span></button>`) +
     `<input class="search" type="search" id="q" placeholder="Name, tag, family, job, street..." aria-label="Search people" value="${esc(ui.q)}" autocomplete="off">
-     <div class="chips">${Object.entries(FILTERS).map(([k, f]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${ui.filter === k}">${f[0]}</button>`).join('')}</div>
+     <div class="chips">${Object.entries(FILTERS).filter(([k]) => k !== 'todo' || !visitor()).map(([k, f]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${ui.filter === k}">${f[0]}${k === 'todo' ? (n => n ? ` (${n})` : '')(all('people').filter(f[1]).length) : ''}</button>`).join('')}</div>
      <select class="search" id="tagpick" aria-label="Show people with a tag" style="margin-bottom:12px"><option value="">Any tag</option>${groups().map(g => `<optgroup label="${esc(g.name)}">${options(tagsIn(g.id), t => t.name, ui.tag)}</optgroup>`).join('')}</select>
      <div id="results">${peopleResults()}</div>`,
   families: () => pageTop('Families', '#/new/family', 'Add family') +
@@ -579,6 +586,8 @@ const pages = {
     return pageTop('Catchphrases') + '<p class="muted">What everyone always says. Tap someone to open their page.</p>' + (none ? `<button class="btn main wide" style="margin:0 0 18px" data-act="phrase-all">Give random ones to the ${count(none, 'person', 'people')} without one</button>` : '') + (ps.length ? `<div class="laws">${listOf(ps.map(p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc('“' + p.phrase + '”')}</small></span></a></li>`))}</div>` : empty('Nobody has a catchphrase yet.'));
   },
   day: () => dayPage(),
+  fast: () => fastPage(),
+  find: () => findPage(),
   birthdays() {
     const ps = people().filter(p => bdayText(p.birthday)), none = data.people.size - ps.length, soon = ps.filter(p => daysTill(p.birthday) <= 30).sort((a, b) => daysTill(a.birthday) - daysTill(b.birthday) || byName(a, b));
     const row = p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(bdayText(p.birthday) + ([', today', ', tomorrow'][daysTill(p.birthday)] || ''))}</small></span></a></li>`;
@@ -614,7 +623,8 @@ const pages = {
   },
   person(id) {
     const p = data.people.get(id), f = p && famOf(p), t = profTab.get(id) || 'info'; if (!p) return missing();
-    return `${jailNote(p)}<div class="hero">${heroPic(p, !escapeOf(p) && jailOf(p))}<div><h1>${esc(p.name)}</h1>${p.job ? `<div class="muted">${esc(jobTitle(p))}</div>` : ''}${f ? `<a class="btn" href="#/family/${f.id}">${esc(famLabel(f))}</a>` : ''}</div></div>${p.phrase ? `<p class="phrase">“${esc(p.phrase)}”</p>` : ''}${medals(id)}
+    const need = missingOf(p), todo = p.todo && !visitor() ? `<a class="lawnote todo" href="#/edit/person/${id}"><b>Finish later</b><span>${need.length ? 'Still needs: ' + need.join(', ') : 'The basics are done!'}</span></a>` : '';
+    return `${jailNote(p)}${todo}<div class="hero">${heroPic(p, !escapeOf(p) && jailOf(p))}<div><h1>${esc(p.name)}</h1>${p.job ? `<div class="muted">${esc(jobTitle(p))}</div>` : ''}${f ? `<a class="btn" href="#/family/${f.id}">${esc(famLabel(f))}</a>` : ''}</div></div>${p.phrase ? `<p class="phrase">“${esc(p.phrase)}”</p>` : ''}${medals(id)}
       ${tabBar(id, PROFILE, t)}<div id="prof">${PROFILE[t][1](id)}</div>`;
   },
   family(id) {
@@ -1512,7 +1522,23 @@ function ownerOff(id) {
   const w = data.workplaces.get(id), bs = ownersOf(w); if (!bs.length) return '';
   return w.manyOwners ? '<h2 style="margin-top:20px">Take off an owner</h2>' + listOf(bs.map(p => `<li><button class="row" data-act="owner-off" data-id="${id}" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>Tap to take them off</small></span></button></li>`)) : `<button class="btn bad wide" data-act="owner-none" data-id="${id}">Remove the owner</button>`;
 }
-async function dropOne(k, id) { try { await commit([{ in: k, del: id }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); } closeDlg(); render(); }
+/* ---------- undo delete ---------- */
+let lastGone = null, goneTimer;
+function hideUndo() { clearTimeout(goneTimer); lastGone = null; $('#undo').hidden = true; }
+// Deletes, but remembers how everything was, and offers to put it back for a few seconds.
+async function commitGone(ops, name, page = '') {
+  const back = new Map();
+  for (const o of ops) { const id = o.put?.id ?? o.del, k = o.in + '/' + id; if (!back.has(k)) { const was = o.in === 'photos' ? await getPhoto(id) : data[o.in].get(id); back.set(k, { in: o.in, id, was }); } back.get(k).now = o.put; }
+  await commit(ops); bumpChanges();
+  hideUndo(); lastGone = { back: [...back.values()], name, page }; $('#undo').innerHTML = `<span>${esc(name)} deleted</span><button data-act="undo-gone">Undo</button>`; $('#undo').hidden = false; goneTimer = setTimeout(hideUndo, 10000);
+}
+async function undoGone() {
+  const g = lastGone; if (!g) return; hideUndo();
+  if (g.back.some(b => b.in !== 'photos' && (b.now ? data[b.in].get(b.id) !== b.now : data[b.in].has(b.id)))) return toast("Something changed since then, so it can't be undone.");
+  try { await commit(g.back.map(b => b.was ? { in: b.in, put: b.was } : { in: b.in, del: b.id })); bumpChanges(); } catch (e) { console.error(e); return toast("That didn't work. Try again."); }
+  toast(g.name + ' is back!'); if (form?.dirty) return; if (g.page && location.hash !== g.page) location.hash = g.page; else render();
+}
+async function dropOne(k, id, name = data[k].get(id)?.name || 'That') { try { await commitGone([{ in: k, del: id }], name); } catch (e) { console.error(e); toast("That didn't save. Try again."); } closeDlg(); render(); }
 async function saveStaff(k, rec, change) {
   const { sample, ...x } = rec;
   try { await commit([{ in: k, put: { ...x, ...change } }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
@@ -1693,6 +1719,7 @@ const forms = {
       `<fieldset><legend>Tags</legend><div id="tagbox">${tagBox(r.tagIds || [])}</div></fieldset>` +
       field('Favourite food', `<div class="pair"><input id="food" name="food" value="${esc(r.food)}" maxlength="200" autocomplete="off"><button type="button" class="btn" data-act="roll">Random</button></div>`, 'food') +
       field('Catchphrase', `<div class="pair"><input id="phrase" name="phrase" value="${esc(r.phrase)}" maxlength="120" autocomplete="off" placeholder="What do they always say?"><button type="button" class="btn" data-act="roll-phrase">Random</button></div>`, 'phrase') + notesBox(r.notes) +
+      `<div><label class="check"><input type="checkbox" id="todo" name="todo" ${r.todo ? 'checked' : ''}><span>Finish later</span></label><p class="muted" style="margin:0">Keeps them on a list so you remember to come back.</p></div>` +
       (underOpen && r.secrets?.length ? `<fieldset><legend>Secrets they already have</legend>${r.secrets.map((x, i) => `<textarea id="old${i}" aria-label="Secret ${i + 1}" style="width:100%;min-height:70px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px">${esc(x.text)}</textarea>`).join('')}<p class="muted" style="margin:0">Empty one to take it off.</p></fieldset>` : '') +
       field('Add a secret (can be blank)', `<textarea id="hush" name="hush" style="min-height:80px" placeholder="Like They can't actually swim"></textarea>`, 'hush') + '<p class="muted" style="margin:-12px 0 0">Once you save it, it gets locked away. It won\'t show on their page.</p>';
   },
@@ -1810,6 +1837,7 @@ function build(kind, rec, v) {
     for (const k of ['job', 'food', 'notes', 'phrase']) rec[k] = v(k);
     if (!same(oldJob, rec.job)) { rec.rank = ''; if (oldJob && !form.isNew) rec.pastJobs = [...(rec.pastJobs || []), { title: oldTitle, date: todayIso() }]; }
     if (underOpen) rec.secrets = (rec.secrets || []).map((x, i) => ({ ...x, text: $(`#old${i}`) ? $(`#old${i}`).value.trim() : x.text })).filter(x => x.text);
+    rec.todo = v('todo');
     if (v('hush')) rec.secrets = [...(rec.secrets || []), { text: v('hush'), date: todayIso() }];
     const bm = Number(v('bmonth')), bd = Number(v('bday'));
     if (!bm !== !bd) throw new Oops('Pick both a month and a day for the birthday, or neither.');
@@ -1969,13 +1997,13 @@ async function removeStreet() {
   const { rec } = form, to = $('#moveto').value, moving = onStreet(rec.id);
   const clash = to && moving.find(o => o.in === 'houses' && o.put.number && all('houses').some(h => h.streetId === to && same(h.number || '', o.put.number)));
   if (clash) { $('#moveerr').textContent = `${data.streets.get(to).name} already has a house with number ${clash.put.number}. Pick another street, or change that number first.`; return; }
-  try { await commit([...moving.map(o => ({ in: o.in, put: { ...o.put, streetId: to } })), { in: 'streets', del: rec.id }]); } catch (e) { console.error(e); $('#moveerr').textContent = "That didn't work. Nothing was deleted."; return; }
-  bumpChanges(); form = null; closeDlg(); toast(rec.name + ' deleted'); swap('#/streets');
+  try { await commitGone([...moving.map(o => ({ in: o.in, put: { ...o.put, streetId: to } })), { in: 'streets', del: rec.id }], rec.name); } catch (e) { console.error(e); $('#moveerr').textContent = "That didn't work. Nothing was deleted."; return; }
+  form = null; closeDlg(); swap('#/streets');
 }
 async function remove() {
   const { kind, rec } = form, name = rec.name || houseName(rec);
   const ops = [{ in: PLURAL[kind], del: rec.id }, { in: 'photos', del: rec.id }];
-  let text = "You can't undo this.";
+  let text = "You'll get a few seconds to undo it.";
   if (kind === 'street') {
     const n = onStreet(rec.id).length;
     if (n) return openDlg(`<h2>Delete ${esc(name)}?</h2><p>${count(n, 'property is', 'properties are')} on this street. They won't be deleted. Where should they go?</p>
@@ -1983,17 +2011,17 @@ async function remove() {
   } else if (kind === 'group') {
     if (tagsIn(rec.id).length) { $('#err').textContent = 'This category still has tags. Move or delete those first.'; return; }
   } else if (kind === 'gang') {
-    text = "The people stay in your city. You can't undo this." + (all('crimes').some(c => c.secret && c.gangId === rec.id) ? ' Their secret crimes stay secret. You will see them when you add a crime for that person.' : '');
+    text = "The people stay in your city. You'll get a few seconds to undo it." + (all('crimes').some(c => c.secret && c.gangId === rec.id) ? ' Their secret crimes stay secret. You will see them when you add a crime for that person.' : '');
   } else if (kind === 'item' && rec.sold) {
     $('#err').textContent = 'This was sold. Undo the sale first, so the money goes back.'; $('#err').scrollIntoView({ block: 'center' }); return;
   } else if (['pet', 'crime', 'item'].includes(kind)) {
   } else if (kind === 'food') {
     text = 'Random will stop picking it. People who already have it keep it.';
   } else if (kind === 'tag') {
-    text = "This takes the tag off everyone who has it. You can't undo this.";
+    text = "This takes the tag off everyone who has it. You'll get a few seconds to undo it.";
     for (const p of data.people.values()) if (p.tagIds?.includes(rec.id)) ops.push({ in: 'people', put: { ...p, tagIds: p.tagIds.filter(t => t !== rec.id) } });
   } else if (kind !== 'person') {
-    text = "The people stay in your city, they just won't be linked to this anymore. You can't undo this.";
+    text = "The people stay in your city, they just won't be linked to this anymore. You'll get a few seconds to undo it.";
     for (const p of data.people.values()) {
       const n = { ...p };
       if (kind === 'family' && p.familyId === rec.id) { n.familyId = ''; }
@@ -2015,8 +2043,8 @@ async function remove() {
   if (kind === 'family') for (const x of all('pets')) if (x.familyId === rec.id) ops.push({ in: 'pets', put: { ...x, familyId: '' } });
   if (kind === 'family') for (const k of ['houses', 'vehicles']) for (const x of data[k].values()) if (x.ownerId === rec.id) ops.push({ in: k, put: { ...x, ownerId: '' } });
   if (!await ask(`Delete ${name}?`, text, 'Delete', true)) return;
-  try { await commit(ops); } catch (e) { console.error(e); $('#err').textContent = "That didn't work. Nothing was deleted."; return; }
-  bumpChanges(); form = null; toast(name + ' deleted');
+  try { await commitGone(ops, name, Object.hasOwn(pages, kind) ? `#/${kind}/${rec.id}` : ''); } catch (e) { console.error(e); $('#err').textContent = "That didn't work. Nothing was deleted."; return; }
+  form = null;
   swap({ person: '#/people', family: '#/families', house: '#/properties', vehicle: '#/vehicles', street: '#/streets', tag: '#/tags', group: '#/tags', food: '#/foods', pet: '#/families', crime: '#/police', gang: '#/gangs', item: '#/market', workplace: '#/properties' }[kind]);
 }
 
@@ -2147,7 +2175,7 @@ let trail = [], scrolls = {}, now = '';
 function swap(hash) { trail.pop(); if (location.hash === hash) render(); else location.replace(hash); }
 function goBack() { trail.length > 1 ? history.back() : location.replace('#/people'); }
 async function leaveForm() { if (form?.dirty && !await ask('Leave without saving?', 'Your changes on this page will be lost.', 'Leave', true)) return; form = null; goBack(); }
-const PARENT = { people: 'people', day: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', phrases: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
+const PARENT = { people: 'people', fast: 'people', day: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', phrases: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
 /* ---------- the Gov lock: just for fun, it locks again each time the app is opened ---------- */
 // 1234 opens City Hall. 1988 opens both sides, and then a switch shows up to flip between them.
 const PIN = '1234', PIN2 = '1988', UNDER = 'The Black Alley';
@@ -2219,8 +2247,8 @@ function pressPin(k) {
 let guest = null; try { guest = JSON.parse(localStorage.getItem('bc-visitor')); } catch {}
 const saveGuest = () => guest ? localStorage.setItem('bc-visitor', JSON.stringify(guest)) : localStorage.removeItem('bc-visitor');
 const visitor = () => { if (guest && !(Date.now() - guest.at < 864e5)) { guest = null; saveGuest(); } return guest; };
-const LOOK = new Set(['close-dlg', 'tree-tap', 'zoom', 'zoom-all', 'zoom-fam', 'forrent', 'use', 'back', 'filter', 'jump', 'jump-tag', 'prof', 'police-filter', 'told', 'side', 'lock-up', 'pin', 'fund-past', 'visit-off', 'visit-try']);
-const NOGO = ['new', 'edit', 'streets', 'jobs', 'foods', 'relations', 'tags', 'birthdays', 'phrases', 'phototest', 'day'];
+const LOOK = new Set(['close-dlg', 'tree-tap', 'zoom', 'zoom-all', 'zoom-fam', 'forrent', 'use', 'back', 'filter', 'jump', 'jump-tag', 'prof', 'police-filter', 'told', 'side', 'lock-up', 'pin', 'fund-past', 'visit-off', 'visit-try', 'find-more', 'find-street']);
+const NOGO = ['new', 'edit', 'fast', 'streets', 'jobs', 'foods', 'relations', 'tags', 'birthdays', 'phrases', 'phototest', 'day'];
 function factsOf(p) {
   const f = famOf(p), h = houseOf(p), st = data.streets.get(h?.streetId)?.name, pets = f ? all('pets').filter(x => x.familyId === f.id) : [], cars = carsOf(p), m = Number(String(p.birthday || '').slice(0, 2));
   return [p.job && ['Works as: ' + jobTitle(p), x => jobTitle(x) === jobTitle(p)], p.food && ['Loves ' + p.food, x => x.food === p.food], p.age != null && ['Is ' + p.age + ' years old', x => x.age === p.age], st && ['Lives on ' + st, x => data.streets.get(houseOf(x)?.streetId)?.name === st],
@@ -2237,6 +2265,56 @@ function huntCheck(id) {
 function visitorPage() {
   const hunt = (guest.hunt || []).filter(x => data.people.has(x)), got = hunt.filter(x => guest.found.includes(x)).length;
   return pageTop('Welcome, visitor!') + '<p>Look around all you want. You can\'t break anything.</p>' + (hunt.length ? `<h2>The hunt: ${got} of ${hunt.length}</h2><p class="muted">${got === hunt.length ? 'You found everyone! Nice work.' : 'Who is it? Open their page when you think you know.'}</p><div class="hunt">${hunt.map((id, i) => { const p = data.people.get(id), yes = guest.found.includes(id); return yes ? `<a class="clue won" href="#/person/${id}">${pic(p)}<span><b>Found: ${esc(p.name)}</b></span></a>` : `<div class="clue"><span class="pic">${i + 1}</span><span>${clueFor(p).map(t => `<b>${esc(t)}</b>`).join('')}</span></div>`; }).join('')}</div>` : '') + (guest.deep ? '<div class="hush"><h2>Bonus</h2><p>You found somewhere you were not supposed to be. Tell nobody.</p></div>' : '') + '<button class="btn wide" style="margin-top:26px" data-act="visit-off">Turn off visitor mode</button>';
+}
+
+/* ---------- speed adding: photo, name, next ---------- */
+let fast = { photo: null, familyId: '', homeId: '', todo: true, added: [], dupOk: '' };
+function fastPage() {
+  const hs = all('houses').sort((a, b) => (data.streets.get(a.streetId)?.name || '~').localeCompare(data.streets.get(b.streetId)?.name || '~') || houseSort(a, b)), fs = all('families').sort(byName), here = fast.added.filter(id => data.people.has(id));
+  if (!data.families.has(fast.familyId)) fast.familyId = ''; if (!data.houses.has(fast.homeId)) fast.homeId = '';
+  return pageTop('Speed adding') + `<div class="fast"><label class="fastpic"><span id="fpic">${fast.photo ? `<img src="${fast.photo.thumb}" alt="New photo">` : 'Tap to take a photo'}</span><input type="file" id="fphoto" accept="image/*" aria-label="Take or choose a photo"></label>
+    ${text('fpname', 'Name', '', 'autocapitalize="words" placeholder="First and last name"')}${text('fpjob', 'Job (can be blank)', '', 'list="jobs"')}<datalist id="jobs">${jobList().map(([j]) => `<option value="${esc(j)}">`).join('')}</datalist>
+    ${field('Family', `<select id="ffam"><option value="">No family yet</option>${options(fs, famLabel, fast.familyId)}<option value="new">+ New family</option></select>`, 'ffam')}<div id="fnewbox" hidden>${text('fnew', 'New family name', '', 'autocapitalize="words" placeholder="Like Baker"')}</div>
+    ${hs.length ? field('Home', `<select id="fhome"><option value="">Not yet</option>${options(hs, houseLabel, fast.homeId)}</select>`, 'fhome') : ''}
+    <p class="err" id="ferr" role="alert"></p><button class="btn main wide" style="margin:0" data-act="fast-save">Save and next</button><p class="muted" style="margin:0">Family and home stay picked for the next person.</p><label class="check"><input type="checkbox" id="ftodo" ${fast.todo ? 'checked' : ''}><span>Put them on the Finish later list</span></label>
+    </div>${here.length ? `<h2>Added just now (${here.length})</h2>${listOf(here.slice().reverse().map(id => personRow(data.people.get(id))))}` : ''}`;
+}
+async function fastSave() {
+  if (busy) return; const bad = m => { $('#ferr').textContent = m; $('#ferr').scrollIntoView({ block: 'center' }); }, name = $('#fpname').value.trim(), fam = $('#ffam').value, newFam = $('#fnew').value.trim().replace(/\s+family$/i, '');
+  if (!name) return bad('Type a name first.');
+  if (fam === 'new' && !newFam) return bad('Type the new family name.');
+  if (fam === 'new' && all('families').some(f => same(f.name, newFam))) return bad('You already have that family. Pick it from the list.');
+  if (all('people').some(p => same(p.name, name)) && fast.dupOk !== name.toLowerCase()) { fast.dupOk = name.toLowerCase(); return bad(`You already have someone named ${name}. Tap Save and next again to add another one.`); }
+  busy = true;
+  try {
+    const id = newId(), ops = [], familyId = fam === 'new' ? newId() : fam, homeId = $('#fhome')?.value || '', photo = fast.photo;
+    if (fam === 'new') ops.push({ in: 'families', put: { id: familyId, name: newFam, wealth: null } });
+    const p = { id, name, familyId, alsoFamilyIds: [], job: $('#fpjob').value.trim(), food: randomFood(), birthday: randomBday(), phrase: randomPhrase(), homeType: homeId ? 'house' : '', homeId, workIds: [], vehicleIds: [], tagIds: [], schoolId: '', age: null, notes: '', todo: $('#ftodo').checked };
+    if (photo) { p.thumb = photo.thumb; ops.push({ in: 'photos', put: { id, full: photo.full, small: true } }); }
+    ops.push({ in: 'people', put: p }); await commit(ops); bumpChanges();
+    fast = { photo: null, familyId, homeId, todo: p.todo, added: [...fast.added, id], dupOk: '' }; toast(name + ' added'); render(); scrollTo(0, 0); $('#fpname').focus({ preventScroll: true });
+  } catch (e) { console.error(e); bad("That didn't save. Your phone may be out of space."); } finally { busy = false; }
+}
+/* ---------- search everything ---------- */
+const findOpen = new Set();
+function findPage() { return `<h1 style="margin-bottom:12px">Search everything</h1><input class="search" type="search" id="findq" placeholder="People, homes, cars, shops..." aria-label="Search everything" value="${esc(ui.find || '')}" autocomplete="off"><div id="results" style="margin-top:14px">${findResults()}</div>`; }
+function findResults() {
+  const q = (ui.find || '').trim().toLowerCase(); if (!q) return '<p class="muted">Type anything: a name, a street, a license plate, a job...</p>';
+  const row = (href, x, name, sub, act = '') => ({ name, html: `<li><${act ? 'button' : 'a'} class="row" ${act || `href="${href}"`}>${x?.thumb ? pic(x) : `<span class="pic" aria-hidden="true">${esc(initials(name))}</span>`}<span><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></${act ? 'button' : 'a'}></li>` });
+  const pick = (xs, words, make) => xs.filter(x => matches(words(x).filter(Boolean).join(' ').toLowerCase(), q)).map(make).sort((a, b) => b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q) || byName(a, b));
+  const lives = new Map(); for (const p of all('people')) if (p.homeType === 'house') lives.set(p.homeId, [...(lives.get(p.homeId) || []), p.name]);
+  const drives = new Map(); for (const p of all('people')) for (const v of p.vehicleIds || []) drives.set(v, [...(drives.get(v) || []), p.name]);
+  const found = [
+    ['People', pick(all('people'), p => [searchText(p)], p => row('#/person/' + p.id, p, p.name, [jobTitle(p), famOf(p) && famName(famOf(p))].filter(Boolean).join(', ')))],
+    ['Families', pick(all('families'), f => [famName(f), f.notes], f => row('#/family/' + f.id, f, famLabel(f), ''))],
+    ['Homes', pick(all('houses'), h => [h.nick, houseName(h), h.desc, h.notes, ...(lives.get(h.id) || [])], h => row('#/house/' + h.id, h, h.nick || houseName(h), [h.nick && houseName(h), (lives.get(h.id) || []).map(n => n.split(' ')[0]).join(', ')].filter(Boolean).join(': ')))],
+    ['Shops and other places', pick(all('workplaces'), w => [w.name, workAddr(w), w.desc, w.notes, w.site?.items, w.site?.tagline], w => row('#/workplace/' + w.id, w, w.name, workAddr(w) || USES[useOf(w)]))],
+    ['Vehicles', pick(all('vehicles'), v => [v.name, v.plate, v.notes, ...(drives.get(v.id) || [])], v => row('#/vehicle/' + v.id, v, v.name, [v.plate, (drives.get(v.id) || []).join(', ')].filter(Boolean).join(', ')))],
+    ['Streets', pick(all('streets'), x => [x.name], x => row('', null, x.name, count(onStreet(x.id).length, 'property', 'properties'), `data-act="find-street" data-v="${esc(x.name)}"`))],
+    ['Pets', pick(all('pets'), x => [x.name, x.kind, x.notes], x => row('#/pet/' + x.id, x, x.name, x.kind))],
+    ...(underOpen ? [['Gangs', pick(all('gangs'), g => [g.name, g.hideout, g.notes], g => row('#/gang/' + g.id, g, g.name, g.hideout && 'Hideout: ' + g.hideout))], ['Black market', pick(all('items'), x => [x.name, x.notes], x => row('#/item/' + x.id, x, x.name, money(x.price)))]] : [])
+  ].filter(([, xs]) => xs.length);
+  return found.map(([t, xs]) => `<h2>${t} (${xs.length})</h2>${listOf((findOpen.has(t) ? xs : xs.slice(0, 5)).map(x => x.html))}${xs.length > 5 && !findOpen.has(t) ? `<button class="btn wide" data-act="find-more" data-v="${t}">Show all ${xs.length}</button>` : ''}`).join('') || empty('Nothing matches that.');
 }
 
 /* ---------- pass a day ---------- */
@@ -2289,7 +2367,7 @@ function dayPage() {
 /* ---------- just looking, or editing ---------- */
 // Every page is just for looking: anything that adds or changes something is hidden.
 // On a list, Edit shows those buttons. On a person, house and so on, Edit opens one screen with the form and those same buttons.
-const BTNS = ['a[href^="#/new/"]', 'a[href*="found=1"]', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back', 'law-fine', 'fine-person', 'award-give', 'award-person', 'award-off', 'stash-set', 'cover', 'item-sell', 'item-undo', 'gang-rank', 'gang-ranks', 'rank'].map(a => `[data-act="${a}"]`), ...['fund', 'law', 'award'].map(a => `[data-act="${a}"]:not([data-id])`)], CHANGES = [...BTNS, '.ed'].map(x => '#main ' + x).join(', ');
+const BTNS = ['a[href^="#/new/"]', 'a[href="#/fast"]', 'a[href*="found=1"]', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back', 'law-fine', 'fine-person', 'award-give', 'award-person', 'award-off', 'stash-set', 'cover', 'item-sell', 'item-undo', 'gang-rank', 'gang-ranks', 'rank'].map(a => `[data-act="${a}"]`), ...['fund', 'law', 'award'].map(a => `[data-act="${a}"]:not([data-id])`)], CHANGES = [...BTNS, '.ed'].map(x => '#main ' + x).join(', ');
 const editOn = new Set(), LISTS = ['people', 'families', 'solo', 'properties', 'vehicles', 'police', 'funds', 'laws', 'awards', 'market', 'gangs', 'tree'];
 { const el = document.createElement('style'); el.textContent = `body.view :is(${CHANGES}), body.view :is([data-act="tree-add"], [data-act="tree-cut"], [data-act="fund-undo"]), body:not(.view) .vw { display: none !important; } body.view #main .row:is([data-act="fund"], [data-act="law"], [data-act="award"]) { pointer-events: none; }`; document.head.append(el); }
 function render() {
@@ -2306,9 +2384,10 @@ function render() {
   const record = !guest && !locked && !isForm && data[PLURAL[a]]?.has(b) && Object.hasOwn(pages, a), canEdit = record || (!guest && !locked && (LISTS.includes(a) || (a === 'gov' && side === 'under'))), editing = canEdit && !record && editOn.has(hash);
   document.body.classList.toggle('view', !!guest || (canEdit && !editing));
   const editBtn = record ? `<a class="textbtn" href="#/edit/${a}/${b}">Edit</a>` : canEdit ? `<button class="textbtn" data-act="edit-on">${editing ? 'Done' : 'Edit'}</button>` : '';
+  const find = !isForm && !locked && a !== 'find' ? '<a class="textbtn find" href="#/find" aria-label="Search everything"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></a>' : '', right = x => `<span class="barright">${find}${x}</span>`;
   const gotN = guest?.hunt?.length ? `<a class="textbtn" href="#/more">Hunt ${guest.found.length}/${guest.hunt.length}</a>` : '';
-  $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' + (data[PLURAL[b]]?.has(c) ? '<button class="textbtn" data-act="done">Done</button>' : '') : isTab ? '<span class="brand">Builder City</span>' + (!locked && ['gov', 'gangs'].includes(a) ? `<span style="display:flex;gap:18px"><button class="textbtn" data-act="lock-up">Lock</button>${editBtn}</span>` : editBtn || gotN)
-    : '<button class="textbtn" data-act="back">Back</button>' + editBtn;
+  $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' + (data[PLURAL[b]]?.has(c) ? '<button class="textbtn" data-act="done">Done</button>' : '') : isTab ? '<span class="brand">Builder City</span>' + (!locked && ['gov', 'gangs'].includes(a) ? right(`<button class="textbtn" data-act="lock-up">Lock</button>${editBtn}`) : right(editBtn || gotN))
+    : '<button class="textbtn" data-act="back">Back</button>' + right(editBtn);
   if (isForm) openForm(b, a === 'edit' ? c : null, new URLSearchParams(qs));
   else $('#main').innerHTML = locked ? lockPage() : Object.hasOwn(pages, a) ? pages[a](b) : missing();
   document.body.classList.toggle('under', !locked && (a === 'gov' ? side === 'under' : needsUnder(a, b) || ['gang', 'item'].includes(form?.kind) || (form?.kind === 'crime' && !form.found && (form.isNew ? !!form.rec.gangId : !!form.rec.secret))));
@@ -2318,6 +2397,7 @@ function render() {
   if (guest) huntCheck(a === 'person' ? b : null);
   startTree(hash);
   if (moved) { scrollTo(0, isForm ? 0 : scrolls[hash] || 0); $('#main').focus({ preventScroll: true }); }
+  if (moved && a === 'find') $('#findq')?.focus({ preventScroll: true });
   fillPhotos(hash); if (a === 'more') { offlineStatus(); spaceStatus(); }
   if (a === 'phototest' && ui.photo) photoTest();
 }
@@ -2382,7 +2462,7 @@ const acts = {
     return saveStaff('relations', { id: id || newId(), group: id ? BONDS[id][0] : $('#rgroup').value, off: id ? !!BONDS[id][3] : false }, { name, back });
   },
   'relation-off'({ dataset: { id } }) { const [group, name, back, off] = BONDS[id]; return saveStaff('relations', { id, group, name, back: back || '' }, { off: !off }); },
-  async 'relation-gone'({ dataset: { id } }) { try { await commit([{ in: 'relations', del: id }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); } closeDlg(); render(); },
+  'relation-gone': ({ dataset: { id } }) => dropOne('relations', id),
   job({ dataset: { v } }) {
     const n = all('people').filter(p => p.job === v).length;
     openDlg(`<h2>${esc(v)}</h2><p>${count(n, 'person has', 'people have')} this job.</p><input class="search" id="jobname" data-v="${esc(v)}" value="${esc(v)}" aria-label="Job name" maxlength="200" autocomplete="off">${field('Ranks, lowest first', `<textarea id="jobranks" style="min-height:150px">${esc(ladderOf(v).join('\n'))}</textarea>`, 'jobranks')}<p class="muted" style="font-size:14px;margin:-6px 0 0">Put one rank on each line.</p><p class="err" id="joberr" role="alert"></p><button class="btn main wide" data-act="job-save">Save</button><button class="btn bad wide" data-act="job-none">Take this job away from ${n === 1 ? 'them' : 'everyone'}</button>`);
@@ -2438,10 +2518,14 @@ const acts = {
   'visit-on'() { openDlg(`<h2>Visitor mode</h2><p>Pick a password. You'll need it to turn this off.</p>${text('vpin', 'Password', '', 'autocapitalize="none" placeholder="At least 3 letters or numbers"')}<label class="check"><input type="checkbox" id="vhunt" checked><span>Add a hunt: find 5 people from clues</span></label><p class="muted" style="font-size:14px">If you forget the password, it turns off by itself after 24 hours.</p><p class="err" id="verr" role="alert"></p><button class="btn main wide" data-act="visit-start">Turn it on</button>`); },
   'visit-start'() {
     const pin = $('#vpin').value.trim(); if (pin.length < 3) { $('#verr').textContent = 'Use at least 3 letters or numbers.'; return; }
-    guest = { pin, at: Date.now(), hunt: $('#vhunt').checked ? makeHunt() : [], found: [], deep: false }; saveGuest(); editOn.clear(); ui.day = null; unlocked = underOpen = false; side = 'city'; closeDlg(); trail = []; toast('Visitor mode is on'); if (location.hash === '#/more') { render(); scrollTo(0, 0); } else location.hash = '#/more';
+    guest = { pin, at: Date.now(), hunt: $('#vhunt').checked ? makeHunt() : [], found: [], deep: false }; saveGuest(); editOn.clear(); ui.day = null; hideUndo(); unlocked = underOpen = false; side = 'city'; closeDlg(); trail = []; toast('Visitor mode is on'); if (location.hash === '#/more') { render(); scrollTo(0, 0); } else location.hash = '#/more';
   },
   'visit-off'() { openDlg(`<h2>Turn off visitor mode</h2>${text('vpin', 'Password', '', 'autocapitalize="none"')}<p class="err" id="verr" role="alert"></p><button class="btn main wide" data-act="visit-try">Turn it off</button>`); },
   'visit-try'() { if (!guest) { closeDlg(); return render(); } if ($('#vpin').value.trim().toLowerCase() !== guest.pin.toLowerCase()) { $('#verr').textContent = "That's not it."; return; } guest = null; saveGuest(); unlocked = underOpen = false; side = 'city'; closeDlg(); toast('Welcome back!'); render(); },
+  'undo-gone': () => undoGone(),
+  'fast-save': () => fastSave(),
+  'find-more'(el) { findOpen.add(el.dataset.v); $('#results').innerHTML = findResults(); },
+  'find-street'(el) { ui.hq = el.dataset.v; ui.use = 'all'; ui.rent = false; scrolls['#/properties'] = 0; location.hash = '#/properties'; },
   'edit-on'() { if (!editOn.delete(now)) editOn.add(now); render(); },
   done: () => finish(),
   told: () => $('#told')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }),
@@ -2461,7 +2545,7 @@ const acts = {
   'fund-off'({ dataset: { id } }) {
     openDlg(`<h2>Are you sure?</h2><p>This deletes the job "${esc(data.funds.get(id).name)}". People who were already paid keep their money.</p><button class="btn bad wide" data-act="fund-gone" data-id="${id}">Yes, delete it</button>`);
   },
-  async 'fund-gone'({ dataset: { id } }) { try { await commit([{ in: 'funds', del: id }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); } closeDlg(); render(); },
+  'fund-gone': ({ dataset: { id } }) => dropOne('funds', id),
   'fund-pay'({ dataset: { id } }) {
     const job = data.funds.get(id);
     pickPerson('Who did the job?', { hint: p => 'Pays ' + purse(p.id).name, done: async by => {
@@ -2524,7 +2608,7 @@ const acts = {
     return saveStaff('awards', data.awards.get(id) || { id: newId(), type: 'kind' }, { name });
   },
   'award-del'({ dataset: { id } }) { openDlg(`<h2>Are you sure?</h2><p>This deletes "${esc(data.awards.get(id).name)}". People who earned it keep it.</p><button class="btn bad wide" data-act="award-gone" data-id="${id}">Yes, delete it</button>`); },
-  async 'award-gone'({ dataset: { id } }) { const name = data.awards.get(id).name; try { await commit([{ in: 'awards', del: id }, ...all('awards').filter(x => x.awardId === id).map(x => ({ in: 'awards', put: { ...x, name } }))]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); } closeDlg(); render(); },
+  async 'award-gone'({ dataset: { id } }) { const name = data.awards.get(id).name; try { await commitGone([{ in: 'awards', del: id }, ...all('awards').filter(x => x.awardId === id).map(x => ({ in: 'awards', put: { ...x, name } }))], name); } catch (e) { console.error(e); toast("That didn't save. Try again."); } closeDlg(); render(); },
   'award-give': ({ dataset: { id } }) => pickPerson('Who earned it?', { done: p => awardBox(id, p) }),
   'award-person'({ dataset: { p } }) { openDlg(`<h2>Which accolade?</h2>${listOf(awardsOf('kind').sort(byName).map(x => `<li><button class="row" data-act="award-box" data-id="${x.id}" data-p="${p}"><span class="medal">${MEDAL}</span><span><b>${esc(x.name)}</b></span></button></li>`))}`); },
   'award-box': ({ dataset: { id, p } }) => awardBox(id, p),
@@ -2626,10 +2710,10 @@ const acts = {
   },
   'bond-off'({ dataset: { id, p } }) {
     const x = bondsOf(p).find(x => x.b.id === id); if (!x) return closeDlg();
-    openDlg(`<h2>Are you sure?</h2><p>This takes "${esc(x.label)}" off both ${esc(firstName(p))}'s and ${esc(firstName(x.other.id))}'s pages${x.b.note ? ', and deletes the description' : ''}. You can't undo this.</p><button class="btn bad wide" data-act="bond-gone" data-id="${id}">Yes, take it off</button>`);
+    openDlg(`<h2>Are you sure?</h2><p>This takes "${esc(x.label)}" off both ${esc(firstName(p))}'s and ${esc(firstName(x.other.id))}'s pages${x.b.note ? ', and deletes the description' : ''}. You'll get a few seconds to undo it.</p><button class="btn bad wide" data-act="bond-gone" data-id="${id}">Yes, take it off</button>`);
   },
   async 'bond-gone'({ dataset: d }) {
-    try { await commit([{ in: 'bonds', del: d.id }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
+    try { await commitGone([{ in: 'bonds', del: d.id }], 'Relationship'); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
     closeDlg(); render();
   },
   async 'bday-all'() {
@@ -2676,6 +2760,8 @@ document.addEventListener('input', e => {
   if (e.target.id === 'phpick') { ui.photo = e.target.value; render(); }
   if (e.target.id === 'pickcar') { const v = data.vehicles.get(e.target.value); e.target.value = ''; if (v) carPicked(v); }
   if (e.target.id === 'carq') $('#stafflist').innerHTML = carChoices(e.target.dataset.id, e.target.value.trim());
+  if (e.target.id === 'findq') { ui.find = e.target.value; findOpen.clear(); $('#results').innerHTML = findResults(); }
+  if (e.target.id === 'ffam') $('#fnewbox').hidden = e.target.value !== 'new';
   if (e.target.id === 'hq') { ui.hq = e.target.value; $('#results').innerHTML = propertyResults(); }
   if (e.target.id === 'staffq') $('#stafflist').innerHTML = staffChoices(e.target.dataset.id, e.target.dataset.role, e.target.value.trim());
   if (e.target.id === 'fq') { ui.fq = e.target.value; $('#results').innerHTML = familyResults(); }
@@ -2684,6 +2770,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const file = e.target.files?.[0]; if (!file) return;
   if (e.target.id === 'restore') { e.target.value = ''; return restore(file); }
+  if (e.target.id === 'fphoto') { try { fast.photo = await shrink(file); if ($('#fpic')) $('#fpic').innerHTML = `<img src="${fast.photo.thumb}" alt="New photo">`; } catch (x) { console.error(x); toast("That photo didn't work. Try another one."); } e.target.value = ''; return; }
   if (e.target.id !== 'photo') return;
   const mine = form;
   try {
