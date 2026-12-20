@@ -2007,12 +2007,19 @@ function ding() {
   } catch (e) { console.warn('No sound', e); }
 }
 function breakIn(box) {
-  delete box.dataset.frozen; unlocked = underOpen = true; if (location.hash === '#/gov') side = 'under';
+  unlocked = underOpen = true; if (location.hash === '#/gov') side = 'under';
   box.classList.remove('no'); box.classList.add('deep'); $('#pinmsg').textContent = "YOU'RE IN";
   setTimeout(() => { if ($('#lock') === box) render(); }, 1100);
 }
+// While it looks frozen, every tap and key is caught here, even on the tabs at the bottom, so nothing else happens.
+function poke(e) {
+  const box = $('#lock'); if (!box?.dataset.frozen) return;
+  e.stopImmediatePropagation(); if (e.type !== 'pointerdown') e.preventDefault();
+  if (box.dataset.frozen === 'yes') { box.dataset.frozen = 'poked'; setTimeout(() => { if ($('#lock') === box) breakIn(box); }, 750); }
+}
+for (const t of ['pointerdown', 'click', 'keydown']) document.addEventListener(t, poke, true);
 function pressPin(k) {
-  const box = $('#lock'); if (box?.dataset.frozen) return breakIn(box); if (!box || typed.length === 4) return;
+  const box = $('#lock'); if (!box || typed.length === 4) return;
   typed = k === 'del' ? typed.slice(0, -1) : typed + k;
   const show = () => box.querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i < typed.length));
   box.classList.remove('no'); $('#pinmsg').textContent = 'Enter your 4-digit password'; show();
@@ -2024,8 +2031,8 @@ function pressPin(k) {
     unlocked = true; box.classList.add('good'); $('#pinmsg').textContent = 'ACCESS GRANTED'; ding();
     setTimeout(() => { if (!here()) return; if (needsUnder(a, b)) location.replace('#/gov'); else render(); }, 800);
   } else if (typed === PIN2) {
-    // Says denied and looks frozen, with the circles still filled in. The next key pressed breaks in.
-    setTimeout(() => { if (here()) { deny(); box.dataset.frozen = '1'; } }, 200);
+    // Says denied and looks frozen, with the circles still filled in. The next tap anywhere breaks in.
+    box.dataset.frozen = 'yes'; setTimeout(() => { if (here()) deny(); }, 200);
   } else setTimeout(() => { if (here()) { typed = ''; deny(); show(); } }, 200);
 }
 /* ---------- just looking, or editing ---------- */
