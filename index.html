@@ -198,6 +198,13 @@ dialog h2 { margin: 0 0 8px; font-size: 19px; }
 button.box { width: 100%; font: inherit; } .box u { display: block; margin-top: 4px; text-decoration: none; font-weight: 600; font-size: 14px; color: var(--link); }
 .box small, .box b, .box i { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
 .box small { margin-top: 6px; color: var(--muted); font-size: 13px; } .box b { font-weight: 600; font-size: 15px; } .box i { margin-top: 3px; font-style: normal; font-size: 13px; }
+.mapcard { position: relative; display: block; overflow: hidden; height: 190px; margin-bottom: 14px; border-radius: 16px; background: #4f9d57 radial-gradient(circle at 50% 50%, #5bac63 0 3.500px, transparent 4px) 0 0 / 13px 13px; color: #fff; text-decoration: none; }
+.mapcard svg { position: absolute; inset: 0; width: 100%; height: 100%; } .mapcard span { position: absolute; left: 10px; bottom: 10px; padding: 7px 13px 8px; border-radius: 11px; background: rgba(12, 32, 18, .82); } .mapcard b, .mapcard small { display: block; line-height: 1.25; } .mapcard b { font-size: 18px; }
+.mapbox { background: #4f9d57; } .mapbox svg { display: block; } .mapbox a, .mapbox [data-act] { cursor: pointer; } .mapbox .treebtns { align-items: center; } #maptools { display: flex; justify-content: center; gap: 6px; width: 100%; } #maptools .btn { padding: 8px 9px; font-size: 14px; flex: 0 1 auto; } .mapall { position: absolute; right: 12px; top: 12px; }
+.mapbox .treename { max-width: calc(100% - 120px); } .mapbox .btn[aria-pressed=true] { background: var(--sign); color: var(--sign-ink); border-color: var(--sign); }
+.tcount { text-anchor: middle; font-weight: 700; font-size: 7px; fill: #fff; } .tname, .rname { text-anchor: middle; font-weight: 700; fill: #fff; font-family: inherit; } .tname { font-size: 6.400px; stroke: #173a1c; stroke-width: 2px; paint-order: stroke; stroke-linejoin: round; } .rname { font-size: 9.500px; } .far .tname { display: none; }
+.join { fill: #ffe14d66; stroke: #ffe14d; stroke-width: 3; } .aim { fill: #ffffff55; stroke: #fff; stroke-width: 2; stroke-dasharray: 5 4; } .here { fill: none; stroke: #ffe14d; stroke-width: 3.500; animation: here 1s ease-in-out 4; pointer-events: none; } @keyframes here { 50% { stroke-opacity: .15; } } @media (prefers-reduced-motion: reduce) { .here { animation: none; } }
+.mapempty { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(320px, calc(100% - 40px)); padding: 20px; border-radius: 16px; text-align: center; background: var(--card); color: var(--ink); }
 .govcard.laws { background: linear-gradient(#3d2512, #7a4e27); } .govcard.awards { background: linear-gradient(#5c3a00, #b07a10); }
 .laws .row b, .laws .row small { white-space: normal; overflow: visible; } .laws .row .gain { flex: none; color: var(--link); } .laws .row > span:empty { display: none; }
 .medal { flex: none; width: 38px; height: 38px; } .medal svg { width: 100%; height: 100%; display: block; }
@@ -299,7 +306,7 @@ function ask(title, text, yes, bad) {
 }
 
 /* ---------- saving (everything stays on this device) ---------- */
-const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods', 'bonds', 'pets', 'crimes', 'gangs', 'funds', 'relations', 'laws', 'awards', 'items'];
+const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods', 'bonds', 'pets', 'crimes', 'gangs', 'funds', 'relations', 'laws', 'awards', 'items', 'map'];
 const STORES = [...KINDS, 'photos'];
 const data = Object.fromEntries(KINDS.map(k => [k, new Map()]));
 let idb;
@@ -313,7 +320,7 @@ function starterTags() {
 }
 const wait = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function openDb() {
-  const r = indexedDB.open('builder-city', 10);
+  const r = indexedDB.open('builder-city', 11);
   r.onupgradeneeded = e => {
     STORES.forEach(s => r.result.objectStoreNames.contains(s) || r.result.createObjectStore(s, { keyPath: 'id' }));
     if (e.oldVersion < 2) for (const [k, xs] of Object.entries(starterTags())) xs.forEach(x => r.transaction.objectStore(k).put(x));
@@ -470,10 +477,18 @@ const pages = {
       <a class="btn wide" style="margin-top:18px" href="#/new/person">Add someone on their own</a>`;
   },
   properties: () => (all('houses').some(forRent) || (ui.rent = false), `<div class="head"><h1>Properties</h1><button class="btn main" data-act="add-property">Add property</button></div>
+    ${miniMap()}
     <input class="search" type="search" id="hq" placeholder="Name, number, street or person" aria-label="Search properties" value="${esc(ui.hq)}" autocomplete="off">
     <div class="seg" role="group" aria-label="Type of property">${Object.entries({ all: 'All', ...USES }).map(([k, l]) => `<button class="chip" data-act="use" data-v="${k}" aria-pressed="${ui.use === k}">${l}</button>`).join('')}</div>
     ${all('houses').some(forRent) ? `<div class="chips" style="margin-top:0"><button class="chip" data-act="forrent" aria-pressed="${ui.rent}">For rent only (${all('houses').filter(forRent).length})</button></div>` : ''}
     <div id="results">${propertyResults()}</div>`),
+  map() {
+    const editing = editOn.has(location.hash), b = (act, label, kind = '', more = '') => `<button class="btn ${kind}" data-act="${act}" ${more}>${label}</button>`, empty = !mapThings().length;
+    if (!editing) mapMode = { k: 'move' };
+    return `<div id="mapbox" class="treebox mapbox"><svg id="mapsvg" width="100%" height="100%" aria-label="City map"><defs>${MAP_DEFS}</defs><g id="mapin"></g></svg><div class="treename"><h1>City map</h1><p id="mapmsg"></p></div>
+      ${empty ? `<div class="mapempty"><h2 style="margin:0 0 6px">${editing ? 'Start your map' : 'Your map is empty'}</h2>${editing ? `${data.streets.size || data.houses.size || data.workplaces.size ? '<p>The app can build it from your streets and addresses. You can move things after.</p>' + b('map-auto', 'Make the map for me', 'main wide') : '<p>Draw your first street to start.</p>'}${b('map-street', "I'll draw it myself", 'wide')}` : '<p style="margin:0">Tap Edit at the top to start.</p>'}</div>` : ''}
+      <div class="treebtns">${editing && !empty ? `<span id="maptools">${b('map-street', 'Draw a street')}${b('map-add', 'Add buildings')}${b('map-erase', 'Erase')}${b('map-undo', 'Undo')}</span>` : b('map-zoom', '&minus;', '', 'data-by="0.7" aria-label="Zoom out"') + b('map-zoom', '+', '', 'data-by="1.4" aria-label="Zoom in"')}</div>${b('map-all', 'See all', 'mapall')}</div>`;
+  },
   workplace(id, part) {
     const w = data.workplaces.get(id); if (!w) return missing();
     const bosses = ownersOf(w), staff = people().filter(p => p.workIds?.includes(id) && !bosses.includes(p)), live = people().filter(p => p.homeType === 'work' && p.homeId === id), pupils = people().filter(p => p.schoolId === id), cars = carsAt(id);
@@ -634,7 +649,7 @@ const pages = {
     const ps = people().filter(p => houseOf(p)?.id === id), t = ps.filter(isTenant), own = ps.filter(p => !isTenant(p)), lf = landlord(h);
     const who = t.length ? (own.length ? `<h2>Owners</h2>${faces(own)}` : '') + `<h2>Tenants</h2>${faces(t)}` : ps.length ? `<h2>Who lives here</h2>${faces(ps)}` : '';
     return `${h.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(h.nick || houseName(h))}${forRent(h) ? '<span class="badge">For rent</span>' : ''}</h1>${h.nick ? `<p class="muted">${esc(houseName(h))}</p>` : ''}${owner(h)}${lf && h.rent != null ? `<p>Rent: ${esc(rentText(h))}</p>` : ''}${h.desc ? `<p style="white-space:pre-line">${esc(h.desc)}</p>` : ''}${who}
-      <a class="btn wide" style="margin:18px 0" href="#/new/person?house=${id}">Add someone to this house</a>${h.notes ? `<dl>${line('Notes', esc(h.notes))}</dl>` : ''}`;
+      <a class="btn wide" style="margin:18px 0" href="#/new/person?house=${id}">Add someone to this house</a>${mapLink(id)}${h.notes ? `<dl>${line('Notes', esc(h.notes))}</dl>` : ''}`;
   },
   pet(id) {
     const x = data.pets.get(id); if (!x) return missing();
@@ -905,6 +920,185 @@ async function payBail(c, bail, by, real) {
   closeDlg(); render();
 }
 
+/* ---------- city map ---------- */
+// The map is a big board of squares. A building sits on one square. A road is a straight line of squares.
+const MAP_N = 200, SQ = 40;
+let mapMode = { k: 'move' }, mapUndo = [], mapView = null, mapHold = null;
+const building = id => data.houses.get(id) || data.workplaces.get(id);
+// "608 Unit 2" is in the same building as "608" on the same street. Also works with Apt, Suite, Floor and #.
+const splitUnit = t => { const m = /^(\S+?)[\s,-]*(?:unit|apt\.?|apartment|suite|floor|#)\s*(\w+)$/i.exec(String(t || '').trim()); return m ? { base: m[1], unit: m[2] } : null; };
+const addressOf = x => splitUnit(x.number) || (!x.number && splitUnit(x.nick)) || { base: String(x.number || '').trim(), unit: '' };
+const stackKey = x => { const a = addressOf(x).base; return a && data.streets.has(x.streetId) ? x.streetId + '|' + a.toLowerCase() : x.id; };
+// Everything in the same building, from the ground up. The first one stands for the whole building on the map.
+const floorSort = (a, b) => addressOf(a).unit.localeCompare(addressOf(b).unit, undefined, { numeric: true }) || data.workplaces.has(b.id) - data.workplaces.has(a.id) || (a.id < b.id ? -1 : 1);
+const everyBuilding = () => [...all('houses'), ...all('workplaces')];
+const stackOf = id => { const x = building(id), k = x && stackKey(x); return x ? everyBuilding().filter(y => stackKey(y) === k).sort(floorSort) : []; };
+const roads = () => all('map').filter(x => x.type === 'road'), mapThings = () => [...roads(), ...places()];
+function places() { const seen = new Set(); return all('map').filter(x => { if (x.type !== 'place' || !building(x.id)) return false; const k = stackKey(building(x.id)); if (seen.has(k)) return false; seen.add(k); return true; }); }
+const placeOf = id => { const x = building(id), k = x && stackKey(x); return x ? places().find(p => stackKey(building(p.id)) === k) : undefined; };
+const unplaced = () => { const seen = new Set(places().map(p => stackKey(building(p.id)))); return everyBuilding().sort(floorSort).filter(x => { const k = stackKey(x); if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => buildName(a).localeCompare(buildName(b), undefined, { numeric: true })); };
+const buildName = x => data.workplaces.has(x.id) ? x.name : x.nick || houseName(x);
+const stackName = id => { const x = building(id); return addressOf(x).base + ' ' + data.streets.get(x.streetId).name; };
+const floorList = id => listOf(stackOf(id).reverse().map(x => {
+  const w = data.workplaces.has(x.id), u = addressOf(x).unit, who = w ? '' : people().filter(p => houseOf(p)?.id === x.id).map(p => p.name.split(' ')[0]).join(', ');
+  return `<li><a class="row" href="#/${w ? 'workplace' : 'house'}/${x.id}"><span class="plate ${u ? '' : 'none'}">${esc(u || (w ? 'Shop' : 'Main'))}</span><span><b>${esc(w ? x.name : x.nick || 'Unit ' + (u || addressOf(x).base))}</b><small>${esc(w ? USES[useOf(x)] : who || 'Nobody lives here yet')}</small></span>${x.thumb ? pic(x) : ''}</a></li>`;
+}));
+const mapLink = id => placeOf(id) ? `<a class="btn wide" style="margin:0 0 18px" href="#/map/${id}">See it on the map</a>` : '';
+const roadCells = r => { const out = [], dx = Math.sign(r.x2 - r.x1), dy = Math.sign(r.y2 - r.y1), n = Math.max(Math.abs(r.x2 - r.x1), Math.abs(r.y2 - r.y1)); for (let i = 0; i <= n; i++) out.push([r.x1 + dx * i, r.y1 + dy * i]); return out; };
+// What is on each square: 'road' or the id of a building.
+function mapTaken() { const t = new Map(); for (const r of roads()) for (const c of roadCells(r)) t.set(c.join(), 'road'); for (const p of places()) t.set(p.x + ',' + p.y, p.id); return t; }
+function mapBounds() {
+  const xs = [], ys = []; for (const t of mapThings()) if (t.type === 'road') { xs.push(t.x1, t.x2); ys.push(t.y1, t.y2); } else { xs.push(t.x); ys.push(t.y); }
+  return xs.length ? { l: Math.min(...xs) * SQ, r: (Math.max(...xs) + 1) * SQ, t: Math.min(...ys) * SQ, b: (Math.max(...ys) + 1) * SQ } : { l: 96 * SQ, r: 104 * SQ, t: 96 * SQ, b: 104 * SQ };
+}
+const MAP_DEFS = '<pattern id="studs" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#4f9d57"/><circle cx="10" cy="10.8" r="5.6" fill="#3f8548"/><circle cx="10" cy="10" r="5.6" fill="#5bac63"/></pattern><clipPath id="tile"><rect x="-15" y="-19" width="30" height="30" rx="5"/></clipPath>';
+const ROOFS = ['#d9483b', '#e08a2e', '#3f74d1', '#8a4fbf', '#2c9c8f', '#c2437f', '#7a5236'];
+const ICON_SHOP = 'M4 9l1.500-5h13L20 9M5 9v11h14V9M10 20v-6h4v6M4 9h16', ICON_PARK = 'M12 3l6 8h-3l4 6H5l4-6H6zM12 17v4';
+const cut = (t, n) => t.length > n ? t.slice(0, n - 1).trim() + '…' : t;
+function tile(p, mini) {
+  const x = building(p.id), w = data.workplaces.has(p.id), c = w && siteOf(x), green = w && useOf(x) === 'recreational';
+  const col = c ? c.accent : green ? '#2f7d3a' : w ? '#3a5f9e' : ROOFS[[...p.id].reduce((t, ch) => t + ch.charCodeAt(0), 0) % ROOFS.length];
+  const ink = isDark(col) ? '#fff' : '#1a1a1a';
+  const face = x.thumb && !mini ? `<image href="${esc(x.thumb)}" x="-15" y="-19" width="30" height="30" preserveAspectRatio="xMidYMid slice" clip-path="url(#tile)"/><rect x="-15" y="-19" width="30" height="30" rx="5" fill="none" stroke="#fff" stroke-width="2"/>`
+    : w ? `<rect x="-15" y="-19" width="30" height="30" rx="5" fill="${col}" stroke="#fff" stroke-width="2"/><path transform="translate(-10.500 -14.500) scale(.875)" d="${c ? SITES[c.style].icon : green ? ICON_PARK : ICON_SHOP}" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
+      : `<rect x="-11" y="-6" width="22" height="17" fill="#fff6e3"/><path d="M-16-5L0-19 16-5z" fill="${col}"/><rect x="-3" y="2" width="6" height="9" fill="${col}"/><rect x="-9" y="-2" width="4.500" height="4.500" fill="#7cc4ea"/><rect x="4.500" y="-2" width="4.500" height="4.500" fill="#7cc4ea"/>`;
+  const stack = stackOf(p.id), tall = stack.length > 1, rows = Math.min(3, stack.length - 1);
+  if (tall) { const f = addressOf(x).base, shop = stack.find(y => data.workplaces.has(y.id)), top = -5 - rows * 7.500, n = shop ? shop.name : x.nick && !splitUnit(x.nick) ? x.nick : 'No. ' + f;
+    const photo = x.thumb && !mini, body = photo ? face : `<rect x="-14" y="${top}" width="28" height="${11 - top}" rx="2" fill="#f2dfc0" stroke="#fff" stroke-width="1.500"/><rect x="-15.500" y="${top - 2.500}" width="31" height="3.500" rx="1" fill="#8a4b32"/>${Array.from({ length: rows }, (_, i) => [-10.500, -2.500, 5.500].map(a => `<rect x="${a}" y="${top + 2.500 + i * 7.500}" width="5" height="4.500" fill="#7cc4ea"/>`).join('')).join('')}${shop ? `<rect x="-14" y="-4" width="28" height="15" fill="${col}"/><path transform="translate(-6 -2) scale(.5)" d="${c ? SITES[c.style].icon : green ? ICON_PARK : ICON_SHOP}" fill="none" stroke="${ink}" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>` : `<rect x="-3.500" y="1" width="7" height="10" fill="#8a4b32"/><rect x="-11" y="1" width="5" height="5" fill="#7cc4ea"/><rect x="6" y="1" width="5" height="5" fill="#7cc4ea"/>`}`;
+    return `<g transform="translate(${p.x * SQ + 20} ${p.y * SQ + 20})">${body}${mini ? '' : `<circle cx="14" cy="${photo ? -18 : top - 1}" r="6" fill="#173a1c" stroke="#fff" stroke-width="1.200"/><text class="tcount" x="14" y="${photo ? -15.600 : top + 1.400}">${stack.length}</text><text class="tname" y="18.500">${esc(cut(n, 13))}</text>`}</g>`; }
+  const name = w ? x.name : x.nick || (x.number ? 'No. ' + x.number : 'House');
+  return `<g transform="translate(${p.x * SQ + 20} ${p.y * SQ + 20})">${face}${mini ? '' : `<text class="tname" y="18.500">${esc(cut(name, 13))}</text>`}</g>`;
+}
+function road(r) {
+  const c = v => v * SQ + 20, d = `M${c(r.x1)} ${c(r.y1)}L${c(r.x2)} ${c(r.y2)}`;
+  return [`<path d="${d}" stroke="#c9c5b8" stroke-width="34" stroke-linecap="square"/>`, `<path d="${d}" stroke="#4a4f57" stroke-width="27" stroke-linecap="square"/>`, `<path d="${d}" stroke="#f3d36b" stroke-width="1.500" stroke-dasharray="7 7"/>`];
+}
+function roadName(r) {
+  const n = data.streets.get(r.streetId)?.name, len = Math.max(Math.abs(r.x2 - r.x1), Math.abs(r.y2 - r.y1)); if (!n || len < 1) return '';
+  const x = (r.x1 + r.x2) / 2 * SQ + 20, y = (r.y1 + r.y2) / 2 * SQ + 20, t = cut(n, Math.floor((len + 1) * 6.500)), w = t.length * 5.600 + 10;
+  return `<g transform="translate(${x} ${y})${r.x1 === r.x2 ? ' rotate(-90)' : ''}"><rect x="${-w / 2}" y="-7.500" width="${w}" height="15" rx="3" fill="#4a4f57"/><text class="rname" y="3.500">${esc(t)}</text></g>`;
+}
+// Roads are drawn in layers so the corners join up nicely.
+function mapArt(mini, editing) {
+  const rs = roads(), layers = rs.map(road), hit = (r, art) => editing ? `<g data-act="map-tap" data-id="${r.id}">${art}</g>` : art;
+  return `<g fill="none">${[0, 1, 2].map(i => rs.map((r, k) => hit(r, layers[k][i])).join('')).join('')}</g>${mini ? '' : rs.map(r => hit(r, roadName(r))).join('')}` +
+    places().map(p => mini ? tile(p, true) : editing || stackOf(p.id).length > 1 ? `<g class="bld" role="button" tabindex="0" aria-label="${esc(buildName(building(p.id)))}" data-act="${editing ? 'map-tap' : 'map-floors'}" data-id="${p.id}">${tile(p)}</g>` : `<a class="bld" href="#/${data.houses.has(p.id) ? 'house' : 'workplace'}/${p.id}" data-id="${p.id}" aria-label="${esc(buildName(building(p.id)))}">${tile(p)}</a>`).join('');
+}
+function miniMap() {
+  const n = mapThings().length, b = mapBounds(), pad = 30, w = b.r - b.l + pad * 2, h = b.b - b.t + pad * 2;
+  return `<a class="mapcard" href="#/map"><svg viewBox="${b.l - pad} ${b.t - pad} ${w} ${h}" aria-hidden="true">${n ? mapArt(true) : ''}</svg><span><b>City map</b><small>${n ? count(places().length, 'building', 'buildings') : 'Tap to start your map'}</small></span></a>`;
+}
+/* moving around the map */
+function boxMap() { const b = $('#mapbox'); if (!b) return null; b.style.top = $('header').offsetHeight + 'px'; b.style.bottom = $('#nav').offsetHeight + 'px'; return b; }
+function showMap() {
+  const b = $('#mapbox'), v = mapView; if (!b || !v) return; const size = MAP_N * SQ * v.s;
+  v.x = Math.min(b.clientWidth / 2, Math.max(b.clientWidth / 2 - size, v.x)); v.y = Math.min(b.clientHeight / 2, Math.max(b.clientHeight / 2 - size, v.y));
+  $('#mapin').setAttribute('transform', `translate(${v.x} ${v.y}) scale(${v.s})`); $('#mapin').classList.toggle('far', v.s < .75);
+}
+function mapZoom(k, cx, cy) { const b = $('#mapbox'), v = mapView; if (!b || !v) return; cx ??= b.clientWidth / 2; cy ??= b.clientHeight / 2; const s = Math.min(5, Math.max(.08, v.s * k)); v.x = cx - (cx - v.x) * s / v.s; v.y = cy - (cy - v.y) * s / v.s; v.s = s; showMap(); }
+function fitMap() { const b = $('#mapbox'), m = mapBounds(); if (!b) return; const W = b.clientWidth - 24, H = b.clientHeight - 190, s = Math.max(.08, Math.min(2, W / (m.r - m.l), H / (m.b - m.t))); mapView = { s, x: 12 + (W - (m.r - m.l) * s) / 2 - m.l * s, y: 80 + (H - (m.b - m.t) * s) / 2 - m.t * s }; showMap(); }
+function mapGo(id) {
+  const p = placeOf(id), b = $('#mapbox'); if (!p || !b) return;
+  const s = Math.max(1.600, mapView?.s || 0); mapView = { s, x: b.clientWidth / 2 - (p.x * SQ + 20) * s, y: b.clientHeight / 2 - (p.y * SQ + 20) * s }; showMap();
+  $('#mapin').insertAdjacentHTML('beforeend', `<circle class="here" cx="${p.x * SQ + 20}" cy="${p.y * SQ + 16}" r="24"/>`);
+}
+function paintMap() {
+  const g = $('#mapin'); if (!g) return; const editing = editOn.has(now);
+  g.innerHTML = `<rect width="${MAP_N * SQ}" height="${MAP_N * SQ}" fill="url(#studs)"/>${mapArt(false, editing)}`;
+  $('#mapmsg').textContent = !editing ? 'Tap a building to open it' : mapMode.k === 'road' ? `Drag your finger to draw ${mapMode.name}` : mapMode.k === 'erase' ? 'Tap anything to take it off the map' : 'Drag a building to move it';
+  document.querySelector('[data-act=map-erase]')?.setAttribute('aria-pressed', mapMode.k === 'erase'); document.querySelector('[data-act=map-street]')?.setAttribute('aria-pressed', mapMode.k === 'road');
+  const e = document.querySelector('[data-act=map-erase]'), d = document.querySelector('#maptools [data-act=map-street]'), u = document.querySelector('[data-act=map-undo]');
+  if (e) e.textContent = mapMode.k === 'erase' ? 'Stop erasing' : 'Erase'; if (d) d.textContent = mapMode.k === 'road' ? 'Stop drawing' : 'Draw a street'; if (u) u.disabled = !mapUndo.length;
+}
+// Saves a change to the map and remembers how to take it back.
+async function mapDo(ops, quiet) {
+  const back = ops.map(o => { const id = o.put?.id ?? o.del, was = data.map.get(id); return was ? { in: 'map', put: was } : { in: 'map', del: id }; }), was = !mapThings().length;
+  try { await commit(ops); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); return false; }
+  if (!quiet) { mapUndo.push(back); if (mapUndo.length > 40) mapUndo.shift(); }
+  if (was !== !mapThings().length) render(); else paintMap(); return true;
+}
+/* finding room and building the map from addresses */
+function nearSpot(x, y, t) { for (let d = 0; d < MAP_N; d++) for (let dx = -d; dx <= d; dx++) for (const dy of Math.abs(dx) === d ? Array.from({ length: 2 * d + 1 }, (_, i) => i - d) : [-d, d]) { const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < MAP_N && b < MAP_N && !t.has(a + ',' + b)) return [a, b]; } return null; }
+function streetSpot(streetId, t) {
+  for (const r of roads()) if (r.streetId === streetId && data.streets.has(streetId)) for (const [x, y] of roadCells(r)) for (const k of [-1, 1]) { const c = r.y1 === r.y2 ? [x, y + k] : [x + k, y]; if (c.every(n => n >= 0 && n < MAP_N) && !t.has(c.join())) return c; }
+  return null;
+}
+function autoMap() {
+  const t = mapTaken(), ops = [], put = (id, x, y) => { t.set(x + ',' + y, id); ops.push({ in: 'map', put: { id, type: 'place', x, y } }); };
+  const addRoad = (streetId, x1, y1, x2, y2) => { const r = { id: newId(), type: 'road', streetId, x1, y1, x2, y2 }; for (const c of roadCells(r)) t.set(c.join(), 'road'); ops.push({ in: 'map', put: r }); };
+  const left = unplaced(), drawn = new Set(roads().map(r => r.streetId)), fresh = !mapThings().length, loose = [];
+  for (const x of left) if (drawn.has(x.streetId)) { const c = streetSpot(x.streetId, t); c ? put(x.id, ...c) : loose.push(x); } else if (!data.streets.has(x.streetId)) loose.push(x);
+  // Each new street is a row: odd numbers on top, even numbers below.
+  const blocks = all('streets').filter(s => !drawn.has(s.id)).sort(byName).map(s => {
+    const up = [], down = []; for (const x of left.filter(x => x.streetId === s.id).sort(houseSort)) { const n = parseInt(x.number, 10); (n % 2 === 1 ? up : n % 2 === 0 ? down : up.length <= down.length ? up : down).push(x); }
+    return { s, up, down, len: Math.max(4, up.length + 1, down.length + 1) };
+  });
+  const wide = Math.min(MAP_N - 20, Math.max(10, ...blocks.map(b => b.len), Math.ceil(Math.sqrt(blocks.reduce((n, b) => n + b.len, 0) * 4))));
+  const m = mapBounds(), X = fresh ? Math.max(2, Math.floor((MAP_N - wide) / 2)) : Math.max(2, Math.min(MAP_N - wide - 2, Math.floor(m.l / SQ))), top = fresh ? 20 : Math.floor(m.b / SQ) + 2;
+  let x = X, y = top, last = y;
+  for (const b of blocks) {
+    if (x > X && x + b.len > X + wide) { x = X; y += 4; }
+    if (y + 3 >= MAP_N || x + b.len >= MAP_N) { loose.push(...b.up, ...b.down); continue; }
+    addRoad(b.s.id, x, y + 1, x + b.len, y + 1); last = y + 1;
+    b.up.forEach((h, i) => put(h.id, x + 1 + i, y)); b.down.forEach((h, i) => put(h.id, x + 1 + i, y + 2)); x += b.len;
+  }
+  if (blocks.length && last > top + 1) addRoad('', X, top + 1, X, last);
+  const ly = blocks.length ? last + 3 : top; loose.forEach((h, i) => { const c = nearSpot(X + 1 + i % Math.max(6, Math.floor(wide / 2)), Math.min(MAP_N - 1, ly + Math.floor(i / Math.max(6, Math.floor(wide / 2)))), t); if (c) put(h.id, ...c); });
+  return ops;
+}
+/* fingers on the map */
+function startMap(id) {
+  const b = boxMap(); if (!b) return; const first = !mapView, here = id && !!placeOf(id);
+  paintMap(); if (first) fitMap(); else showMap(); if (here && mapHold !== id) { mapHold = id; mapGo(id); } if (!here) mapHold = null;
+  const on = new Map(), editing = editOn.has(now); let moved = false, start, drag = null, draw = null;
+  const at = e => { const r = b.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, world = p => [(p[0] - mapView.x) / mapView.s, (p[1] - mapView.y) / mapView.s], cell = p => world(p).map(v => Math.min(MAP_N - 1, Math.max(0, Math.floor(v / SQ))));
+  const ghost = html => { $('#ghost')?.remove(); if (html) $('#mapin').insertAdjacentHTML('beforeend', `<g id="ghost">${html}</g>`); }, drop = () => { if (drag) drag.el.removeAttribute('transform'); drag = draw = null; ghost(); };
+  b.addEventListener('pointerdown', e => {
+    if (!on.size) moved = false; if (e.target.closest('.btn, .mapempty')) return;
+    if (!on.size) {
+      moved = false; start = at(e);
+      const el = e.target.closest('.bld'); if (editing && mapMode.k === 'move' && el) drag = { el, id: el.dataset.id }; if (editing && mapMode.k === 'road') draw = cell(start);
+    } else drop();
+    on.set(e.pointerId, at(e));
+  });
+  b.addEventListener('pointermove', e => {
+    if (!on.has(e.pointerId)) return; const was = on.get(e.pointerId), p = at(e);
+    if (!moved && on.size === 1 && Math.hypot(p[0] - start[0], p[1] - start[1]) < 8) return;
+    if (!moved) { moved = true; for (const k of on.keys()) try { b.setPointerCapture(k); } catch {} }
+    const others = [...on].filter(([k]) => k !== e.pointerId); on.set(e.pointerId, p);
+    if (others.length) { const o = others[0][1], gap = q => Math.max(1, Math.hypot(q[0] - o[0], q[1] - o[1])); mapView.x += (p[0] - was[0]) / 2; mapView.y += (p[1] - was[1]) / 2; return mapZoom(gap(p) / gap(was), (p[0] + o[0]) / 2, (p[1] + o[1]) / 2); }
+    if (drag) { const c = cell(p); drag.el.setAttribute('transform', `translate(${(p[0] - start[0]) / mapView.s} ${(p[1] - start[1]) / mapView.s})`); return ghost(`<rect class="aim" x="${c[0] * SQ + 1}" y="${c[1] * SQ + 1}" width="38" height="38" rx="5"/>`); }
+    if (draw) { const r = line2(draw, cell(p)); return ghost(`<g fill="none" opacity=".75">${road(r).join('')}</g>${(r.joins || []).map(j => `<circle class="join" cx="${j[0] * SQ + 20}" cy="${j[1] * SQ + 20}" r="17"/>`).join('')}`); }
+    mapView.x += p[0] - was[0]; mapView.y += p[1] - was[1]; showMap();
+  });
+  // Always a straight line, across or up and down. An end that stops one or two squares short of another street reaches over and joins it.
+  const line2 = (a, c) => {
+    const flat = Math.abs(c[0] - a[0]) >= Math.abs(c[1] - a[1]), r = flat ? { x1: a[0], y1: a[1], x2: c[0], y2: a[1] } : { x1: a[0], y1: a[1], x2: a[0], y2: c[1] };
+    const way = Math.sign(flat ? r.x2 - r.x1 : r.y2 - r.y1), t = mapTaken(); if (!way) return r;
+    const reach = (x, y, w) => { if (t.get(x + ',' + y) === 'road') return [x, y]; for (const n of [1, 2]) { const q = flat ? [x + w * n, y] : [x, y + w * n], k = t.get(q.join()); if (k === 'road') return q; if (k) break; } return null; };
+    const p = reach(r.x1, r.y1, -way), q = reach(r.x2, r.y2, way); if (p) [r.x1, r.y1] = p; if (q) [r.x2, r.y2] = q;
+    return { ...r, joins: [p, q].filter(Boolean) };
+  };
+  b.addEventListener('pointerup', e => {
+    if (!on.delete(e.pointerId)) return; const p = at(e), d = drag, w = draw; if (!moved) { drag = draw = null; return; } if (!d && !w) return;
+    drop(); const t = mapTaken();
+    if (d) {
+      const [x, y] = cell(p), was = data.map.get(d.id), who = t.get(x + ',' + y); if (who === d.id) return;
+      if (who) return toast(who === 'road' ? 'A street is in the way.' : buildName(building(who)) + ' is already there.');
+      return mapDo([{ in: 'map', put: { ...was, x, y } }]);
+    }
+    const { joins, ...r } = line2(w, cell(p)), hit = roadCells(r).map(c => t.get(c.join())).find(k => k && k !== 'road');
+    if (r.x1 === r.x2 && r.y1 === r.y2) return toast('Drag further to draw a street.');
+    if (hit) return toast(buildName(building(hit)) + ' is in the way.');
+    mapDo([{ in: 'map', put: { id: newId(), type: 'road', streetId: mapMode.id, ...r } }]);
+  });
+  b.addEventListener('pointercancel', e => { on.delete(e.pointerId); drop(); });
+  b.addEventListener('pointerleave', e => { if (!moved) { on.delete(e.pointerId); drag = draw = null; } });
+  b.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  b.addEventListener('wheel', e => { e.preventDefault(); mapZoom(Math.exp(-e.deltaY * .0015), ...at(e)); }, { passive: false });
+  for (const k of ['gesturestart', 'dragstart']) b.addEventListener(k, e => e.preventDefault());
+}
+
 /* ---------- city laws ---------- */
 const starterLaws = () => [['No stepping on bricks', 50, 'Not even by accident.'], ['No building on the road', 100, ''], ['No swapping heads in public', 75, 'Hats are fine.'], ['No double parking', 25, '']].map(([name, fine, desc], i) => ({ id: 'law-' + i, name, fine, desc }));
 const fundUndo = (id, label) => `<button class="btn wide" data-act="fund-undo" data-id="${id}">${label}</button>`;
@@ -1026,11 +1220,11 @@ const siteItems = text => String(text || '').split('\n').map(l => l.split(',').m
 const siteTop = w => { const c = siteOf(w); return `<div class="site-top">${SCENES[c.style]}<span class="site-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SITES[c.style].icon}"/></svg></span><h1>${esc(w.name)}</h1>${c.tagline ? `<p class="site-tag">${esc(c.tagline)}</p>` : ''}${c.hours ? `<p class="site-hours">${esc(c.hours)}</p>` : ''}</div>`; };
 function siteHead(w) {
   const c = siteOf(w), addr = [USES[useOf(w)] + ' property', workAddr(w)].filter(Boolean).join(', '), photo = w.thumb ? `<div data-photo="${w.id}" data-cover></div>` : '';
-  if (!c) return `${photo}<h1>${esc(w.name)}</h1><p class="muted">${esc(addr)}</p>${w.desc ? `<p style="white-space:pre-line">${esc(w.desc)}</p>` : ''}`;
+  if (!c) return `${photo}<h1>${esc(w.name)}</h1><p class="muted">${esc(addr)}</p>${w.desc ? `<p style="white-space:pre-line">${esc(w.desc)}</p>` : ''}${mapLink(w.id)}`;
   const items = siteItems(c.items);
   return `${photo}
     ${items.length ? `<h2>${esc(c.title || SITES[c.style].title)}</h2><ul class="site-list">${items.map(i => `<li><b>${esc(i.name)}</b>${i.price ? `<span class="site-price">${esc(i.price)}</span>` : ''}${i.note ? `<small>${esc(i.note)}</small>` : ''}</li>`).join('')}</ul>` : ''}
-    ${w.desc ? `<h2>About us</h2><p style="white-space:pre-line">${esc(w.desc)}</p>` : ''}<p class="site-addr">${esc(workAddr(w))}</p>`;
+    ${w.desc ? `<h2>About us</h2><p style="white-space:pre-line">${esc(w.desc)}</p>` : ''}<p class="site-addr">${esc(workAddr(w))}</p>${mapLink(w.id)}`;
 }
 function siteWrap(w, html) {
   const c = siteOf(w); if (!c) return html;
@@ -1942,6 +2136,7 @@ async function remove() {
   if (kind === 'person') for (const b of all('bonds')) if (b.a === rec.id || b.b === rec.id) ops.push({ in: 'bonds', del: b.id });
   if (kind === 'person') ops.push(...linkOps(C => dropPerson(C, rec.id)));
   if (kind === 'person') for (const w of ownedBy(rec.id)) ops.push({ in: 'workplaces', put: { ...w, ownerIds: w.ownerIds.filter(x => x !== rec.id) } });
+  if (['house', 'workplace'].includes(kind) && data.map.has(rec.id)) { const p = data.map.get(rec.id), next = stackOf(rec.id).find(x => x.id !== rec.id); ops.push({ in: 'map', del: rec.id }); if (next) ops.push({ in: 'map', put: { ...p, id: next.id } }); }
   if (kind === 'workplace') for (const v of carsAt(rec.id)) ops.push({ in: 'vehicles', put: { ...v, workId: '' } });
   if (kind === 'family') for (const x of all('pets')) if (x.familyId === rec.id) ops.push({ in: 'pets', put: { ...x, familyId: '' } });
   if (kind === 'family') for (const k of ['houses', 'vehicles']) for (const x of data[k].values()) if (x.ownerId === rec.id) ops.push({ in: k, put: { ...x, ownerId: '' } });
@@ -1966,7 +2161,7 @@ async function shrink(file) {
 /* ---------- backup ---------- */
 let backupFile;
 async function makeBackup() {
-  const out = { app: 'builder-city', version: 14, made: new Date().toISOString() };
+  const out = { app: 'builder-city', version: 15, made: new Date().toISOString() };
   for (const s of STORES) out[s] = await wait(idb.transaction(s).objectStore(s).getAll());
   backupFile = new File([JSON.stringify(out)], `builder-city-${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
   $('#backup').innerHTML = `<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
@@ -1987,7 +2182,7 @@ async function restore(file) {
     b = JSON.parse(await file.text());
     const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
     const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
-    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].includes(b.version)) throw 0;
+    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].includes(b.version)) throw 0;
     if (b.version === 1) Object.assign(b, starterTags());
     if (b.version < 4) b.workplaces = [];
     if (b.version < 6) b.couples = [];
@@ -1997,6 +2192,9 @@ async function restore(file) {
     if (!Array.isArray(b.crimes) || !b.crimes.every(c => typeof c?.personId === 'string' && okDate(c.date) && (!c.release || okDate(c.release)) && (!c.endDate || okDate(c.endDate)) && (!c.arrestedOn || okDate(c.arrestedOn)) && (!c.escapedOn || okDate(c.escapedOn)) && (c.bail == null || Number.isFinite(c.bail)) && (c.loot == null || Number.isFinite(c.loot)) && (!c.out || (Object.hasOwn(OUTS, c.out.how) && okDate(c.out.date) && (!c.out.real || Number.isFinite(c.out.real.amount)))) && (c.catches === undefined || (Array.isArray(c.catches) && c.catches.every(x => x && okDate(x.date)))))) throw 0;
     if (b.version < 12) b.funds = starterFunds();
     if (b.version < 13) b.relations = [];
+    if (b.version < 15) b.map = [];
+    const okCell = n => Number.isInteger(n) && n >= 0 && n < MAP_N;
+    if (!Array.isArray(b.map) || !b.map.every(x => x?.type === 'road' ? [x.x1, x.y1, x.x2, x.y2].every(okCell) && (x.x1 === x.x2 || x.y1 === x.y2) && typeof x.streetId === 'string' : x?.type === 'place' && okCell(x.x) && okCell(x.y))) throw 0;
     if (b.version < 14) { b.laws = starterLaws(); b.awards = starterAwards(); b.items = []; }
     const okWho = w => w === undefined || (['people', 'families'].includes(w?.in) && typeof w.id === 'string');
     if (!Array.isArray(b.laws) || !b.laws.every(x => Number.isFinite(x?.fine))) throw 0;
@@ -2007,7 +2205,7 @@ async function restore(file) {
     if (!Array.isArray(b.gangs) || !b.gangs.every(g => Array.isArray(g?.memberIds) && (g.stash === undefined || Number.isFinite(g.stash)) && (g.coverIds === undefined || Array.isArray(g.coverIds)) && (g.blown === undefined || (Array.isArray(g.blown) && g.blown.every(x => typeof x?.name === 'string' && okDate(x.date)))))) throw 0;
     if (!Array.isArray(b.bonds) || !b.bonds.every(x => typeof x?.a === 'string' && typeof x.b === 'string' && (Object.hasOwn(BASE_BONDS, x.kind) || b.relations.some(r => r.id === x.kind)))) throw 0;
     if (!Array.isArray(b.couples) || !b.couples.every(c => [c?.who, c?.kids].every(l => Array.isArray(l) && l.every(x => typeof x === 'string')) && c.who.length <= 2)) throw 0;
-    for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && [x.tagIds, x.workIds, x.vehicleIds, x.ownerIds, x.alsoFamilyIds].every(l => l === undefined || Array.isArray(l)) && (['photos', 'houses', 'couples', 'bonds'].includes(s) || typeof x.name === 'string'))) throw 0;
+    for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && [x.tagIds, x.workIds, x.vehicleIds, x.ownerIds, x.alsoFamilyIds].every(l => l === undefined || Array.isArray(l)) && (['photos', 'houses', 'couples', 'bonds', 'map'].includes(s) || typeof x.name === 'string'))) throw 0;
   } catch { toast("That isn't a Builder City backup."); return; }
   if (!await ask('Load this backup?', `It has ${count(b.people.length, 'citizen', 'citizens')}. It will replace everything in the app right now.`, 'Replace with backup', true)) return;
   try { await commit(STORES.flatMap(s => b[s].map(x => ({ in: s, put: x }))), true); await moveWealth(); await moveWork(); await moveTree(); await moveCars(); await moveOwners(); toast('Backup loaded'); } catch (e) { console.error(e); toast("That didn't load. Nothing was changed."); }
@@ -2073,7 +2271,7 @@ let trail = [], scrolls = {}, now = '';
 function swap(hash) { trail.pop(); if (location.hash === hash) render(); else location.replace(hash); }
 function goBack() { trail.length > 1 ? history.back() : location.replace('#/people'); }
 async function leaveForm() { if (form?.dirty && !await ask('Leave without saving?', 'Your changes on this page will be lost.', 'Leave', true)) return; form = null; goBack(); }
-const PARENT = { people: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
+const PARENT = { people: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', map: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
 /* ---------- the Gov lock: just for fun, it locks again each time the app is opened ---------- */
 // 1234 opens City Hall. 1988 opens both sides, and then a switch shows up to flip between them.
 const PIN = '1234', PIN2 = '1988', UNDER = 'The Black Alley';
@@ -2136,7 +2334,7 @@ function pressPin(k) {
 // Every page is just for looking: anything that adds or changes something is hidden.
 // On a list, Edit shows those buttons. On a person, house and so on, Edit opens one screen with the form and those same buttons.
 const BTNS = ['a[href^="#/new/"]', 'a[href*="found=1"]', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back', 'law-fine', 'fine-person', 'award-give', 'award-person', 'award-off', 'stash-set', 'cover', 'item-sell', 'item-undo'].map(a => `[data-act="${a}"]`), ...['fund', 'law', 'award'].map(a => `[data-act="${a}"]:not([data-id])`)], CHANGES = [...BTNS, '.ed'].map(x => '#main ' + x).join(', ');
-const editOn = new Set(), LISTS = ['people', 'families', 'solo', 'properties', 'vehicles', 'police', 'funds', 'laws', 'awards', 'market', 'gangs', 'tree'];
+const editOn = new Set(), LISTS = ['people', 'families', 'solo', 'properties', 'map', 'vehicles', 'police', 'funds', 'laws', 'awards', 'market', 'gangs', 'tree'];
 { const el = document.createElement('style'); el.textContent = `body.view :is(${CHANGES}), body.view :is([data-act="tree-add"], [data-act="tree-cut"], [data-act="fund-undo"]), body:not(.view) .vw { display: none !important; } body.view #main .row:is([data-act="fund"], [data-act="law"], [data-act="award"]) { pointer-events: none; }`; document.head.append(el); }
 function render() {
   const hash = location.hash || '#/people', [path, qs] = hash.slice(2).split('?'), [a, b, c] = path.split('/');
@@ -2159,7 +2357,7 @@ function render() {
   const moved = now !== hash; now = hash;
   if (isForm && !moved) toast('Saved');
   if (moved) closeDlg();
-  startTree(hash);
+  startTree(hash); startMap(a === 'map' ? b : null);
   if (moved) { scrollTo(0, isForm ? 0 : scrolls[hash] || 0); $('#main').focus({ preventScroll: true }); }
   fillPhotos(hash); if (a === 'more') { offlineStatus(); spaceStatus(); }
   if (a === 'phototest' && ui.photo) photoTest();
@@ -2300,6 +2498,37 @@ const acts = {
     try { await commit([{ in: 'funds', del: id }, ...(w ? [{ in: x.to.in, put: { ...w, wealth: cents(w.wealth - x.amount) } }] : [])]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
     closeDlg(); render();
   },
+  'map-zoom': el => mapZoom(Number(el.dataset.by)),
+  'map-all': () => fitMap(),
+  async 'map-auto'() { const ops = autoMap(); if (!ops.length) return toast('Add some streets or buildings first.'); closeDlg(); if (await mapDo(ops)) { mapMode = { k: 'move' }; paintMap(); fitMap(); toast('Your map is ready!'); } },
+  'map-erase'() { mapMode = { k: mapMode.k === 'erase' ? 'move' : 'erase' }; paintMap(); },
+  async 'map-undo'() { const ops = mapUndo.pop(); if (ops && !await mapDo(ops.filter(o => !o.put || o.put.type === 'road' || building(o.put.id)), true)) mapUndo.push(ops); else paintMap(); },
+  'map-street'() {
+    if (mapMode.k === 'road') { mapMode = { k: 'move' }; return paintMap(); }
+    openDlg(`<h2>Which street?</h2>${text('mstreet', 'New street name', '', 'autocapitalize="words" placeholder="Like Brick Street"')}<p class="err" id="mserr" role="alert"></p><button class="btn main wide" data-act="map-new">Draw this new street</button>${data.streets.size ? '<h3>Or pick one you have</h3>' + listOf(all('streets').sort(byName).map(x => `<li><button class="row" data-act="map-pick" data-id="${x.id}"><span class="plate none">${onStreet(x.id).length}</span><span><b>${esc(x.name)}</b><small>${roads().some(r => r.streetId === x.id) ? 'On the map' : 'Not on the map yet'}</small></span></button></li>`)) : ''}<button class="btn wide" data-act="map-pick" data-id="">A road with no name</button>`);
+  },
+  async 'map-new'() {
+    const name = $('#mstreet').value.trim(), bad = m => { $('#mserr').textContent = m; }; if (!name) return bad('Type a name, or pick a street below.');
+    if (all('streets').some(x => same(x.name, name))) return bad('You already have that street. Pick it below.');
+    const id = newId(); try { await commit([{ in: 'streets', put: { id, name } }]); bumpChanges(); } catch (e) { console.error(e); return bad("That didn't save. Try again."); }
+    acts['map-pick']({ dataset: { id } });
+  },
+  'map-pick'({ dataset: { id } }) { mapMode = { k: 'road', id, name: data.streets.get(id)?.name || 'a road' }; closeDlg(); document.querySelector('.mapempty')?.remove(); paintMap(); },
+  'map-add'() {
+    const xs = unplaced(), n = xs.length, st = all('streets').filter(x => !roads().some(r => r.streetId === x.id)).length;
+    openDlg(`<h2>Add buildings</h2>${n || st ? `<button class="btn main wide" data-act="map-auto">Place everything for me</button>` : ''}${n ? `<p class="muted" style="margin:14px 0 8px">Or tap one. You can drag it after.</p>${listOf(xs.map(x => `<li><button class="row" data-act="map-place" data-id="${x.id}">${x.thumb ? pic(x) : `<span class="plate ${x.number ? '' : 'none'}">${esc(x.number || '?')}</span>`}<span><b>${esc(buildName(x))}</b><small>${esc((data.streets.get(x.streetId)?.name || 'No street yet') + (stackOf(x.id).length > 1 ? ', ' + stackOf(x.id).length + ' places in one building' : ''))}</small></span></button></li>`))}` : '<p>All your buildings are on the map!</p>'}`);
+  },
+  async 'map-place'({ dataset: { id } }) {
+    const t = mapTaken(), b = $('#mapbox'), v = mapView, mid = [(b.clientWidth / 2 - v.x) / v.s, (b.clientHeight / 2 - v.y) / v.s].map(n => Math.min(MAP_N - 1, Math.max(0, Math.floor(n / SQ))));
+    const c = streetSpot(building(id).streetId, t) || nearSpot(...mid, t); closeDlg(); mapMode = { k: 'move' };
+    if (c && await mapDo([{ in: 'map', put: { id, type: 'place', x: c[0], y: c[1] } }])) mapGo(id);
+  },
+  'map-tap'({ dataset: { id } }) {
+    const x = data.map.get(id); if (!x) return; if (mapMode.k === 'erase') return mapDo([{ in: 'map', del: id }]);
+    if (mapMode.k === 'move' && x.type === 'place') openDlg(`<h2>${esc(stackOf(id).length > 1 ? stackName(id) : buildName(building(id)))}</h2><p class="muted">Drag it on the map to move it.</p>${stackOf(id).length > 1 ? floorList(id) : `<a class="btn main wide" href="#/${data.houses.has(id) ? 'house' : 'workplace'}/${id}">Open its page</a>`}<button class="btn wide" data-act="map-off" data-id="${id}">Take it off the map</button>`);
+  },
+  'map-floors': ({ dataset: { id } }) => openDlg(`<h2>${esc(stackName(id))}</h2><p class="muted">${stackOf(id).length} places in this building, top floor first.</p>${floorList(id)}`),
+  'map-off'({ dataset: { id } }) { closeDlg(); return mapDo([{ in: 'map', del: id }]); },
   law({ dataset: { id } }) {
     const x = data.laws.get(id);
     openDlg(`<h2>${x ? 'Change this law' : 'Add a law'}</h2>${text('lname', 'What is the law?', x?.name || '', 'autocapitalize="sentences" placeholder="Like No running in the museum"')}${text('lfine', 'How much is the fine? (can be blank)', x?.fine || '', 'inputmode="decimal" placeholder="Like 50"')}${text('ldesc', 'More about it (can be blank)', x?.desc || '', 'autocapitalize="sentences"')}<p class="err" id="lawerr" role="alert"></p><button class="btn main wide" data-act="law-save" data-id="${id || ''}">Save</button>${x ? `<button class="btn bad wide" data-act="law-off" data-id="${id}">Delete this law</button>` : ''}`);
@@ -2503,7 +2732,7 @@ document.addEventListener('submit', e => { e.preventDefault(); if (e.submitter?.
 addEventListener('scroll', () => { if (now === (location.hash || '#/people')) scrolls[now] = scrollY; }, { passive: true });
 addEventListener('hashchange', render);
 addEventListener('keydown', e => { if ($('#lock') && !$('#dlg').open && !e.ctrlKey && !e.metaKey && !e.altKey) { if (/^\d$/.test(e.key)) pressPin(e.key); else if (e.key === 'Backspace') pressPin('del'); } });
-addEventListener('resize', () => { if (boxTree()) showTree(); });
+addEventListener('resize', () => { if (boxTree()) showTree(); if (boxMap()) showMap(); });
 addEventListener('beforeunload', e => { if (form?.dirty) e.preventDefault(); });
 history.scrollRestoration = 'manual';
 
