@@ -198,6 +198,7 @@ dialog h2 { margin: 0 0 8px; font-size: 19px; }
 button.box { width: 100%; font: inherit; } .box u { display: block; margin-top: 4px; text-decoration: none; font-weight: 600; font-size: 14px; color: var(--link); }
 .box small, .box b, .box i { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
 .box small { margin-top: 6px; color: var(--muted); font-size: 13px; } .box b { font-weight: 600; font-size: 15px; } .box i { margin-top: 3px; font-style: normal; font-size: 13px; }
+.hush { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: linear-gradient(#2b1440, #1a0c28); color: #f1e5ff; border: 1px solid #5b3480; } .hush h2 { margin: 0 0 6px; color: #cfa4ff; } .hush p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; } .hush p + p { margin-top: 8px; padding-top: 8px; border-top: 1px solid #4a2a69; }
 .govcard.laws { background: linear-gradient(#3d2512, #7a4e27); } .govcard.awards { background: linear-gradient(#5c3a00, #b07a10); }
 .laws .row b, .laws .row small { white-space: normal; overflow: visible; } .laws .row .gain { flex: none; color: var(--link); } .laws .row > span:empty { display: none; }
 .medal { flex: none; width: 38px; height: 38px; } .medal svg { width: 100%; height: 100%; display: block; }
@@ -299,7 +300,7 @@ function ask(title, text, yes, bad) {
 }
 
 /* ---------- saving (everything stays on this device) ---------- */
-const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods', 'bonds', 'pets', 'crimes', 'gangs', 'funds', 'relations', 'laws', 'awards', 'items', 'map']; // map: not used anymore, kept so phones and backups that have it still open
+const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods', 'bonds', 'pets', 'crimes', 'gangs', 'funds', 'relations', 'laws', 'awards', 'items', 'map', 'jobs']; // map: not used anymore, kept so phones and backups that have it still open
 const STORES = [...KINDS, 'photos'];
 const data = Object.fromEntries(KINDS.map(k => [k, new Map()]));
 let idb;
@@ -313,7 +314,7 @@ function starterTags() {
 }
 const wait = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function openDb() {
-  const r = indexedDB.open('builder-city', 11);
+  const r = indexedDB.open('builder-city', 12);
   r.onupgradeneeded = e => {
     STORES.forEach(s => r.result.objectStoreNames.contains(s) || r.result.createObjectStore(s, { keyPath: 'id' }));
     if (e.oldVersion < 2) for (const [k, xs] of Object.entries(starterTags())) xs.forEach(x => r.transaction.objectStore(k).put(x));
@@ -387,18 +388,27 @@ function homeText(p) {
   if (p.homeType === 'work') return 'At work' + (data.workplaces.has(p.homeId) ? ': ' + data.workplaces.get(p.homeId).name : '');
   return p.homeType === 'none' ? 'No home' : 'Not filled in yet';
 }
+// Every job has a ladder of ranks, lowest first. It is made from the job's name until the user writes their own.
+const lowFirst = t => /^.[A-Z]/.test(t) ? t : t[0].toLowerCase() + t.slice(1);
+const plainLadder = job => ['Trainee ' + lowFirst(job), 'Junior ' + lowFirst(job), job, 'Senior ' + lowFirst(job), 'Head ' + lowFirst(job)];
+const jobRec = job => all('jobs').find(x => same(x.name, job));
+const ladderOf = job => jobRec(job)?.ranks || plainLadder(job);
+const jobTitle = p => p.job ? p.rank || p.job : '';
+const GANG_RANKS = ['Newbie', 'Lookout', 'Driver', 'Safe cracker', 'Right hand'];
+const gangLadder = g => g.ranks?.length ? g.ranks : GANG_RANKS;
+const gangRank = (g, id) => id === g.leaderId ? 'Leader' : g.memberRanks?.[id] || 'Member';
 const jobList = () => { const n = new Map(); for (const p of data.people.values()) if (p.job) n.set(p.job, (n.get(p.job) || 0) + 1); return [...n].sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base' })); };
 const groups = () => all('groups').sort(byName);
 const tagsIn = g => all('tags').filter(t => t.groupId === g).sort(byName);
 const tagsOf = p => (p.tagIds || []).map(id => data.tags.get(id)).filter(Boolean);
-const searchText = p => [p.age != null && 'age ' + p.age, bdayText(p.birthday) && 'birthday ' + bdayText(p.birthday), ...tagsOf(p).map(t => t.name), p.homeType === 'house' && data.houses.get(p.homeId)?.desc, p.homeType === 'house' && data.houses.get(p.homeId)?.nick, p.name, famOf(p) && famName(famOf(p)), ...alsoOf(p).map(famName), isTenant(p) && 'tenant renting', ...(underOpen ? gangsOf(p.id).map(g => g.name) : []), p.job, ...worksOf(p).map(w => w.name), schoolOf(p)?.name, ...ownedBy(p.id).map(w => w.name), homeText(p), ...carsOf(p).flatMap(v => [v.name, v.plate]), p.food, p.notes].filter(Boolean).join(' ').toLowerCase();
+const searchText = p => [p.age != null && 'age ' + p.age, bdayText(p.birthday) && 'birthday ' + bdayText(p.birthday), ...tagsOf(p).map(t => t.name), p.homeType === 'house' && data.houses.get(p.homeId)?.desc, p.homeType === 'house' && data.houses.get(p.homeId)?.nick, p.name, famOf(p) && famName(famOf(p)), ...alsoOf(p).map(famName), isTenant(p) && 'tenant renting', ...(underOpen ? gangsOf(p.id).map(g => g.name) : []), p.job, p.job && p.rank, ...worksOf(p).map(w => w.name), schoolOf(p)?.name, ...ownedBy(p.id).map(w => w.name), homeText(p), ...carsOf(p).flatMap(v => [v.name, v.plate]), p.food, p.notes].filter(Boolean).join(' ').toLowerCase();
 const matches = (text, q) => q.toLowerCase().split(/\s+/).every(w => text.includes(w));
 
 /* ---------- small pieces of page ---------- */
 const initials = n => n.split(/\s+/).filter(Boolean).map(w => [...w][0]).slice(0, 2).join('').toUpperCase();
 const pic = x => x.thumb ? `<img class="pic" src="${esc(x.thumb)}" alt="">` : `<span class="pic" aria-hidden="true">${esc(initials(x.name))}</span>`;
-const personRow = p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc([p.job || (schoolOf(p) && 'Goes to ' + schoolOf(p).name), famOf(p) && famName(famOf(p))].filter(Boolean).join(', ') || 'No details yet')}</small></span></a></li>`;
-const faces = ps => `<div class="faces">${ps.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(p.job)}</small></a>`).join('')}</div>`;
+const personRow = p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc([jobTitle(p) || (schoolOf(p) && 'Goes to ' + schoolOf(p).name), famOf(p) && famName(famOf(p))].filter(Boolean).join(', ') || 'No details yet')}</small></span></a></li>`;
+const faces = ps => `<div class="faces">${ps.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(jobTitle(p))}</small></a>`).join('')}</div>`;
 const listOf = rows => `<ul class="list">${rows.join('')}</ul>`;
 const empty = t => `<div class="empty">${esc(t)}</div>`;
 const pageTop = (title, href, label) => `<div class="head"><h1>${title}</h1>${href ? `<a class="btn main" href="${href}">${label}</a>` : ''}</div>`;
@@ -466,7 +476,7 @@ const pages = {
     `<input class="search" type="search" id="fq" placeholder="Search families" aria-label="Search families" value="${esc(ui.fq)}" autocomplete="off" style="margin-bottom:14px">${soloRow()}<div id="results">${familyResults()}</div>`,
   solo() {
     const ps = people().filter(p => !famOf(p));
-    return `<h1>On their own</h1><p class="muted">${count(ps.length, 'person', 'people')} with no family</p>${ps.length ? `<div class="faces">${ps.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(p.job)}</small>${p.wealth == null ? '' : `<small>${esc(money(p.wealth))}</small>`}</a>`).join('')}</div>` : empty('Everyone has a family right now.')}
+    return `<h1>On their own</h1><p class="muted">${count(ps.length, 'person', 'people')} with no family</p>${ps.length ? `<div class="faces">${ps.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(jobTitle(p))}</small>${p.wealth == null ? '' : `<small>${esc(money(p.wealth))}</small>`}</a>`).join('')}</div>` : empty('Everyone has a family right now.')}
       <a class="btn wide" style="margin-top:18px" href="#/new/person">Add someone on their own</a>`;
   },
   properties: () => (all('houses').some(forRent) || (ui.rent = false), `<div class="head"><h1>Properties</h1><button class="btn main" data-act="add-property">Add property</button></div>
@@ -499,7 +509,7 @@ const pages = {
   streets: () => pageTop('Streets') + '<p class="muted">Tap a street to rename or delete it. The number is how many properties are on it.</p>' + (data.streets.size ? listOf(all('streets').sort(byName).map(s => `<li><a class="row" href="#/edit/street/${s.id}"><span class="plate none">${onStreet(s.id).length}</span><span><b>${esc(s.name)}</b></span></a></li>`)) : empty('No streets yet.')) + `<a class="btn main wide" href="#/new/street">Add street</a>`,
   jobs() {
     const js = jobList();
-    return pageTop('Jobs') + '<p class="muted">Tap a job to rename it or take it away. It changes for everyone who has it.</p>' + (js.length ? listOf(js.map(([j, n]) => `<li><button class="row" data-act="job" data-v="${esc(j)}"><span class="plate none">${n}</span><span><b>${esc(j)}</b></span></button></li>`)) : empty('No jobs yet. Add one when you edit a person.'));
+    return pageTop('Jobs') + '<p class="muted">Tap a job to rename it, change its ranks or take it away. It changes for everyone who has it.</p>' + (js.length ? listOf(js.map(([j, n]) => `<li><button class="row" data-act="job" data-v="${esc(j)}"><span class="plate none">${n}</span><span><b>${esc(j)}</b><small>${esc(ladderOf(j)[0] + ' to ' + ladderOf(j).at(-1))}</small></span></button></li>`)) : empty('No jobs yet. Add one when you edit a person.'));
   },
   gov() {
     if (side === 'under') return underPage();
@@ -544,7 +554,7 @@ const pages = {
     const ms = g.memberIds.map(x => data.people.get(x)).filter(Boolean), n = f => ms.filter(f).length, jail = n(LAW.jail[1]), out = n(p => !!wantedOf(p)), secret = all('crimes').filter(c => c.secret && data.people.has(c.personId) && (c.gangId === id || (!data.gangs.has(c.gangId) && g.memberIds.includes(c.personId)))).sort((a, b) => b.date.localeCompare(a.date)), known = ms.flatMap(p => crimesOf(p.id)).sort((a, b) => b.date.localeCompare(a.date)), crimes = secret.length + known.length;
     return `${g.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(g.name)}</h1>${g.hideout ? `<p class="muted">Hideout: ${esc(g.hideout)}</p>` : ''}<div class="stash"><small>In the stash</small><b>${esc(cash(gangCash(id)))}</b></div>
       <div class="tiles" style="margin-top:14px"><div><b>${crimes}</b><small>Crimes</small></div><div><b>${jail}</b><small>In jail</small></div><div><b>${out}</b><small>Wanted</small></div></div>
-      <h2>Members${ms.length ? ` (${ms.length})` : ''}</h2>${gangFaces(g)}<button class="btn wide" style="margin-top:14px" data-act="gang-add" data-id="${id}">Add a member</button>${ms.length ? `<button class="btn wide" data-act="gang-boss" data-id="${id}">${data.people.has(g.leaderId) ? 'Change the leader' : 'Pick the leader'}</button><button class="btn wide" data-act="gang-off" data-id="${id}">Take someone out</button><button class="btn wide" data-act="cover" data-id="${id}">Undercover cops</button>` : ''}<button class="btn wide" data-act="stash-set" data-id="${id}">Change the stash</button>
+      <h2>Members${ms.length ? ` (${ms.length})` : ''}</h2>${gangFaces(g)}<button class="btn wide" style="margin-top:14px" data-act="gang-add" data-id="${id}">Add a member</button>${ms.length ? `<button class="btn wide" data-act="gang-boss" data-id="${id}">${data.people.has(g.leaderId) ? 'Change the leader' : 'Pick the leader'}</button><button class="btn wide" data-act="gang-off" data-id="${id}">Take someone out</button><button class="btn wide" data-act="gang-rank" data-id="${id}">Promote someone</button><button class="btn wide" data-act="gang-ranks" data-id="${id}">Change the rank names</button><button class="btn wide" data-act="cover" data-id="${id}">Undercover cops</button>` : ''}<button class="btn wide" data-act="stash-set" data-id="${id}">Change the stash</button>
       ${g.blown?.length ? `<h2>Cops they caught</h2>${listOf(g.blown.map(caughtCop))}` : ''}
       ${(xs => xs.length ? `<h2>For sale</h2>${itemCards(xs)}` : '')(all('items').filter(x => x.gangId === id && !x.sold).sort(byName))}<a class="btn wide" style="margin-top:14px" href="#/new/item?gang=${id}">Sell something stolen</a>
       ${(xs => xs.length ? `<h2>Cash in and out</h2>${listOf(xs.map(x => `<li><a class="row" href="${x.href}"><span><b>${esc(x.t)}</b><small>${esc(dateText(x.d))}</small></span><b class="gain">${esc((x.n > 0 ? '+' : '') + cash(x.n))}</b></a></li>`))}` : '')(stashLog(id))}
@@ -584,7 +594,7 @@ const pages = {
   },
   person(id) {
     const p = data.people.get(id), f = p && famOf(p), t = profTab.get(id) || 'info'; if (!p) return missing();
-    return `${jailNote(p)}<div class="hero"><div data-photo="${id}">${pic(p)}</div><div><h1>${esc(p.name)}</h1>${p.job ? `<div class="muted">${esc(p.job)}</div>` : ''}${f ? `<a class="btn" href="#/family/${f.id}">${esc(famLabel(f))}</a>` : ''}</div></div>${medals(id)}
+    return `${jailNote(p)}<div class="hero"><div data-photo="${id}">${pic(p)}</div><div><h1>${esc(p.name)}</h1>${p.job ? `<div class="muted">${esc(jobTitle(p))}</div>` : ''}${f ? `<a class="btn" href="#/family/${f.id}">${esc(famLabel(f))}</a>` : ''}</div></div>${medals(id)}
       ${tabBar(id, PROFILE, t)}<div id="prof">${PROFILE[t][1](id)}</div>`;
   },
   family(id) {
@@ -613,7 +623,7 @@ const pages = {
       ${pr.home || pr.vehicle ? `<div class="prime">${pr.home ? card('home', pr.home, pr.homes.length) : ''}${pr.vehicle ? card('vehicle', pr.vehicle, pr.vehicles.length) : ''}</div>` : ''}
       ${ps.length ? faces(ps) : ''}
       <a class="btn wide" style="margin-top:18px" href="#/new/person?family=${id}">Add someone to this family</a>
-      ${out.length ? `<h2>Grown up and moved out</h2><div class="faces">${out.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(famOf(p) ? famLabel(famOf(p)) : p.job)}</small></a>`).join('')}</div>` : ''}
+      ${out.length ? `<h2>Grown up and moved out</h2><div class="faces">${out.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(famOf(p) ? famLabel(famOf(p)) : jobTitle(p))}</small></a>`).join('')}</div>` : ''}
       ${f.wealth != null ? `<h2>Family wealth</h2><p class="wealth">${esc(money(f.wealth))}</p>` : ''}
       ${rent.length ? `<h2>Rent</h2><dl>${rent.join('')}</dl>` : ''}
       <div class="head${homes.length ? '' : ' ed'}" style="margin:26px 0 8px"><h2 style="margin:0">${homes.length > 1 ? 'Homes' : 'Home'}</h2><a class="textbtn" href="#/new/house?family=${id}">Add house</a></div>${homes.length ? listOf(homes) : ''}
@@ -717,6 +727,7 @@ function infoTab(id) {
     bdayText(p.birthday) && line('Birthday', esc(bdayText(p.birthday)) + (p.birthday === todayKey() ? '<span class="badge">Today!</span>' : '')),
     schoolOf(p) && line('Place of education', link('#/workplace/' + p.schoolId, schoolOf(p).name)),
     p.job && line('Job', esc(p.job)),
+    p.job && p.rank && !same(p.rank, p.job) && line('Rank', esc(p.rank)),
     works.length && line(works.length > 1 ? 'Workplaces' : 'Workplace', works.map(w => link('#/workplace/' + w.id, w.name)).join('\n')),
     owns.length && line('Businesses owned', owns.map(w => link('#/workplace/' + w.id, w.name)).join('\n')),
     also.length && line('Also part of', also.map(x => link('#/family/' + x.id, famLabel(x))).join('\n')),
@@ -725,16 +736,17 @@ function infoTab(id) {
     wealth != null && line(f ? 'Family wealth' : 'Wealth', esc(money(wealth))),
     tags.length && line('Tags', `<div class="chips" style="margin:6px 0 2px">${tags.map(t => `<a class="chip tag" href="#/people" data-act="jump-tag" data-v="${t.id}">${esc(t.name)}</a>`).join('')}</div>`),
     p.food && line('Favourite food', esc(p.food)),
+    p.pastJobs?.length && line('Past jobs', [...p.pastJobs].reverse().map(x => `${esc(x.title)} <span class="muted">until ${esc(dateText(x.date))}</span>`).join('\n')),
     p.notes && line('Notes', esc(p.notes))
   ].filter(Boolean);
-  return rows.length ? `<dl>${rows.join('')}</dl>` : '<p class="muted">Tap Edit to add details.</p>';
+  return (rows.length ? `<dl>${rows.join('')}</dl>` : '<p class="muted">Tap Edit to add details.</p>') + (underOpen && p.secrets?.length ? `<div class="hush"><h2>${p.secrets.length > 1 ? 'Secrets' : 'Secret'}</h2>${p.secrets.map(x => `<p>${esc(x.text)}</p>`).join('')}</div>` : '');
 }
 function govTab(id) {
   const p = data.people.get(id), link = (href, t) => `<a href="${href}">${esc(t)}</a>`, [t, k] = lawStatus(p), j = !escapeOf(p) && jailOf(p);
   const rows = [
       line('Jail status', `<span class="badge law ${k}">${t === 'Clean' ? 'Clean record' : t}</span>`),
       j && line('Time left', esc(timeLeft(j.release))),
-      underOpen && gangsOf(id).length && line(gangsOf(id).length > 1 ? 'Gangs' : 'Gang', gangsOf(id).map(g => link('#/gang/' + g.id, g.name) + (g.leaderId === id ? ' (leader)' : '') + (coversOf(g).includes(id) ? ' (undercover cop)' : '')).join('\n')),
+      underOpen && gangsOf(id).length && line(gangsOf(id).length > 1 ? 'Gangs' : 'Gang', gangsOf(id).map(g => link('#/gang/' + g.id, g.name) + (g.leaderId === id ? ' (leader)' : g.memberRanks?.[id] ? esc(' (' + g.memberRanks[id] + ')') : '') + (coversOf(g).includes(id) ? ' (undercover cop)' : '')).join('\n')),
       catchesBy(id).length && line('Criminals caught', esc(catchesBy(id).length + (catchesBy(id).some(x => x.bounty) ? ', ' + money(catchesBy(id).reduce((t, x) => t + (x.bounty || 0), 0)) + ' in bounties' : ''))),
     ].filter(Boolean);
   return `<dl>${rows.join('')}</dl>${j ? `<button class="btn wide" data-act="jail-out" data-p="${id}">They got out of jail</button>` : ''}${!escapeOf(p) && looseOf(p) ? `<button class="btn main wide" data-act="arrest" data-id="${looseOf(p).id}">They got arrested!</button>` : ''}${recordBox(id)}${finesOf(id).length ? `<h2>Fines (${finesOf(id).length})</h2><div class="laws">${listOf(finesOf(id).map(fineRow(false)))}</div>` : ''}<button class="btn wide" data-act="fine-person" data-p="${id}">Give a fine</button>${wonBy(id).length ? `<h2>Accolades (${wonBy(id).length})</h2><div class="laws">${listOf(wonBy(id).map(x => `<li class="rel"><div class="row"><span class="medal">${MEDAL}</span><span><b>${esc(awardName(x))}</b>${x.why ? `<small>${esc(x.why)}</small>` : ''}<small>${esc(dateText(x.date))}</small></span></div><button class="textbtn" data-act="award-off" data-id="${x.id}">Take back</button></li>`))}</div>` : ''}<button class="btn wide" data-act="award-person" data-p="${id}">Give an accolade</button>`;
@@ -773,7 +785,7 @@ function crimeButtons(c) {
   if (c.escaped) return b('caught', 'They got caught!', 'main') + b('escape', c.bounty != null ? 'Change the bounty' : 'Put a bounty on them');
   return inJail(c) ? (escapeOf(p) ? '' : b('escape', 'They escaped!', 'bad')) + b('jail-out', 'They got out of jail') : outOf(c) && c.release > todayIso() ? b('jail-back', 'Put them back in jail') : '';
 }
-const gangFaces = g => { const ms = g.memberIds.map(id => data.people.get(id)).filter(Boolean).sort((a, b) => (b.id === g.leaderId) - (a.id === g.leaderId) || byName(a, b)); return ms.length ? `<div class="faces">${ms.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${p.id === g.leaderId ? 'Leader' : 'Member'}</small>${crimesOf(p.id).length ? `<small>${lawStatus(p)[0]}</small>` : ''}</a>`).join('')}</div>` : ''; };
+const gangFaces = g => { const ms = g.memberIds.map(id => data.people.get(id)).filter(Boolean).sort((a, b) => (b.id === g.leaderId) - (a.id === g.leaderId) || gangLadder(g).indexOf(gangRank(g, b.id)) - gangLadder(g).indexOf(gangRank(g, a.id)) || byName(a, b)); return ms.length ? `<div class="faces">${ms.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(gangRank(g, p.id))}</small>${crimesOf(p.id).length ? `<small>${lawStatus(p)[0]}</small>` : ''}</a>`).join('')}</div>` : ''; };
 
 /* ---------- picking a person from the whole city ---------- */
 let picker = null; // { ok, first, done, hint }
@@ -783,7 +795,7 @@ function pickPerson(title, opts, extra = '') {
 }
 function ppChoices(q) {
   const ps = people().filter(p => (!picker.ok || picker.ok(p)) && (q ? matches(searchText(p), q) : !picker.first || picker.first(p))).slice(0, 40);
-  return ps.length ? listOf(ps.map(p => `<li><button class="row" data-act="pp-put" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(picker.hint?.(p) || p.job || (famOf(p) ? famLabel(famOf(p)) : 'No family'))}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one matches that.' : 'Type a name to search the whole city.'}</p>`;
+  return ps.length ? listOf(ps.map(p => `<li><button class="row" data-act="pp-put" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(picker.hint?.(p) || jobTitle(p) || (famOf(p) ? famLabel(famOf(p)) : 'No family'))}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one matches that.' : 'Type a name to search the whole city.'}</p>`;
 }
 
 /* ---------- relationships ---------- */
@@ -1640,7 +1652,7 @@ const forms = {
       '<p class="muted" style="margin:-12px 0 0">This picks Child, Teen, Adult or Senior for you in Tags.</p>' +
       (([m, d]) => field('Birthday', `<div class="pair"><select id="bmonth" name="bmonth" aria-label="Birthday month"><option value="">Month</option>${MONTHS.map((n, i) => `<option value="${i + 1}" ${Number(m) === i + 1 ? 'selected' : ''}>${n}</option>`).join('')}</select><select id="bday" name="bday" aria-label="Birthday day"><option value="">Day</option>${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${Number(d) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select><button type="button" class="btn" data-act="roll-bday">Random</button></div>`, 'bmonth'))(bdayText(r.birthday) ? r.birthday.split('-') : []) +
       '<p class="muted" style="margin:-12px 0 0">No year, so their age stays the same.</p>' +
-      text('job', 'Job', r.job, 'list="jobs"') + `<datalist id="jobs">${known('job')}</datalist>` +
+      text('job', 'Job', r.job, 'list="jobs"') + `<datalist id="jobs">${known('job')}</datalist>` + (r.job && !form.isNew ? `<div style="margin-top:-8px"><p class="muted" style="margin:0 0 8px">Rank: <b style="color:var(--ink)">${esc(jobTitle(r))}</b></p><button type="button" class="btn" data-quick data-act="rank" data-p="${r.id}">Promote or change rank</button></div>` : '') +
       field('Place of education (can be blank)', `<select id="schoolId" name="schoolId"><option value="">None</option>${options(all('workplaces').filter(w => w.school).sort(byName), w => w.name, r.schoolId)}<option value="new">+ New place of education</option>${all('workplaces').some(w => !w.school) ? `<optgroup label="Make a workplace a school too">${options(all('workplaces').filter(w => !w.school).sort(byName), w => w.name, r.schoolId)}</optgroup>` : ''}</select>`, 'schoolId') +
       `<div class="sub" data-when="schoolId=new">${text('newSchool', 'Name of the new place', '', 'autocapitalize="words" placeholder="Like Builder City School"')}</div>` +
       placeBox('works', 'Places they work', 'Pick a workplace', 'New workplace name', worksOf(r)) +
@@ -1656,7 +1668,9 @@ const forms = {
         <div class="sub" data-when="homeType=work">${field('Which workplace', `<select id="homeWork" name="homeWork"><option value="same">Default</option>${options(all('workplaces').sort(byName), w => w.name, r.homeType === 'work' && r.homeId !== r.workIds?.[0] ? r.homeId : '')}</select>`, 'homeWork')}<p class="muted" data-when="homeWork=same" style="margin:0">Default means the first place they work.</p></div></fieldset>` +
       `<div data-when="familyId=">${text('wealth', 'Wealth in dollars', r.wealth ?? '', 'inputmode="decimal" placeholder="Like 5000"')}</div>` +
       `<fieldset><legend>Tags</legend><div id="tagbox">${tagBox(r.tagIds || [])}</div></fieldset>` +
-      field('Favourite food', `<div class="pair"><input id="food" name="food" value="${esc(r.food)}" maxlength="200" autocomplete="off"><button type="button" class="btn" data-act="roll">Random</button></div>`, 'food') + notesBox(r.notes);
+      field('Favourite food', `<div class="pair"><input id="food" name="food" value="${esc(r.food)}" maxlength="200" autocomplete="off"><button type="button" class="btn" data-act="roll">Random</button></div>`, 'food') + notesBox(r.notes) +
+      (underOpen && r.secrets?.length ? `<fieldset><legend>Secrets they already have</legend>${r.secrets.map((x, i) => `<textarea id="old${i}" aria-label="Secret ${i + 1}" style="width:100%;min-height:70px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px">${esc(x.text)}</textarea>`).join('')}<p class="muted" style="margin:0">Empty one to take it off.</p></fieldset>` : '') +
+      field('Add a secret (can be blank)', `<textarea id="hush" name="hush" style="min-height:80px" placeholder="Like They can't actually swim"></textarea>`, 'hush') + '<p class="muted" style="margin:-12px 0 0">Once you save it, it gets locked away. It won\'t show on their page.</p>';
   },
   family: r => photoPick(r) + text('name', 'Family name', r.name, 'autocapitalize="words" placeholder="Like Baker"') + text('wealth', 'Family wealth in dollars', r.wealth ?? '', 'inputmode="decimal" placeholder="Like 5000"') + notesBox(r.notes),
   workplace: r => photoPick(r) + `<fieldset><legend>Type of property</legend><div class="opts">${['commercial', 'recreational'].map(k => `<label><input type="radio" name="use" value="${k}" ${useOf(r) === k ? 'checked' : ''}><span>${USES[k]}</span></label>`).join('')}</div></fieldset>` + text('name', 'Name', r.name, 'autocapitalize="words" placeholder="Like City Hospital or Central Park"') + streetPick(r.streetId) + text('number', 'Building number (can be blank)', r.number) + descBox(r.desc, 'Description', 'Like Three floors with a helicopter pad') + `<label class="check"><input type="checkbox" name="school" ${r.school ? 'checked' : ''}><span>This is a place of education (it has students)</span></label>` +
@@ -1767,7 +1781,11 @@ function build(kind, rec, v) {
     rec.name = need(v('name'), 'Type a name first.');
     rec.familyId = v('familyId') === 'new' ? (n => (twinFam(n), add('families', { name: n, wealth: null })))(need(v('newFamily').replace(/\s+family$/i, ''), 'Type the new family name.')) : v('familyId');
     rec.alsoFamilyIds = [...document.querySelectorAll('[name=fam]:checked')].map(x => x.value).filter(x => x !== rec.familyId && data.families.has(x));
+    const oldJob = form.rec.job || '', oldTitle = jobTitle(form.rec);
     for (const k of ['job', 'food', 'notes']) rec[k] = v(k);
+    if (!same(oldJob, rec.job)) { rec.rank = ''; if (oldJob && !form.isNew) rec.pastJobs = [...(rec.pastJobs || []), { title: oldTitle, date: todayIso() }]; }
+    if (underOpen) rec.secrets = (rec.secrets || []).map((x, i) => ({ ...x, text: $(`#old${i}`) ? $(`#old${i}`).value.trim() : x.text })).filter(x => x.text);
+    if (v('hush')) rec.secrets = [...(rec.secrets || []), { text: v('hush'), date: todayIso() }];
     const bm = Number(v('bmonth')), bd = Number(v('bday'));
     if (!bm !== !bd) throw new Oops('Pick both a month and a day for the birthday, or neither.');
     if (bm && bd > DAYS[bm - 1]) throw new Oops(`${MONTHS[bm - 1]} only has ${DAYS[bm - 1]} days.`);
@@ -1891,9 +1909,35 @@ async function save(again) {
   } finally { busy = false; }
 }
 const onStreet = id => ['houses', 'workplaces'].flatMap(k => all(k).filter(x => x.streetId === id).map(x => ({ in: k, put: x })));
+// Promoting someone, at their job or in a gang (g).
+function rankBox(id, g) {
+  const p = data.people.get(id), gang = g && data.gangs.get(g); if (!p || (!g && !p.job)) return toast('Give them a job first.');
+  const list = gang ? gangLadder(gang) : ladderOf(p.job), title = gang ? gangRank(gang, id) : jobTitle(p), at = list.findIndex(x => same(x, title)), b = (i, label, kind = '') => `<button class="btn wide ${kind}" data-act="rank-set" data-p="${id}" data-g="${g || ''}" data-i="${i}">${label}</button>`;
+  openDlg(`<h2>${esc(p.name)}</h2><p>${esc((gang ? gang.name + ': ' : 'Now: ') + title)}</p>${at < list.length - 1 ? b(at + 1, 'Promote to ' + esc(list[at + 1]), 'main') : '<p class="muted">They are at the top!</p>'}${at > 0 ? b(at - 1, 'Move down to ' + esc(list[at - 1])) : ''}
+    <h3>Or pick any rank</h3>${listOf(list.map((x, i) => `<li><button class="row" data-act="rank-set" data-p="${id}" data-g="${g || ''}" data-i="${i}"><span class="plate none">${i + 1}</span><span><b>${esc(x)}</b></span>${i === at ? '<span class="badge">Now</span>' : ''}</button></li>`).reverse())}
+    ${!gang && p.pastJobs?.length ? `<h3>Past jobs</h3>${listOf(p.pastJobs.map((x, i) => `<li class="rel"><div class="row"><span></span><span><b>${esc(x.title)}</b><small>${esc('Until ' + dateText(x.date))}</small></span></div><button class="textbtn" data-act="past-off" data-p="${id}" data-i="${i}" aria-label="Remove ${esc(x.title)}">Remove</button></li>`).reverse())}` : ''}`);
+}
+async function setRank(id, g, i) {
+  const p = data.people.get(id), gang = g && data.gangs.get(g), list = gang ? gangLadder(gang) : ladderOf(p.job), old = gang ? gangRank(gang, id) : jobTitle(p), at = list.findIndex(x => same(x, old)), rank = list[i];
+  if (i === at) return closeDlg();
+  if (gang) await saveStaff('gangs', gang, { memberRanks: { ...gang.memberRanks, [id]: rank } });
+  else await saveStaff('people', p, { rank, pastJobs: [...(p.pastJobs || []), { title: old, date: todayIso() }] });
+  toast(`${p.name.split(' ')[0]} ${i > at ? 'got promoted to' : 'is now'} ${rank}${i > at ? '!' : ''}`);
+}
 async function changeJob(from, to) {
-  const ps = all('people').filter(p => p.job === from);
-  try { if (from !== to) { await commit(ps.map(({ sample, ...p }) => ({ in: 'people', put: { ...p, job: to } }))); bumpChanges(); } } catch (e) { console.error(e); toast("That didn't save. Try again."); }
+  const ps = all('people').filter(p => p.job === from), box = $('#jobranks'), was = ladderOf(from), rec = jobRec(from), other = to && !same(from, to) && jobRec(to);
+  let ranks = null; // the ladder typed in the box, or null to use the plain one
+  if (to && box) {
+    const typed = box.value.split('\n').map(x => x.trim()).filter(Boolean), bad = m => { $('#joberr').textContent = m; };
+    if (typed.some((x, i) => typed.findIndex(y => same(x, y)) !== i)) return bad('Two ranks have the same name.'); if (typed.length > 15) return bad('That is a lot of ranks! 15 is the most.');
+    const untouched = typed.join('\n') === was.join('\n'); ranks = untouched ? rec?.ranks || null : typed.length ? typed : null;
+  }
+  const next = other ? other.ranks : ranks || (to ? plainLadder(to) : []);
+  // People keep their spot on the ladder when ranks get renamed.
+  const move = r => { if (!r || !to) return ''; if (next.some(x => same(x, r))) return r; const i = was.findIndex(x => same(x, r)); return i >= 0 && was.length === next.length ? next[i] : ''; };
+  const ops = ps.map(({ sample, ...p }) => ({ in: 'people', put: { ...p, job: to, rank: move(p.rank) } }));
+  if (rec && (!to || other || !ranks)) ops.push({ in: 'jobs', del: rec.id }); else if (ranks && !other) ops.push({ in: 'jobs', put: { id: rec?.id || newId(), name: to, ranks } });
+  try { await commit(ops); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
   closeDlg(); render();
 }
 async function removeStreet() {
@@ -1966,7 +2010,7 @@ async function shrink(file) {
 /* ---------- backup ---------- */
 let backupFile;
 async function makeBackup() {
-  const out = { app: 'builder-city', version: 15, made: new Date().toISOString() };
+  const out = { app: 'builder-city', version: 16, made: new Date().toISOString() };
   for (const s of STORES) out[s] = await wait(idb.transaction(s).objectStore(s).getAll());
   backupFile = new File([JSON.stringify(out)], `builder-city-${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
   $('#backup').innerHTML = `<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
@@ -1987,7 +2031,7 @@ async function restore(file) {
     b = JSON.parse(await file.text());
     const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
     const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
-    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].includes(b.version)) throw 0;
+    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].includes(b.version)) throw 0;
     if (b.version === 1) Object.assign(b, starterTags());
     if (b.version < 4) b.workplaces = [];
     if (b.version < 6) b.couples = [];
@@ -1997,6 +2041,10 @@ async function restore(file) {
     if (!Array.isArray(b.crimes) || !b.crimes.every(c => typeof c?.personId === 'string' && okDate(c.date) && (!c.release || okDate(c.release)) && (!c.endDate || okDate(c.endDate)) && (!c.arrestedOn || okDate(c.arrestedOn)) && (!c.escapedOn || okDate(c.escapedOn)) && (c.bail == null || Number.isFinite(c.bail)) && (c.loot == null || Number.isFinite(c.loot)) && (!c.out || (Object.hasOwn(OUTS, c.out.how) && okDate(c.out.date) && (!c.out.real || Number.isFinite(c.out.real.amount)))) && (c.catches === undefined || (Array.isArray(c.catches) && c.catches.every(x => x && okDate(x.date)))))) throw 0;
     if (b.version < 12) b.funds = starterFunds();
     if (b.version < 13) b.relations = [];
+    if (b.version < 16) b.jobs = [];
+    const okRanks = l => Array.isArray(l) && l.every(x => typeof x === 'string');
+    if (!Array.isArray(b.jobs) || !b.jobs.every(x => okRanks(x?.ranks))) throw 0;
+    if (!b.people.every(p => (p.pastJobs === undefined || (Array.isArray(p.pastJobs) && p.pastJobs.every(x => typeof x?.title === 'string' && okDate(x.date)))) && (p.secrets === undefined || (Array.isArray(p.secrets) && p.secrets.every(x => typeof x?.text === 'string'))))) throw 0;
     if (b.version < 15) b.map = [];
     if (b.version < 14) { b.laws = starterLaws(); b.awards = starterAwards(); b.items = []; }
     const okWho = w => w === undefined || (['people', 'families'].includes(w?.in) && typeof w.id === 'string');
@@ -2005,7 +2053,7 @@ async function restore(file) {
     if (!Array.isArray(b.items) || !b.items.every(x => Number.isFinite(x?.price) && (!x.sold || (Number.isFinite(x.sold.price) && okDate(x.sold.date) && typeof x.sold.name === 'string' && okWho(x.sold.from))))) throw 0;
     if (!Array.isArray(b.relations) || !b.relations.every(x => typeof x?.name === 'string' && typeof x.back === 'string' && Object.hasOwn(GROUPS, x.group))) throw 0;
     if (!Array.isArray(b.funds) || !b.funds.every(x => ['bail', 'add', 'job', 'pay', 'fine'].includes(x?.type) && Number.isFinite(x.amount) && (x.type !== 'fine' || (typeof x.who === 'string' && okWho(x.from))) && (x.type === 'job' || okDate(x.date)) && (x.type !== 'pay' || (['people', 'families'].includes(x.to?.in) && typeof x.to.id === 'string' && typeof x.to.name === 'string')))) throw 0;
-    if (!Array.isArray(b.gangs) || !b.gangs.every(g => Array.isArray(g?.memberIds) && (g.stash === undefined || Number.isFinite(g.stash)) && (g.coverIds === undefined || Array.isArray(g.coverIds)) && (g.blown === undefined || (Array.isArray(g.blown) && g.blown.every(x => typeof x?.name === 'string' && okDate(x.date)))))) throw 0;
+    if (!Array.isArray(b.gangs) || !b.gangs.every(g => Array.isArray(g?.memberIds) && (g.ranks === undefined || okRanks(g.ranks)) && (g.memberRanks === undefined || (g.memberRanks && typeof g.memberRanks === 'object' && okRanks(Object.values(g.memberRanks)))) && (g.stash === undefined || Number.isFinite(g.stash)) && (g.coverIds === undefined || Array.isArray(g.coverIds)) && (g.blown === undefined || (Array.isArray(g.blown) && g.blown.every(x => typeof x?.name === 'string' && okDate(x.date)))))) throw 0;
     if (!Array.isArray(b.bonds) || !b.bonds.every(x => typeof x?.a === 'string' && typeof x.b === 'string' && (Object.hasOwn(BASE_BONDS, x.kind) || b.relations.some(r => r.id === x.kind)))) throw 0;
     if (!Array.isArray(b.couples) || !b.couples.every(c => [c?.who, c?.kids].every(l => Array.isArray(l) && l.every(x => typeof x === 'string')) && c.who.length <= 2)) throw 0;
     for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && [x.tagIds, x.workIds, x.vehicleIds, x.ownerIds, x.alsoFamilyIds].every(l => l === undefined || Array.isArray(l)) && (['photos', 'houses', 'couples', 'bonds', 'map'].includes(s) || typeof x.name === 'string'))) throw 0;
@@ -2084,10 +2132,11 @@ const sideBar = () => underOpen ? `<div class="seg" style="margin:0 0 18px">${[[
 function underPage() {
   const gs = all('gangs').sort(byName), secret = all('crimes').filter(c => c.secret && data.people.has(c.personId)).sort((a, b) => b.date.localeCompare(a.date)), run = people().filter(wantedOf), members = new Set(gs.flatMap(g => g.memberIds.filter(x => data.people.has(x))));
   return `${sideBar()}<div class="look-gangs font-bold"><div class="site-top">${SCENES.gangs}<h1>${UNDER}</h1><p class="site-tag">What the police don't know</p></div></div>
-    <div class="tiles"><div><b>${gs.length}</b><small>Gangs</small></div><div><b>${members.size}</b><small>Members</small></div><div><b>${secret.length}</b><small>Secrets</small></div></div>
+    <div class="tiles"><div><b>${gs.length}</b><small>Gangs</small></div><div><b>${members.size}</b><small>Members</small></div><div><b>${secret.length}</b><small>Secret crimes</small></div></div>
     <a class="govcard market" href="#/market">${SCENES.market}<em>${all('items').filter(x => !x.sold).length}</em><span><b>Black market</b><small>Stolen things for sale</small></span></a>
     <h2>Gangs</h2>${gs.length ? listOf(gs.map(g => `<li><a class="row" href="#/gang/${g.id}">${pic(g)}<span><b>${esc(g.name)}</b><small>${esc([count(g.memberIds.length, 'member', 'members'), data.people.has(g.leaderId) && 'led by ' + data.people.get(g.leaderId).name].filter(Boolean).join(', '))}</small></span><b class="gain">${esc(cash(gangCash(g.id)))}</b></a></li>`)) : '<p class="muted">No gangs yet.</p>'}<a class="btn wide" style="margin-top:14px" href="#/new/gang">Add a gang</a>
     ${secret.length ? `<h2>Secret crimes</h2>${listOf(secret.map(gangCrime))}` : ''}
+    ${(xs => xs.length ? `<h2>People's secrets</h2><div class="laws">${listOf(xs.map(p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b>${p.secrets.map(x => `<small>${esc(x.text)}</small>`).join('')}</span></a></li>`))}</div>` : '')(people().filter(p => p.secrets?.length))}
     ${run.length ? `<h2>On the run</h2>${listOf(run.map(p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(lawStatus(p)[0] + ', ' + reward(wantedOf(p)).toLowerCase())}</small></span></a></li>`))}` : ''}`;
 }
 const lockPage = () => { typed = ''; return `<div class="lock" id="lock"><div><svg class="guy" viewBox="0 0 100 100" aria-hidden="true"><g fill="#08040d"><path d="M14 100c0-22 14-32 36-32s36 10 36 32z"/><circle cx="50" cy="48" r="20"/><rect x="14" y="31" width="72" height="8" rx="4"/><path d="M30 33l4-19q1-5 6-5h20q5 0 6 5l4 19z"/></g><g fill="#e9d2ff"><rect x="38" y="45" width="9" height="4" rx="2"/><rect x="53" y="45" width="9" height="4" rx="2"/></g></svg><svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.400 8.500-8 10-4.600-1.500-8-5-8-10v-6zM9 11.500h6v4.500H9zM10 11.500V10a2 2 0 0 1 4 0v1.500"/></svg><h1>Builder City Government</h1><p id="pinmsg" role="status">Enter your 4-digit password</p><div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-act="pin" data-v="${n}">${n}</button>`).join('')}<span></span><button data-act="pin" data-v="0">0</button><button class="del" data-act="pin" data-v="del">Delete</button></div></div></div>`; };
@@ -2136,7 +2185,7 @@ function pressPin(k) {
 /* ---------- just looking, or editing ---------- */
 // Every page is just for looking: anything that adds or changes something is hidden.
 // On a list, Edit shows those buttons. On a person, house and so on, Edit opens one screen with the form and those same buttons.
-const BTNS = ['a[href^="#/new/"]', 'a[href*="found=1"]', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back', 'law-fine', 'fine-person', 'award-give', 'award-person', 'award-off', 'stash-set', 'cover', 'item-sell', 'item-undo'].map(a => `[data-act="${a}"]`), ...['fund', 'law', 'award'].map(a => `[data-act="${a}"]:not([data-id])`)], CHANGES = [...BTNS, '.ed'].map(x => '#main ' + x).join(', ');
+const BTNS = ['a[href^="#/new/"]', 'a[href*="found=1"]', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back', 'law-fine', 'fine-person', 'award-give', 'award-person', 'award-off', 'stash-set', 'cover', 'item-sell', 'item-undo', 'gang-rank', 'gang-ranks', 'rank'].map(a => `[data-act="${a}"]`), ...['fund', 'law', 'award'].map(a => `[data-act="${a}"]:not([data-id])`)], CHANGES = [...BTNS, '.ed'].map(x => '#main ' + x).join(', ');
 const editOn = new Set(), LISTS = ['people', 'families', 'solo', 'properties', 'vehicles', 'police', 'funds', 'laws', 'awards', 'market', 'gangs', 'tree'];
 { const el = document.createElement('style'); el.textContent = `body.view :is(${CHANGES}), body.view :is([data-act="tree-add"], [data-act="tree-cut"], [data-act="fund-undo"]), body:not(.view) .vw { display: none !important; } body.view #main .row:is([data-act="fund"], [data-act="law"], [data-act="award"]) { pointer-events: none; }`; document.head.append(el); }
 function render() {
@@ -2229,7 +2278,19 @@ const acts = {
   async 'relation-gone'({ dataset: { id } }) { try { await commit([{ in: 'relations', del: id }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); } closeDlg(); render(); },
   job({ dataset: { v } }) {
     const n = all('people').filter(p => p.job === v).length;
-    openDlg(`<h2>${esc(v)}</h2><p>${count(n, 'person has', 'people have')} this job.</p><input class="search" id="jobname" data-v="${esc(v)}" value="${esc(v)}" aria-label="Job name" maxlength="200" autocomplete="off"><button class="btn main wide" data-act="job-save">Save</button><button class="btn bad wide" data-act="job-none">Take this job away from ${n === 1 ? 'them' : 'everyone'}</button>`);
+    openDlg(`<h2>${esc(v)}</h2><p>${count(n, 'person has', 'people have')} this job.</p><input class="search" id="jobname" data-v="${esc(v)}" value="${esc(v)}" aria-label="Job name" maxlength="200" autocomplete="off">${field('Ranks, lowest first', `<textarea id="jobranks" style="min-height:150px">${esc(ladderOf(v).join('\n'))}</textarea>`, 'jobranks')}<p class="muted" style="font-size:14px;margin:-6px 0 0">Put one rank on each line.</p><p class="err" id="joberr" role="alert"></p><button class="btn main wide" data-act="job-save">Save</button><button class="btn bad wide" data-act="job-none">Take this job away from ${n === 1 ? 'them' : 'everyone'}</button>`);
+  },
+  rank: ({ dataset: { p } }) => rankBox(p),
+  'rank-set'({ dataset: { p, g, i } }) { return setRank(p, g, Number(i)); },
+  'past-off'({ dataset: { p, i } }) { const x = data.people.get(p); return saveStaff('people', x, { pastJobs: x.pastJobs.filter((_, n) => n !== Number(i)) }); },
+  'gang-rank'({ dataset: { id } }) { const g = data.gangs.get(id); pickPerson('Who are you promoting?', { ok: p => g.memberIds.includes(p.id) && p.id !== g.leaderId, hint: p => gangRank(g, p.id), done: p => rankBox(p, id) }, '<p class="muted">The leader is already at the top.</p>'); },
+  'gang-ranks'({ dataset: { id } }) { openDlg(`<h2>Rank names</h2>${field('Lowest first, one on each line', `<textarea id="granks" style="min-height:160px">${esc(gangLadder(data.gangs.get(id)).join('\n'))}</textarea>`, 'granks')}<p class="muted" style="font-size:14px;margin:-6px 0 0">The leader is always above these.</p><p class="err" id="grerr" role="alert"></p><button class="btn main wide" data-act="gang-ranks-save" data-id="${id}">Save</button>`); },
+  'gang-ranks-save'({ dataset: { id } }) {
+    const g = data.gangs.get(id), was = gangLadder(g), typed = $('#granks').value.split('\n').map(x => x.trim()).filter(Boolean), bad = m => { $('#grerr').textContent = m; };
+    if (typed.some((x, i) => typed.findIndex(y => same(x, y)) !== i)) return bad('Two ranks have the same name.'); if (typed.length > 15) return bad('That is a lot of ranks! 15 is the most.');
+    const next = typed.length ? typed : GANG_RANKS, memberRanks = {};
+    for (const [k, r] of Object.entries(g.memberRanks || {})) { const i = was.findIndex(x => same(x, r)); if (next.some(x => same(x, r))) memberRanks[k] = r; else if (i >= 0 && was.length === next.length) memberRanks[k] = next[i]; }
+    return saveStaff('gangs', g, { ranks: typed, memberRanks });
   },
   'job-save'() { const i = $('#jobname'), to = i.value.trim(); if (to) return changeJob(i.dataset.v, to); },
   'job-none': () => changeJob($('#jobname').dataset.v, ''),
