@@ -394,12 +394,12 @@ const FILTERS = { all: ['Everyone', () => true], nohome: ['No home', p => p.home
 
 function peopleResults() {
   const found = people().filter(p => FILTERS[ui.filter][1](p) && (!data.tags.has(ui.tag) || p.tagIds?.includes(ui.tag)) && matches(searchText(p), ui.q.trim()));
-  if (!data.people.size) return empty('Nobody lives here yet. Tap Add person to start.');
+  if (!data.people.size) return empty('Nobody lives here yet. Tap Edit, then Add person to start.');
   return `<p class="muted">${count(found.length, 'person', 'people')}</p>` + (found.length ? listOf(found.map(personRow)) : empty('No one matches that.'));
 }
 function familyResults() {
   const fs = all('families').sort(byName).filter(f => matches(famName(f).toLowerCase(), ui.fq.trim()));
-  if (!data.families.size) return empty('No families yet. Tap Add family to start.');
+  if (!data.families.size) return empty('No families yet. Tap Edit, then Add family to start.');
   const size = new Map(); for (const p of data.people.values()) size.set(p.familyId, (size.get(p.familyId) || 0) + 1);
   return fs.length ? listOf(fs.map(f => `<li><a class="row" href="#/family/${f.id}">${pic(f)}<span><b>${esc(famLabel(f))}</b><small>${count(size.get(f.id) || 0, 'person', 'people')}</small></span></a></li>`)) : empty('No families match that.');
 }
@@ -426,7 +426,7 @@ function propertyResults() {
   const streets = all('streets').sort(byName).filter(s => everything || by.has(s.id)).map(s => `<h2>${esc(s.name)}</h2>` + (by.has(s.id) ? listOf(by.get(s.id).map(row)) : '<p class="muted">Nothing on this street yet.</p>')).join('') + (by.has('') ? '<h2>No street yet</h2>' + listOf(by.get('').map(row)) : '');
   const elsewhere = q || !['all', 'residential'].includes(ui.use) ? [] : ['vehicle', 'work', 'nohome'].map(k => [k, people().filter(FILTERS[k][1]).length]).filter(x => x[1]);
   return (found.length ? `<p class="muted" style="margin:0">${count(found.length, 'property', 'properties')}</p>` : '') +
-    (streets || empty(q ? 'No properties match that.' : ui.use === 'all' ? 'No properties yet. Tap Add property to start.' : `No ${ui.use} properties yet. Tap Add property to start.`)) +
+    (streets || empty(q ? 'No properties match that.' : ui.use === 'all' ? 'No properties yet. Tap Edit, then Add property to start.' : `No ${ui.use} properties yet. Tap Edit, then Add property to start.`)) +
     (elsewhere.length ? '<h2>Living somewhere else</h2>' + listOf(elsewhere.map(([k, c]) => `<li><a class="row" href="#/people" data-act="jump" data-v="${k}"><span class="plate none">${c}</span><span><b>${FILTERS[k][0]}</b></span></a></li>`)) : '') +
     (q ? '' : '<p style="margin-top:20px"><a class="btn" href="#/streets">Edit streets</a></p>');
 }
@@ -462,10 +462,10 @@ const pages = {
     const bosses = ownersOf(w), staff = people().filter(p => p.workIds?.includes(id) && !bosses.includes(p)), live = people().filter(p => p.homeType === 'work' && p.homeId === id), pupils = people().filter(p => p.schoolId === id), cars = carsAt(id);
     const btn = (role, label) => `<button class="btn wide" style="margin-top:14px" data-act="staff-add" data-id="${id}" data-role="${role}">${label}</button>`, n = x => x ? ` (${x})` : '';
     const inside = `
-      <h2>${w.manyOwners || bosses.length > 1 ? 'Owners' + n(bosses.length) : 'Owner'}</h2>${bosses.length ? faces(bosses) : ''}${btn('owner', w.manyOwners ? (bosses.length ? 'Add or take off owners' : 'Add an owner') : bosses.length ? 'Change owner' : 'Pick an owner')}
-      <h2>Employees${n(staff.length)}</h2>${staff.length ? faces(staff) : ''}${btn('employee', 'Add an employee')}
-      <h2>Company vehicles${n(cars.length)}</h2>${cars.length ? listOf(cars.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}</b></span>${lic(v)}</a></li>`)) : ''}<button class="btn wide" style="margin-top:14px" data-act="car-add" data-id="${id}">Add a company vehicle</button>
-      ${w.school ? `<h2>Students${n(pupils.length)}</h2>${pupils.length ? faces(pupils) : ''}${btn('student', 'Add a student')}` : ''}
+      ${bosses.length || staff.length || cars.length || pupils.length || live.length ? '' : '<p class="muted vw" style="margin-top:18px">Nobody works here yet. Tap Edit to add people.</p>'}<h2${bosses.length ? '' : ' class="ed"'}>${w.manyOwners || bosses.length > 1 ? 'Owners' + n(bosses.length) : 'Owner'}</h2>${bosses.length ? faces(bosses) : ''}${btn('owner', w.manyOwners ? (bosses.length ? 'Add or take off owners' : 'Add an owner') : bosses.length ? 'Change owner' : 'Pick an owner')}
+      <h2${staff.length ? '' : ' class="ed"'}>Employees${n(staff.length)}</h2>${staff.length ? faces(staff) : ''}${btn('employee', 'Add an employee')}
+      <h2${cars.length ? '' : ' class="ed"'}>Company vehicles${n(cars.length)}</h2>${cars.length ? listOf(cars.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}</b></span>${lic(v)}</a></li>`)) : ''}<button class="btn wide" style="margin-top:14px" data-act="car-add" data-id="${id}">Add a company vehicle</button>
+      ${w.school ? `<h2${pupils.length ? '' : ' class="ed"'}>Students${n(pupils.length)}</h2>${pupils.length ? faces(pupils) : ''}${btn('student', 'Add a student')}` : ''}
       ${live.length ? `<h2>Who lives here</h2>${faces(live)}` : ''}`, notes = w.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(w.notes)}</p>` : '';
     if (!siteOf(w)) return siteHead(w) + inside + notes;
     const tabs = { info: ['Welcome', siteHead(w) + notes], behind: ['Behind the scenes', inside] }, t = part || profTab.get(id) || 'info';
@@ -477,7 +477,7 @@ const pages = {
     return pageTop('Vehicles', '#/new/vehicle', 'Add vehicle') + (vs.length ? listOf(vs.map(v => {
       const d = people().filter(p => p.vehicleIds?.includes(v.id)).map(p => p.name), f = data.families.get(v.ownerId);
       return `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}</b>${data.workplaces.has(v.workId) ? `<small>${esc('Company vehicle, ' + data.workplaces.get(v.workId).name)}</small>` : ''}<small>${esc(d.length ? 'Owned by ' + d.join(', ') : f ? 'Owned by the ' + famName(f) : data.workplaces.has(v.workId) ? '' : 'No owner')}</small></span>${lic(v)}</a></li>`;
-    })) : empty('No vehicles yet. Tap Add vehicle to start.'));
+    })) : empty('No vehicles yet. Tap Edit, then Add vehicle to start.'));
   },
   streets: () => pageTop('Streets') + '<p class="muted">Tap a street to rename or delete it. The number is how many properties are on it.</p>' + (data.streets.size ? listOf(all('streets').sort(byName).map(s => `<li><a class="row" href="#/edit/street/${s.id}"><span class="plate none">${onStreet(s.id).length}</span><span><b>${esc(s.name)}</b></span></a></li>`)) : empty('No streets yet.')) + `<a class="btn main wide" href="#/new/street">Add street</a>`,
   jobs() {
@@ -586,9 +586,9 @@ const pages = {
       ${out.length ? `<h2>Grown up and moved out</h2><div class="faces">${out.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(famOf(p) ? famLabel(famOf(p)) : p.job)}</small></a>`).join('')}</div>` : ''}
       ${f.wealth != null ? `<h2>Family wealth</h2><p class="wealth">${esc(money(f.wealth))}</p>` : ''}
       ${rent.length ? `<h2>Rent</h2><dl>${rent.join('')}</dl>` : ''}
-      <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">${homes.length > 1 ? 'Homes' : 'Home'}</h2><a class="textbtn" href="#/new/house?family=${id}">Add house</a></div>${homes.length ? listOf(homes) : ''}
-      <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">Pets</h2><a class="textbtn" href="#/new/pet?family=${id}">Add pet</a></div>${(pets => pets.length ? `<div class="faces">${pets.map(x => `<a class="face" href="#/pet/${x.id}">${pic(x)}<b>${esc(x.name)}</b><small>${esc(x.kind)}</small></a>`).join('')}</div>` : '')(all('pets').filter(x => x.familyId === id).sort(byName))}
-      <div class="head" style="margin:26px 0 8px"><h2 style="margin:0">Vehicles</h2><a class="textbtn" href="#/new/vehicle?family=${id}">Add vehicle</a></div>${vs.length ? listOf(vs.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}${star(v, pr.vehicle?.x)}</b><small>${esc(drives(v).length ? 'Owned by ' + first(drives(v)) : v.ownerId === id ? 'Owned by the family' : 'Someone lives in it')}</small></span>${lic(v)}</a></li>`)) : ''}
+      <div class="head${homes.length ? '' : ' ed'}" style="margin:26px 0 8px"><h2 style="margin:0">${homes.length > 1 ? 'Homes' : 'Home'}</h2><a class="textbtn" href="#/new/house?family=${id}">Add house</a></div>${homes.length ? listOf(homes) : ''}
+      <div class="head${all('pets').some(x => x.familyId === id) ? '' : ' ed'}" style="margin:26px 0 8px"><h2 style="margin:0">Pets</h2><a class="textbtn" href="#/new/pet?family=${id}">Add pet</a></div>${(pets => pets.length ? `<div class="faces">${pets.map(x => `<a class="face" href="#/pet/${x.id}">${pic(x)}<b>${esc(x.name)}</b><small>${esc(x.kind)}</small></a>`).join('')}</div>` : '')(all('pets').filter(x => x.familyId === id).sort(byName))}
+      <div class="head${vs.length ? '' : ' ed'}" style="margin:26px 0 8px"><h2 style="margin:0">Vehicles</h2><a class="textbtn" href="#/new/vehicle?family=${id}">Add vehicle</a></div>${vs.length ? listOf(vs.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}${star(v, pr.vehicle?.x)}</b><small>${esc(drives(v).length ? 'Owned by ' + first(drives(v)) : v.ownerId === id ? 'Owned by the family' : 'Someone lives in it')}</small></span>${lic(v)}</a></li>`)) : ''}
       ${f.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(f.notes)}</p>` : ''}`;
   },
   tree(id) {
@@ -828,7 +828,7 @@ function fundsPage() {
   const gain = x => (x.type === 'pay' ? -x.amount : x.amount), who = x => x.type === 'pay' ? 'Paid to ' + x.to.name + ', ' + dateText(x.date) : dateText(x.date);
   return `<div class="look-funds font-bold" style="--sacc:#0a6847;--son:#ffffff"><div class="site-top">${SCENES.funds}<h1>City funds</h1><p class="cash">${esc(cash(cityCash()))}</p><p class="site-tag">ready to spend</p></div>
     <button class="btn wide" style="margin:0" data-act="fund-set">Change how much the city has</button>
-    <h2>Jobs the city pays for</h2><p class="muted">When someone does a job, tap Pay. The money goes to their family.</p>${jobs.length ? `<div class="funds">${listOf(jobs.map(x => `<li class="rel"><button class="row" data-act="fund" data-id="${x.id}"><span></span><span><b>${esc(x.name)}</b><small>${esc(money(x.amount))} each time</small></span></button><button class="textbtn" data-act="fund-pay" data-id="${x.id}" aria-label="Pay someone for: ${esc(x.name)}">Pay</button></li>`))}</div>` : ''}<button class="btn wide" style="margin-top:14px" data-act="fund">Add a job</button>
+    <h2>Jobs the city pays for</h2><p class="muted">When someone does a job, tap Edit, then Pay. The money goes to their family.</p>${jobs.length ? `<div class="funds">${listOf(jobs.map(x => `<li class="rel"><button class="row" data-act="fund" data-id="${x.id}"><span></span><span><b>${esc(x.name)}</b><small>${esc(money(x.amount))} each time</small></span></button><button class="textbtn" data-act="fund-pay" data-id="${x.id}" aria-label="Pay someone for: ${esc(x.name)}">Pay</button></li>`))}</div>` : ''}<button class="btn wide" style="margin-top:14px" data-act="fund">Add a job</button>
     ${past.length ? `<h2>Money in and out</h2>${listOf(past.map(x => `<li><button class="row" data-act="fund-past" data-id="${x.id}"><span></span><span><b>${esc(x.name + (x.times > 1 ? ' x ' + x.times : ''))}</b><small>${esc(who(x))}</small></span><b class="gain">${esc((gain(x) > 0 ? '+' : '') + cash(gain(x)))}</b></button></li>`))}` : ''}</div>`;
 }
 // The city pays this person's family. Gives back what went wrong, or nothing if it worked.
@@ -1567,7 +1567,7 @@ const forms = {
       <div data-when="when=span" style="display:grid;gap:18px">${text('cstart', 'When it started', r.when === 'span' ? r.date : '', 'type="date"')}${text('cend', 'When it ended', r.endDate || '', 'type="date"')}</div>
       <div data-when="when=now">${text('cnow', 'When it started (can be blank)', r.when === 'now' && !r.noStart ? r.date : '', 'type="date"')}</div>` : text('date', 'Date', r.date, 'type="date"')) +
     `<div data-when="secret!=on" style="display:grid;gap:18px">${r.escaped || r.out || r.catches?.length ? '' : `<div><label class="check"><input type="checkbox" id="loose" name="loose" ${r.loose ? 'checked' : ''}><span>Still on the loose</span></label><p class="muted" style="margin:0">The police know they did it, but they haven't been arrested yet.</p></div>`}<fieldset><legend>Jail sentence</legend><div class="pair">${text('months', 'Months', r.months || '', 'inputmode="numeric" placeholder="0"')}${text('days', 'Extra days', r.days || '', 'inputmode="numeric" placeholder="0"')}</div><p class="muted" style="margin:0">Leave both blank if they don't go to jail.</p></fieldset>` +
-    `<p class="note" style="margin:0" data-when="loose=on">Their jail time starts when you tap They got arrested.</p><div data-when="loose!=on">${text('release', 'Release date', r.release || '', 'type="date"')}<p class="muted" style="margin:6px 0 0">The app works this out from the months. You can change it.</p></div>` + text('bail', 'Bail', r.bail ?? '', 'inputmode="decimal" placeholder="Like 5000"') + '<p class="muted" style="margin:-12px 0 0">What they can pay to get out of jail. Leave it blank for no bail.</p></div>' + notesBox(r.notes),
+    `<p class="note" style="margin:0" data-when="loose=on">Their jail time starts when they get arrested. To do that, open this crime and tap Edit.</p><div data-when="loose!=on">${text('release', 'Release date', r.release || '', 'type="date"')}<p class="muted" style="margin:6px 0 0">The app works this out from the months. You can change it.</p></div>` + text('bail', 'Bail', r.bail ?? '', 'inputmode="decimal" placeholder="Like 5000"') + '<p class="muted" style="margin:-12px 0 0">What they can pay to get out of jail. Leave it blank for no bail.</p></div>' + notesBox(r.notes),
   gang: r => photoPick(r) + text('name', 'Gang name', r.name, 'autocapitalize="words" placeholder="Like The Brick Bandits"') + text('hideout', 'Hideout (can be blank)', r.hideout, 'placeholder="Like The old warehouse"') + notesBox(r.notes),
   food: r => text('name', 'Food', r.name, 'autocapitalize="sentences" placeholder="Like Pizza"'),
   street: r => text('name', 'Street name', r.name, 'autocapitalize="words"')
@@ -1956,20 +1956,29 @@ function pressPin(k) {
   }
   else setTimeout(() => { typed = ''; box.classList.add('no'); if ($('#pinmsg')) $('#pinmsg').textContent = 'ACCESS DENIED. Try again.'; show(); }, 200);
 }
+/* ---------- just looking, or editing ---------- */
+// Every page starts as just looking: anything that adds or changes something is hidden until Edit is tapped.
+const CHANGES = ['a[href^="#/new/"]', 'a[href*="found=1"]', '.ed', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'bonds-edit', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back'].map(a => `[data-act="${a}"]`), '[data-act="fund"]:not([data-id])'].map(x => '#main ' + x).join(', ');
+const editOn = new Set(), LISTS = ['people', 'families', 'solo', 'properties', 'vehicles', 'police', 'funds', 'gangs', 'tree'];
+{ const el = document.createElement('style'); el.textContent = `body.view :is(${CHANGES}), body.view :is([data-act="tree-add"], [data-act="tree-cut"], [data-act="fund-undo"]), body:not(.view) .vw { display: none !important; } body.view #main .row[data-act="fund"] { pointer-events: none; }`; document.head.append(el); }
 function render() {
   const hash = location.hash || '#/people', [path, qs] = hash.slice(2).split('?'), [a, b, c] = path.split('/');
   if (trail.at(-2) === hash) trail.pop(); else if (trail.at(-1) !== hash) trail.push(hash);
   form = null;
   const isForm = a === 'new' || a === 'edit', isTab = ['people', 'families', 'properties', 'vehicles', 'gov', 'gangs', 'more'].includes(a);
-  if (isTab) profTab.clear();
+  if (isTab) { profTab.clear(); for (const h of editOn) if (h !== hash) editOn.delete(h); }
   const locked = !isForm && PARENT[a] === 'gov' && (!unlocked || (!underOpen && needsUnder(a, b)));
   if (!locked && ['gangs', 'gang'].includes(a)) side = 'under'; else if (['police', 'funds'].includes(a)) side = 'city';
   $('#nav').hidden = isForm; document.body.classList.toggle('locked', locked);
   document.querySelectorAll('#nav a').forEach(l => l.getAttribute('href') === '#/' + PARENT[a] ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'));
-  $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' : isTab ? '<span class="brand">Builder City</span>' + (!locked && ['gov', 'gangs'].includes(a) ? '<button class="textbtn" data-act="lock-up">Lock</button>' : '')
-    : '<button class="textbtn" data-act="back">Back</button>' + (!locked && data[PLURAL[a]]?.has(b) ? `<a class="textbtn" href="#/edit/${a}/${b}">Edit</a>` : '');
+  const record = !locked && !isForm && data[PLURAL[a]]?.has(b) && Object.hasOwn(pages, a), canEdit = record || (!locked && (LISTS.includes(a) || (a === 'gov' && side === 'under'))), editing = canEdit && editOn.has(hash);
+  document.body.classList.toggle('view', canEdit && !editing);
+  const editBtn = canEdit ? `<button class="textbtn" data-act="edit-on"${record ? ` data-form="#/edit/${a}/${b}"` : ''}>${editing ? 'Done' : 'Edit'}</button>` : '';
+  $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' : isTab ? '<span class="brand">Builder City</span>' + (!locked && ['gov', 'gangs'].includes(a) ? `<span style="display:flex;gap:18px"><button class="textbtn" data-act="lock-up">Lock</button>${editBtn}</span>` : editBtn)
+    : '<button class="textbtn" data-act="back">Back</button>' + editBtn;
   if (isForm) openForm(b, a === 'edit' ? c : null, new URLSearchParams(qs));
   else $('#main').innerHTML = locked ? lockPage() : Object.hasOwn(pages, a) ? pages[a](b) : missing();
+  if (record && editing) $('#main').insertAdjacentHTML('afterbegin', `<a class="btn main wide" id="details" style="margin:0 0 18px" href="#/edit/${a}/${b}">Change the details</a>`);
   document.body.classList.toggle('under', !locked && (a === 'gov' ? side === 'under' : needsUnder(a, b) || form?.kind === 'gang' || (form?.kind === 'crime' && !form.found && (form.isNew ? !!form.rec.gangId : !!form.rec.secret))));
   const moved = now !== hash; now = hash;
   if (moved) closeDlg();
@@ -2053,6 +2062,7 @@ const acts = {
   },
   prof(el) { profTab.set(el.dataset.id, el.dataset.v); document.querySelectorAll('.seg .chip').forEach(c => c.setAttribute('aria-pressed', c === el)); const { id, v } = el.dataset; $('#prof').innerHTML = data.people.has(id) ? PROFILE[v][1](id) : pages.workplace(id, v); fillPhotos(now); },
   law(el) { ui.law = el.dataset.v; document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el)); $('#results').innerHTML = policeResults(); },
+  'edit-on'(el) { const f = el.dataset.form; if (!editOn.delete(now)) { if (f && !$('#main').querySelector(CHANGES)) { location.hash = f; return; } editOn.add(now); } render(); },
   side(el) { side = el.dataset.v; scrolls['#/gov'] = 0; if (location.hash === '#/gov') { render(); scrollTo(0, 0); } else location.hash = '#/gov'; },
   'lock-up'() { unlocked = underOpen = false; side = 'city'; if (location.hash === '#/gov') { render(); scrollTo(0, 0); } else location.hash = '#/gov'; },
   pin: el => pressPin(el.dataset.v),
@@ -2085,7 +2095,7 @@ const acts = {
   },
   'fund-past'({ dataset: { id } }) {
     const x = data.funds.get(id);
-    openDlg(`<h2>${esc(x.name)}</h2><p>${x.type === 'pay' ? `The city paid ${esc(money(x.amount))} to ${esc(x.to.name)} on ${esc(dateText(x.date))}.` : esc(cash(x.amount) + ' on ' + dateText(x.date) + '.')}</p>${x.type === 'pay' ? `<p class="err" id="funderr" role="alert"></p><button class="btn wide" data-act="fund-undo" data-id="${id}">Undo it and give the money back</button>` : x.type === 'bail' ? '<p class="muted">To undo this, open the crime and tap Put them back in jail.</p>' : ''}`);
+    openDlg(`<h2>${esc(x.name)}</h2><p>${x.type === 'pay' ? `The city paid ${esc(money(x.amount))} to ${esc(x.to.name)} on ${esc(dateText(x.date))}.` : esc(cash(x.amount) + ' on ' + dateText(x.date) + '.')}</p>${x.type === 'pay' ? `<p class="err" id="funderr" role="alert"></p><button class="btn wide" data-act="fund-undo" data-id="${id}">Undo it and give the money back</button>` : x.type === 'bail' ? '<p class="muted">To undo this, open the crime, tap Edit, then Put them back in jail.</p>' : ''}`);
   },
   async 'fund-undo'({ dataset: { id } }) {
     const x = data.funds.get(id), w = data[x.to.in].get(x.to.id);
