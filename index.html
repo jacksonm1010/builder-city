@@ -2316,7 +2316,7 @@ const SEES = {
   finish: j => { const p = data.people.get(j.id); return !!p && (!p.todo || missingOf(p).length < j.n); }
 };
 const jobSeen = (j, x) => Object.hasOwn(SEES, j.k) && SEES[j.k](j, x);
-const EVERYDAY = [{ k: 'family', t: 'Add a family' }, { k: 'add', t: 'Add a person' }, { k: 'build', t: 'Add a building' }, { k: 'fix', t: 'Fix up the city' }];
+const EVERYDAY = [{ k: 'family', t: 'Add a family' }, { k: 'add', t: 'Add a person' }, { k: 'build', t: 'Add a building' }, { k: 'fix', t: 'Clean up the city' }];
 // Check-offs: [kind of job, what it says, what a person is missing (the app can tell when nobody is), words for the ones left].
 // The first three only you can know, so you tap them. The others tick by themselves, or you can tap them if the rest are fine as they are.
 const ENDS = [['add', 'Every person is in the app'], ['family', 'Every family is in the app'], ['build', 'Every building is in the app'],
@@ -2389,9 +2389,10 @@ function inspectorCard() {
   if (visitor()) return ''; const x = inspector(), n = streakNow(x), ok = doneToday(x), did = didOf(x);
   return `<a class="daybtn insp ${ok ? 'ok' : ''}" href="#/inspector">${HAT}<span><b>${!ok ? (n ? 'Do 1 job to keep your streak' : 'Do 1 job to start a streak') : did === x.list.length ? 'You did them all!' : 'Your streak is safe today!'}</b><small>City inspector${n ? ', ' + count(n, 'day', 'days') + ' in a row' : ''}${did ? `, ${did} of ${x.list.length} done` : ''}</small></span></a>`;
 }
-function inspectorRow(j, i) {
+function inspectorRow(job, i) {
+  const j = { ...job, t: EVERYDAY.find(e => e.k === job.k)?.t || job.t };
   const go = { family: ['#/new/family', 'Add'], add: ['#/fast', 'Add'] }[j.k] || (j.id ? ['#/edit/person/' + encodeURIComponent(j.id), 'Open'] : null), name = `aria-label="${esc(j.t)}"`;
-  const note = { family: 'A brand new one', add: 'Speed adding is fastest', build: 'A home, a shop, a park...', fix: 'Fix, clean or make something better' }[j.k] || (j.id ? 'In the app' : 'In your real city');
+  const note = { family: 'A brand new one', add: 'Speed adding is fastest', build: 'A home, a shop, a park...', fix: 'Tidy up, dust or fix something' }[j.k] || (j.id ? 'In the app' : 'In your real city');
   const btn = j.done ? (Object.hasOwn(SEES, j.k) ? '' : `<button class="textbtn" data-act="job-oops" data-i="${i}" ${name.replace('="', '="Not done yet: ')}>Oops</button>`)
     : go ? `<a class="btn" href="${go[0]}" ${name}>${go[1]}</a>` : j.k === 'build' ? `<button class="btn" data-act="add-property" ${name}>Add</button>` : `<button class="btn" data-act="job-did" data-i="${i}" ${name.replace('="', '="Did it: ')}>Did it!</button>`;
   return `<li class="${j.done ? 'yes' : ''}"><span class="tick" aria-hidden="true">${j.done ? '✓' : i + 1}</span><span class="what"><b>${esc(j.t)}</b><small>${j.done ? 'Done' : note}</small></span>${btn}</li>`;
