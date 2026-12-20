@@ -44,9 +44,9 @@ header { position: sticky; top: 0; z-index: 5; background: var(--card); border-b
 .at-country { --sign: #7a5312; --link: #74500f; --soft: #f5ecda; } .at-ocean { --sign: #0a5f94; --link: #0a5f94; --soft: #e2f0f9; }
 @media (prefers-color-scheme: dark) { .at-country { --sign: #8a6120; --link: #e9b866; --soft: #2e2616; } .at-ocean { --sign: #146fa8; --link: #74c4f2; --soft: #152834; } }
 .placebar { display: flex; align-items: flex-end; gap: 14px; height: 84px; margin: 0 0 16px; padding: 0 16px; border-radius: 16px; overflow: hidden; color: #fff; } .placebar svg { height: 70px; width: 112px; flex: none; } .placebar b { align-self: center; font-size: 22px; font-weight: 800; overflow-wrap: anywhere; min-width: 0; }
-.country.placebar, .country.placerow, .country.placedot { background: linear-gradient(100deg, #4f6b1d, #7a5312); } .ocean.placebar, .ocean.placerow, .ocean.placedot { background: linear-gradient(100deg, #063f66, #0c6d9b); } .ocean.placebar { background: linear-gradient(#7cc8ee, #7cc8ee) bottom / 100% 12px no-repeat, linear-gradient(100deg, #063f66, #0c6d9b); } .country.placebar { background: linear-gradient(#2f7a3f, #2f7a3f) bottom / 100% 6px no-repeat, linear-gradient(100deg, #4f6b1d, #7a5312); } .city.placerow, .city.placedot { background: linear-gradient(100deg, #0a5a3f, #17885f); }
+.country.placebar, .country.placerow { background: linear-gradient(100deg, #4f6b1d, #7a5312); } .ocean.placebar, .ocean.placerow { background: linear-gradient(100deg, #063f66, #0c6d9b); } .ocean.placebar { background: linear-gradient(#7cc8ee, #7cc8ee) bottom / 100% 12px no-repeat, linear-gradient(100deg, #063f66, #0c6d9b); } .country.placebar { background: linear-gradient(#2f7a3f, #2f7a3f) bottom / 100% 6px no-repeat, linear-gradient(100deg, #4f6b1d, #7a5312); } .city.placerow { background: linear-gradient(100deg, #0a5a3f, #17885f); }
 .placelist { display: grid; gap: 10px; } .placerow { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 10px 16px; border: 0; border-radius: 14px; color: #fff; text-align: left; } .placerow svg { flex: none; width: 70px; height: 44px; } .placerow span { flex: 1; min-width: 0; } .placerow b, .placerow small { display: block; } .placerow b { font-size: 18px; overflow-wrap: anywhere; } .placerow i { font-style: normal; font-size: 22px; font-weight: 700; } .placerow[aria-current=true] { outline: 3px solid var(--ink); outline-offset: 2px; }
-.placedot { flex: none; display: grid; place-items: center; width: 52px; height: 40px; border-radius: 10px; } .placedot svg { width: 42px; } .placenote { display: table; margin: 0 0 12px; padding: 3px 12px; border-radius: 14px; background: var(--soft); color: var(--link); font-size: 14px; font-weight: 600; }
+.placenote { display: table; margin: 0 0 12px; padding: 3px 12px; border-radius: 14px; background: var(--soft); color: var(--link); font-size: 14px; font-weight: 600; }
 .daybtn.pay { margin-top: 14px; background: linear-gradient(100deg, #7a5600, #956c00); text-decoration: none; } .daybtn.pay small { color: #fff3cf; }
 .textbtn { background: none; border: 0; color: var(--link); font-weight: 600; min-height: 44px; padding: 0 4px; text-decoration: none; display: inline-flex; align-items: center; }
 main { max-width: 720px; margin: 0 auto; padding: 20px 16px calc(100px + env(safe-area-inset-bottom)); }
@@ -333,7 +333,7 @@ function ask(title, text, yes, bad) {
 }
 
 /* ---------- saving (everything stays on this device) ---------- */
-const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods', 'bonds', 'pets', 'crimes', 'gangs', 'funds', 'relations', 'laws', 'awards', 'items', 'map', 'jobs', 'inspector', 'places', 'paydays']; // map: not used anymore, kept so phones and backups that have it still open
+const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods', 'bonds', 'pets', 'crimes', 'gangs', 'funds', 'relations', 'laws', 'awards', 'items', 'map', 'jobs', 'inspector', 'places', 'paydays']; // places: not used, kept so phones and backups that have it still open // map: not used anymore, kept so phones and backups that have it still open
 const STORES = [...KINDS, 'photos'];
 const data = Object.fromEntries(KINDS.map(k => [k, new Map()]));
 let idb;
@@ -508,8 +508,9 @@ function notices() {
 /* ---------- places: the city, the country and the ocean ---------- */
 // Streets, homes, shops, vehicles and people each belong to a place. Most work it out from something else: a home from
 // its street, a person from their home. Nothing written down means the main city, so everything from before is there.
-const PLACES = { city: ['Builder City'], country: ['Country'], ocean: ['Ocean'] };
-const placeName = k => data.places.get(k)?.name || PLACES[k][0], okPlace = k => Object.hasOwn(PLACES, k || '') ? k : 'city';
+// The names are set here on purpose. Nobody can change them in the app.
+const PLACES = { city: 'Builder City', country: 'Country', ocean: 'Ocean' };
+const placeName = k => PLACES[k], okPlace = k => Object.hasOwn(PLACES, k || '') ? k : 'city';
 ui.place = okPlace(localStorage.getItem('bc-place')); ui.stats = 'all';
 const placeOfRec = x => okPlace(x?.place);
 const placeOf = {
@@ -520,14 +521,14 @@ const placeOf = {
 // How many of a family live in each place. A family with nobody in it stays where it was made.
 function famPlaces(f) { const n = {}; for (const p of data.people.values()) if (p.familyId === f.id) { const k = placeOf.people(p); n[k] = (n[k] || 0) + 1; } if (!Object.keys(n).length) n[placeOfRec(f)] = 0; return n; }
 const inPlace = (k, x, at = ui.place) => k === 'families' ? at in famPlaces(x) : placeOf[k](x) === at, hereOf = (k, at = ui.place) => all(k).filter(x => inPlace(k, x, at));
-const morePlaces = () => data.places.size > 0 || ui.place !== 'city' || ['streets', 'houses', 'workplaces', 'vehicles', 'people', 'families'].some(k => all(k).some(x => x.place && x.place !== 'city'));
+const morePlaces = () => ui.place !== 'city' || ['streets', 'houses', 'workplaces', 'vehicles', 'people', 'families'].some(k => all(k).some(x => x.place && x.place !== 'city'));
 const placeTag = (k, x) => morePlaces() ? placeName(placeOf[k](x)) : '', awayTag = (k, x) => placeOf[k](x) === ui.place ? '' : ` (${placeName(placeOf[k](x))})`;
 const famSplit = f => { const n = famPlaces(f), ks = Object.keys(PLACES).filter(k => n[k]); return ks.map(k => `${n[k]} in ${placeName(k)}`).join(', '); };
 const nearFirst = k => (a, b) => (placeOf[k](a) !== ui.place) - (placeOf[k](b) !== ui.place);
 const newPlace = (at = ui.place) => at === 'city' ? {} : { place: at };
 const placeCounts = k => `${count(hereOf('people', k).length, 'person', 'people')}, ${count(hereOf('houses', k).length + hereOf('workplaces', k).length, 'property', 'properties')}`;
 function placeMenu() {
-  openDlg(`<h2>Where to?</h2><div class="placelist">${Object.keys(PLACES).map(k => `<button class="placerow ${k}" data-act="place-go" data-v="${k}" aria-current="${k === ui.place}">${PLACE_ART[k]}<span><b>${esc(placeName(k))}</b><small>${placeCounts(k)}</small></span>${k === ui.place ? '<i>✓</i>' : ''}</button>`).join('')}</div>${visitor() ? '' : '<a class="btn wide" style="margin-top:14px" href="#/places">Change the names</a>'}`);
+  openDlg(`<h2>Where to?</h2><div class="placelist">${Object.keys(PLACES).map(k => `<button class="placerow ${k}" data-act="place-go" data-v="${k}" aria-current="${k === ui.place}">${PLACE_ART[k]}<span><b>${esc(placeName(k))}</b><small>${placeCounts(k)}</small></span>${k === ui.place ? '<i>✓</i>' : ''}</button>`).join('')}</div>`);
 }
 const pickPlace = at => field('Where is it?', `<select id="place" name="place">${Object.keys(PLACES).map(k => `<option value="${k}" ${k === at ? 'selected' : ''}>${esc(placeName(k))}</option>`).join('')}</select>`, 'place');
 function placeField(kind, r) {
@@ -551,10 +552,6 @@ const PLACE_ART = {
   ocean: '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M14 22h36l-6 10H20z" fill="#fff"/><path d="M31 21V5l14 13v3zM29 21V9L19 18v3z" fill="#ffd23f"/><path d="M0 31q8-5 16 0t16 0 16 0 16 0v9H0z" fill="#7cc8ee"/><path d="M8 37q3-3 7 0-4 3-7 0zm7 0l4-2v4z" fill="#ff8a3d"/></svg>'
 };
 const placeBar = () => `<div class="placebar ${ui.place}">${PLACE_ART[ui.place]}<b>${esc(placeName(ui.place))}</b></div>`;
-function placesPage() {
-  return pageTop('Places') + `<p class="muted">Tap a place to change its name.</p>${listOf(Object.keys(PLACES).map(k => `<li><button class="row" data-act="place-name" data-k="${k}"><span class="placedot ${k}">${PLACE_ART[k]}</span><span><b>${esc(placeName(k))}</b><small>${placeCounts(k)}</small></span></button></li>`))}
-    <h2>Moving things</h2><p>To move a street, home, shop, vehicle or person, open it, tap Edit, and change where it is. Moving a street moves everything on it.</p>`;
-}
 // The numbers at the top of More, for one place or all of them.
 function statsBox() {
   const at = ui.stats, xs = k => at === 'all' ? all(k) : hereOf(k, at), ws = xs('workplaces'), f = new Set(xs('families').map(x => x.id)), pets = all('pets').filter(x => at === 'all' || f.has(x.familyId));
@@ -798,7 +795,6 @@ const pages = {
   fast: () => fastPage(),
   inspector: () => inspectorPage(),
   sync: () => syncPage(),
-  places: () => placesPage(),
   payday: () => paydayPage(),
   find: () => findPage(),
   birthdays() {
@@ -824,7 +820,7 @@ const pages = {
       `${statsBox()}
       ${['people', 'families', 'houses', 'vehicles', 'streets', 'workplaces'].every(k => !data[k].size) ? `<h2>Just want to try it?</h2><p>This adds some made-up people to play with. You can clear them later.</p><button class="btn" data-act="add-samples">Add pretend citizens</button>` : ''}
       ${samples ? `<h2>Pretend citizens</h2><p>This clears the made-up people and keeps anything you added or changed.</p><button class="btn" data-act="clear-samples">Clear the pretend citizens</button>` : ''}
-      <h2>Customize your city</h2>${listOf([['places', Object.keys(PLACES).length, 'Places', 'Name your city, country and ocean'], ['tags', data.tags.size, 'Tags', 'Hair colour, age and your own'], ['streets', data.streets.size, 'Streets', 'Add, rename or delete streets'], ['jobs', jobList().length, 'Jobs', 'Fix or rename jobs for everyone'], ['foods', data.foods.size, 'Favourite foods', 'What the Random button can pick'], ['relations', Object.values(BONDS).filter(b => !b[3]).length, 'Relationships', 'Friend, rival, boss and your own'], ['phrases', people().filter(p => p.phrase).length, 'Catchphrases', 'What everyone always says'], ['birthdays', people().filter(p => bdayText(p.birthday)).length, 'Birthdays', 'Who has a birthday coming up']].map(([k, n, l, t]) => `<li><a class="row" href="#/${k}"><span class="plate none">${n}</span><span><b>${l}</b><small>${t}</small></span></a></li>`))}
+      <h2>Customize your city</h2>${listOf([['tags', data.tags.size, 'Tags', 'Hair colour, age and your own'], ['streets', data.streets.size, 'Streets', 'Add, rename or delete streets'], ['jobs', jobList().length, 'Jobs', 'Fix or rename jobs for everyone'], ['foods', data.foods.size, 'Favourite foods', 'What the Random button can pick'], ['relations', Object.values(BONDS).filter(b => !b[3]).length, 'Relationships', 'Friend, rival, boss and your own'], ['phrases', people().filter(p => p.phrase).length, 'Catchphrases', 'What everyone always says'], ['birthdays', people().filter(p => bdayText(p.birthday)).length, 'Birthdays', 'Who has a birthday coming up']].map(([k, n, l, t]) => `<li><a class="row" href="#/${k}"><span class="plate none">${n}</span><span><b>${l}</b><small>${t}</small></span></a></li>`))}
       <h2>Sync</h2><p>Share one city with your friends, so nobody has to text files.</p><a class="btn" href="#/sync">${syncOn() ? 'Open Sync' : 'Set up Sync'}</a>
       <h2>Visitor mode</h2><p>Let a friend explore your city without changing anything. It can come with a hunt.</p><button class="btn" data-act="visit-on">Turn on visitor mode</button>
       <h2>Backup</h2><p>${syncOn() ? 'Your city is shared, but a backup is still a good idea.' : 'Your city is only saved on this device.'} A backup is one file with everything in it, photos too. Keep it somewhere safe, like iCloud Drive.</p>
@@ -2834,7 +2830,7 @@ let trail = [], scrolls = {}, now = '';
 function swap(hash) { trail.pop(); if (location.hash === hash) render(); else location.replace(hash); }
 function goBack() { trail.length > 1 ? history.back() : location.replace('#/people'); }
 async function leaveForm() { if (form?.dirty && !await ask('Leave without saving?', 'Your changes on this page will be lost.', 'Leave', true)) return; form = null; goBack(); }
-const PARENT = { people: 'people', sync: 'more', places: 'more', payday: 'properties', inspector: 'people', fast: 'people', day: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', phrases: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
+const PARENT = { people: 'people', sync: 'more', payday: 'properties', inspector: 'people', fast: 'people', day: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', phrases: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
 /* ---------- the Gov lock: just for fun, it locks again each time the app is opened ---------- */
 // 1234 opens City Hall. 1988 opens both sides, and then a switch shows up to flip between them.
 const PIN = '1234', PIN2 = '1988', UNDER = 'The Black Alley';
@@ -2907,7 +2903,7 @@ let guest = null; try { guest = JSON.parse(localStorage.getItem('bc-visitor')); 
 const saveGuest = () => guest ? localStorage.setItem('bc-visitor', JSON.stringify(guest)) : localStorage.removeItem('bc-visitor');
 const visitor = () => { if (guest && !(Date.now() - guest.at < 864e5)) { guest = null; saveGuest(); } return guest; };
 const LOOK = new Set(['close-dlg', 'place-menu', 'place-go', 'tree-tap', 'zoom', 'zoom-all', 'zoom-fam', 'forrent', 'use', 'back', 'filter', 'jump', 'jump-tag', 'prof', 'police-filter', 'told', 'side', 'lock-up', 'pin', 'fund-past', 'visit-off', 'visit-try', 'find-more', 'find-street']);
-const NOGO = ['new', 'edit', 'fast', 'sync', 'places', 'payday', 'inspector', 'streets', 'jobs', 'foods', 'relations', 'tags', 'birthdays', 'phrases', 'phototest', 'day'];
+const NOGO = ['new', 'edit', 'fast', 'sync', 'payday', 'inspector', 'streets', 'jobs', 'foods', 'relations', 'tags', 'birthdays', 'phrases', 'phototest', 'day'];
 function factsOf(p) {
   const f = famOf(p), h = houseOf(p), st = data.streets.get(h?.streetId)?.name, pets = f ? all('pets').filter(x => x.familyId === f.id) : [], cars = carsOf(p), m = Number(String(p.birthday || '').slice(0, 2));
   return [p.job && ['Works as: ' + jobTitle(p), x => jobTitle(x) === jobTitle(p)], p.food && ['Loves ' + p.food, x => x.food === p.food], p.age != null && ['Is ' + p.age + ' years old', x => x.age === p.age], st && ['Lives on ' + st, x => data.streets.get(houseOf(x)?.streetId)?.name === st],
@@ -3297,8 +3293,6 @@ const acts = {
   async 'job-did'(el) { const x = inspector(), i = +el.dataset.i, j = x.list[i], first = !doneToday(x); if (!j || j.done || Object.hasOwn(SEES, j.k)) return; await jobsDone(x, [i]); bumpChanges(); toast(cheer(badge, first)); render(); },
   'place-menu': () => placeMenu(),
   'place-go'({ dataset: { v } }) { const was = ui.place; ui.place = okPlace(v); localStorage.setItem('bc-place', ui.place); closeDlg(); if (was === ui.place) return; editOn.clear(); ui.filter = 'all'; ui.q = ui.tag = ui.fq = ui.hq = ''; for (const k of Object.keys(scrolls)) delete scrolls[k]; render(); scrollTo(0, 0); },
-  'place-name'({ dataset: { k } }) { openDlg(`<h2>Name this place</h2>${text('pname', 'Name', placeName(k), 'autocapitalize="words"')}<p class="muted" style="margin-top:8px">Leave it blank to go back to ${esc(PLACES[k][0])}.</p><button class="btn main wide" data-act="place-save" data-k="${k}">Save</button>`); },
-  'place-save'({ dataset: { k } }) { return saveStaff('places', { id: k }, { name: $('#pname').value.trim().slice(0, 24) || PLACES[k][0] }); },
   stats({ dataset: { v } }) { ui.stats = v; render(); },
   'payday-go': () => runPayday(),
   'payday-undo': () => undoPayday(),
