@@ -62,6 +62,7 @@ nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-wi
 .search { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 8px 14px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .chip { min-height: 38px; padding: 4px 14px; border-radius: 19px; border: 1px solid var(--line); background: var(--card); font-size: 15px; }
+.quick { margin: 0 0 22px; } .quick .chip { display: inline-flex; align-items: center; min-height: 44px; border-radius: 22px; border-color: var(--link); color: var(--link); font-weight: 600; text-decoration: none; }
 .chip.go { background: var(--sign); border-color: var(--sign); color: var(--sign-ink); font-weight: 600; min-height: 44px; border-radius: 22px; }
 .chip[aria-pressed=true] { background: var(--soft); border-color: var(--link); color: var(--link); font-weight: 600; }
 
@@ -1572,6 +1573,13 @@ const forms = {
   food: r => text('name', 'Food', r.name, 'autocapitalize="sentences" placeholder="Like Pizza"'),
   street: r => text('name', 'Street name', r.name, 'autocapitalize="words"')
 };
+function quickBtns(kind, id) {
+  if (!Object.hasOwn(pages, kind)) return '';
+  const t = document.createElement('template'); t.innerHTML = kind === 'person' ? bondsBox(id) + govTab(id) : kind === 'workplace' ? pages.workplace(id, siteOf(data.workplaces.get(id)) ? 'behind' : undefined) : pages[kind](id);
+  const xs = [...t.content.querySelectorAll(BTNS.join(', '))];
+  for (const x of xs) { if (x.dataset.act === 'prime') x.textContent = x.getAttribute('aria-label'); x.className = 'chip'; x.removeAttribute('style'); x.dataset.quick = ''; if (x.tagName === 'BUTTON') x.type = 'button'; }
+  return xs.length ? `<div class="chips quick">${xs.map(x => x.outerHTML).join('')}</div>` : '';
+}
 function openForm(kind, id, query) {
   const old = id && data[PLURAL[kind]]?.get(id);
   if (!forms[kind] || (id && !old)) { $('#main').innerHTML = missing(); return; }
@@ -1593,8 +1601,8 @@ function openForm(kind, id, query) {
   if (!old && kind === 'workplace') rec.use = query.get('use') || 'commercial';
   if (!old && kind === 'tag') rec.groupId = query.get('group');
   form = { kind, rec, found, isNew: !old, photo: undefined, dirty: false, cars: [] };
-  $('#main').innerHTML = `<h1 style="margin-bottom:18px">${old ? 'Edit' : 'Add'} ${LABEL[kind] || kind}</h1><form id="form" novalidate>${forms[kind](rec)}
-    <div><p class="err" id="err" role="alert"></p><button class="btn main wide" value="save">Save</button>
+  $('#main').innerHTML = `<h1 style="margin-bottom:18px">${old ? 'Edit' : 'Add'} ${LABEL[kind] || kind}</h1>${old && !found ? quickBtns(kind, id) : ''}<form id="form" novalidate>${forms[kind](rec)}
+    <div><p class="err" id="err" role="alert"></p><button class="btn main wide" value="save">${old ? 'Done' : 'Save'}</button>
     ${!old && kind === 'person' ? '<button class="btn wide" value="again">Save and add another</button>' : ''}
     ${old ? `<button type="button" class="btn bad wide" data-act="delete">Delete ${LABEL[kind] || kind}</button>` : ''}</div></form>`;
   showHide();
@@ -1615,7 +1623,7 @@ function build(kind, rec, v) {
   // A second family with the same name is fine, but only after asking.
   const twinFam = name => {
     const old = all('families').find(x => x.id !== rec.id && same(x.name, name));
-    if (old && form.sameOk !== name.toLowerCase()) { form.sameOk = name.toLowerCase(); throw new Oops(`You already have a ${famName(old)}. ${kind === 'person' ? 'To put them in that one, pick it from the Main family list. ' : ''}To make a second one with the same name, tap Save again.`); }
+    if (old && form.sameOk !== name.toLowerCase()) { form.sameOk = name.toLowerCase(); throw new Oops(`You already have a ${famName(old)}. ${kind === 'person' ? 'To put them in that one, pick it from the Main family list. ' : ''}To make a second one with the same name, save again.`); }
   };
   const street = () => v('streetId') === 'new' ? named('streets', need(v('newStreet'), 'Type the new street name.')) : need(v('streetId'), 'Pick a street first.');
   const twin = (st, num) => num && all('houses').find(h => h.id !== rec.id && h.streetId === st && same(h.number || '', num));
@@ -1737,6 +1745,7 @@ async function save(again) {
     await commit(ops);
     bumpChanges(); form = null;
     toast((rec.name || houseName(rec)) + ' saved');
+    if (again === 'stay') { render(); return true; }
     if (again) {
       const q = new URLSearchParams();
       if (rec.familyId) q.set('family', rec.familyId);
@@ -1957,8 +1966,9 @@ function pressPin(k) {
   else setTimeout(() => { typed = ''; box.classList.add('no'); if ($('#pinmsg')) $('#pinmsg').textContent = 'ACCESS DENIED. Try again.'; show(); }, 200);
 }
 /* ---------- just looking, or editing ---------- */
-// Every page starts as just looking: anything that adds or changes something is hidden until Edit is tapped.
-const CHANGES = ['a[href^="#/new/"]', 'a[href*="found=1"]', '.ed', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'bonds-edit', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back'].map(a => `[data-act="${a}"]`), '[data-act="fund"]:not([data-id])'].map(x => '#main ' + x).join(', ');
+// Every page is just for looking: anything that adds or changes something is hidden.
+// On a list, Edit shows those buttons. On a person, house and so on, Edit opens one screen with the form and those same buttons.
+const BTNS = ['a[href^="#/new/"]', 'a[href*="found=1"]', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'bonds-edit', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back'].map(a => `[data-act="${a}"]`), '[data-act="fund"]:not([data-id])'], CHANGES = [...BTNS, '.ed'].map(x => '#main ' + x).join(', ');
 const editOn = new Set(), LISTS = ['people', 'families', 'solo', 'properties', 'vehicles', 'police', 'funds', 'gangs', 'tree'];
 { const el = document.createElement('style'); el.textContent = `body.view :is(${CHANGES}), body.view :is([data-act="tree-add"], [data-act="tree-cut"], [data-act="fund-undo"]), body:not(.view) .vw { display: none !important; } body.view #main .row[data-act="fund"] { pointer-events: none; }`; document.head.append(el); }
 function render() {
@@ -1971,16 +1981,16 @@ function render() {
   if (!locked && ['gangs', 'gang'].includes(a)) side = 'under'; else if (['police', 'funds'].includes(a)) side = 'city';
   $('#nav').hidden = isForm; document.body.classList.toggle('locked', locked);
   document.querySelectorAll('#nav a').forEach(l => l.getAttribute('href') === '#/' + PARENT[a] ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'));
-  const record = !locked && !isForm && data[PLURAL[a]]?.has(b) && Object.hasOwn(pages, a), canEdit = record || (!locked && (LISTS.includes(a) || (a === 'gov' && side === 'under'))), editing = canEdit && editOn.has(hash);
+  const record = !locked && !isForm && data[PLURAL[a]]?.has(b) && Object.hasOwn(pages, a), canEdit = record || (!locked && (LISTS.includes(a) || (a === 'gov' && side === 'under'))), editing = canEdit && !record && editOn.has(hash);
   document.body.classList.toggle('view', canEdit && !editing);
-  const editBtn = canEdit ? `<button class="textbtn" data-act="edit-on"${record ? ` data-form="#/edit/${a}/${b}"` : ''}>${editing ? 'Done' : 'Edit'}</button>` : '';
-  $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' : isTab ? '<span class="brand">Builder City</span>' + (!locked && ['gov', 'gangs'].includes(a) ? `<span style="display:flex;gap:18px"><button class="textbtn" data-act="lock-up">Lock</button>${editBtn}</span>` : editBtn)
+  const editBtn = record ? `<a class="textbtn" href="#/edit/${a}/${b}">Edit</a>` : canEdit ? `<button class="textbtn" data-act="edit-on">${editing ? 'Done' : 'Edit'}</button>` : '';
+  $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' + (data[PLURAL[b]]?.has(c) ? '<button class="textbtn" data-act="done">Done</button>' : '') : isTab ? '<span class="brand">Builder City</span>' + (!locked && ['gov', 'gangs'].includes(a) ? `<span style="display:flex;gap:18px"><button class="textbtn" data-act="lock-up">Lock</button>${editBtn}</span>` : editBtn)
     : '<button class="textbtn" data-act="back">Back</button>' + editBtn;
   if (isForm) openForm(b, a === 'edit' ? c : null, new URLSearchParams(qs));
   else $('#main').innerHTML = locked ? lockPage() : Object.hasOwn(pages, a) ? pages[a](b) : missing();
-  if (record && editing) $('#main').insertAdjacentHTML('afterbegin', `<a class="btn main wide" id="details" style="margin:0 0 18px" href="#/edit/${a}/${b}">Change the details</a>`);
   document.body.classList.toggle('under', !locked && (a === 'gov' ? side === 'under' : needsUnder(a, b) || form?.kind === 'gang' || (form?.kind === 'crime' && !form.found && (form.isNew ? !!form.rec.gangId : !!form.rec.secret))));
   const moved = now !== hash; now = hash;
+  if (isForm && !moved) toast('Saved');
   if (moved) closeDlg();
   startTree(hash);
   if (moved) { scrollTo(0, isForm ? 0 : scrolls[hash] || 0); $('#main').focus({ preventScroll: true }); }
@@ -2062,7 +2072,8 @@ const acts = {
   },
   prof(el) { profTab.set(el.dataset.id, el.dataset.v); document.querySelectorAll('.seg .chip').forEach(c => c.setAttribute('aria-pressed', c === el)); const { id, v } = el.dataset; $('#prof').innerHTML = data.people.has(id) ? PROFILE[v][1](id) : pages.workplace(id, v); fillPhotos(now); },
   law(el) { ui.law = el.dataset.v; document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el)); $('#results').innerHTML = policeResults(); },
-  'edit-on'(el) { const f = el.dataset.form; if (!editOn.delete(now)) { if (f && !$('#main').querySelector(CHANGES)) { location.hash = f; return; } editOn.add(now); } render(); },
+  'edit-on'() { if (!editOn.delete(now)) editOn.add(now); render(); },
+  done: () => finish(),
   side(el) { side = el.dataset.v; scrolls['#/gov'] = 0; if (location.hash === '#/gov') { render(); scrollTo(0, 0); } else location.hash = '#/gov'; },
   'lock-up'() { unlocked = underOpen = false; side = 'city'; if (location.hash === '#/gov') { render(); scrollTo(0, 0); } else location.hash = '#/gov'; },
   pin: el => pressPin(el.dataset.v),
@@ -2189,6 +2200,13 @@ const acts = {
   roll() { const f = $('#food'); f.value = randomFood(f.value); form.dirty = true; },
   'no-photo'() { form.photo = null; form.dirty = true; $('#preview').innerHTML = '<span class="pic">No photo</span>'; $('#nophoto').hidden = true; }
 };
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-quick]'); if (!el) return;
+  const href = el.getAttribute('href'); if (!form?.dirty && !href?.includes('found=1')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (form?.dirty && !await save('stay')) return;
+  if (href?.includes('found=1')) swap(href); else if (href) location.hash = href; else acts[el.dataset.act](el);
+}, true);
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) acts[el.dataset.act](el); });
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { ui.q = e.target.value; $('#results').innerHTML = peopleResults(); }
@@ -2225,7 +2243,9 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'jobname') { e.preventDefault(); return acts['job-save'](); }
   if (e.key === 'Enter' && e.target.matches('#newVehicle, #newPlate')) { e.preventDefault(); return acts['add-car'](); }
   if (e.key === 'Enter' && e.target.matches('[data-newtag], #newgroup, [data-newplace]')) { e.preventDefault(); e.target.nextElementSibling.click(); } });
-document.addEventListener('submit', e => { e.preventDefault(); save(e.submitter?.value === 'again'); });
+// Done with nothing changed just goes back.
+function finish() { return form.isNew || form.dirty || form.found ? save() : goBack(); }
+document.addEventListener('submit', e => { e.preventDefault(); if (e.submitter?.value === 'save') return finish(); save(e.submitter?.value === 'again'); });
 addEventListener('scroll', () => { if (now === (location.hash || '#/people')) scrolls[now] = scrollY; }, { passive: true });
 addEventListener('hashchange', render);
 addEventListener('keydown', e => { if ($('#lock') && !$('#dlg').open && !e.ctrlKey && !e.metaKey && !e.altKey) { if (/^\d$/.test(e.key)) pressPin(e.key); else if (e.key === 'Backspace') pressPin('del'); } });
