@@ -195,6 +195,7 @@ dialog h2 { margin: 0 0 8px; font-size: 19px; }
 .boxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } @media (min-width: 600px) { .boxes { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .box { display: block; min-width: 0; padding: 7px 7px 9px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: inherit; text-decoration: none; text-align: center; }
 .box .pic { width: 100%; height: auto; aspect-ratio: 1; border-radius: 8px; font-size: 26px; }
+button.box { width: 100%; font: inherit; } .box u { display: block; margin-top: 4px; text-decoration: none; font-weight: 600; font-size: 14px; color: var(--link); }
 .box small, .box b, .box i { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
 .box small { margin-top: 6px; color: var(--muted); font-size: 13px; } .box b { font-weight: 600; font-size: 15px; } .box i { margin-top: 3px; font-style: normal; font-size: 13px; }
 .govcard.gangs { background: linear-gradient(#2a1330, #6d2445); }
@@ -219,6 +220,18 @@ input[type=date] { -webkit-appearance: none; appearance: none; text-align: left;
 .badge.jail { background: #c9762b; color: #1a0f04; } .under { color-scheme: dark; --bg: #110819; --card: #1d1029; --ink: #f3ebfb; --muted: #b29fc7; --line: #3a2650; --sign: #7d3fb8; --sign-ink: #ffffff; --link: #cfa4ff; --soft: #2f1b43; --bad: #ff8a9a; background: linear-gradient(#24103a, #110819 420px) #110819; color: var(--ink); }
 .look-gangs .site-top { background: linear-gradient(#1d0a30, #6d2445); color: #fff; }
 .lock { transition: filter .3s; } .lock.deep { background: radial-gradient(circle at 50% 0, #5a2291, #24103a 38%, #0a0410 72%); } .lock.deep p { color: #dcb3ff; } .lock.deep .dots i { background: #cfa4ff; border-color: #cfa4ff; box-shadow: 0 0 12px #cfa4ff; } .lock.deep svg { stroke: #cfa4ff; }
+.lock .guy { display: none; width: 104px; height: 104px; stroke: none; filter: drop-shadow(0 0 14px #a855f7); }
+.lock.deep .shield { display: none; } .lock.deep .guy { display: inline-block; } .lock.deep p { font-size: 22px; letter-spacing: .12em; } .lock.deep .keys { opacity: .35; }
+.lock.deep .guy { animation: glitch 1.5s steps(1) both; } .lock.deep h1, .lock.deep p { animation: glitchtext 1.5s steps(1) both; } .lock.deep > div { animation: slip 1.5s steps(1) both; }
+@keyframes glitch {
+  0% { transform: translateX(-9px) skewX(14deg); clip-path: inset(0 0 55% 0); filter: drop-shadow(5px 0 #ff2bd6) drop-shadow(-5px 0 #2be8ff); }
+  10% { transform: translateX(8px); clip-path: inset(35% 0 12% 0); } 20% { transform: translateX(-5px) skewX(-10deg); clip-path: inset(-40px); filter: drop-shadow(-6px 0 #ff2bd6) drop-shadow(6px 0 #2be8ff); }
+  32% { transform: none; clip-path: inset(-40px); filter: drop-shadow(0 0 14px #a855f7); } 58% { transform: translateX(7px) skewX(8deg); clip-path: inset(18% 0 30% 0); filter: drop-shadow(5px 0 #ff2bd6) drop-shadow(-5px 0 #2be8ff); }
+  66% { transform: translateX(-4px); clip-path: inset(-40px); } 74%, 100% { transform: none; clip-path: inset(-40px); filter: drop-shadow(0 0 14px #a855f7); }
+}
+@keyframes glitchtext { 0%, 20%, 58% { text-shadow: 4px 0 #ff2bd6, -4px 0 #2be8ff; transform: translateX(4px); } 10%, 66% { text-shadow: -3px 0 #ff2bd6, 3px 0 #2be8ff; transform: translateX(-5px); } 32%, 74%, 100% { text-shadow: none; transform: none; } }
+@keyframes slip { 0%, 58% { transform: translateX(-5px); } 10%, 66% { transform: translateX(6px); } 20%, 32%, 74%, 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lock.deep .guy, .lock.deep h1, .lock.deep p, .lock.deep > div { animation: none; } }
 .badge.secret { background: #4b2a63; color: #fff; } .badge.bad { background: #b3261e; color: #fff; }
 .lawnote { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-bottom: 16px; padding: 12px 14px; border-radius: 12px; text-decoration: none; background: #c9762b; color: #1a0f04; }
 .lawnote.bad { background: #b3261e; color: #fff; }
@@ -286,7 +299,7 @@ function ask(title, text, yes, bad) {
 }
 
 /* ---------- saving (everything stays on this device) ---------- */
-const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods', 'bonds', 'pets', 'crimes', 'gangs', 'funds'];
+const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods', 'bonds', 'pets', 'crimes', 'gangs', 'funds', 'relations'];
 const STORES = [...KINDS, 'photos'];
 const data = Object.fromEntries(KINDS.map(k => [k, new Map()]));
 let idb;
@@ -300,7 +313,7 @@ function starterTags() {
 }
 const wait = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function openDb() {
-  const r = indexedDB.open('builder-city', 8);
+  const r = indexedDB.open('builder-city', 9);
   r.onupgradeneeded = e => {
     STORES.forEach(s => r.result.objectStoreNames.contains(s) || r.result.createObjectStore(s, { keyPath: 'id' }));
     if (e.oldVersion < 2) for (const [k, xs] of Object.entries(starterTags())) xs.forEach(x => r.transaction.objectStore(k).put(x));
@@ -313,6 +326,7 @@ async function openDb() {
 }
 async function loadAll() {
   for (const k of KINDS) data[k] = new Map((await wait(idb.transaction(k).objectStore(k).getAll())).map(x => [x.id, x]));
+  syncBonds();
 }
 // Saves a group of changes together: either all of them save, or none do.
 function commit(ops, wipe) {
@@ -323,6 +337,7 @@ function commit(ops, wipe) {
     tx.oncomplete = () => {
       if (wipe) KINDS.forEach(k => data[k].clear());
       for (const o of ops) if (o.in !== 'photos') o.put ? data[o.in].set(o.put.id, o.put) : data[o.in].delete(o.del);
+      if (wipe || ops.some(o => o.in === 'relations')) syncBonds();
       ok();
     };
     tx.onerror = tx.onabort = () => no(tx.error || new Error('Could not save'));
@@ -512,6 +527,7 @@ const pages = {
     return `<div class="hero"><div data-photo="${p.id}">${pic(p)}</div><div><h1>${esc(c.name)}</h1><p style="margin:8px 0 0">${lawBadge(crimeState(c))}</p></div></div><dl>${rows.join('')}</dl>${crimeButtons(c)}`;
   },
   funds: () => fundsPage(),
+  relations: () => relationsPage(),
   gangs: () => underPage(),
   gang(id) {
     const g = data.gangs.get(id); if (!g) return missing();
@@ -544,7 +560,7 @@ const pages = {
       `<dl>${line('Citizens', data.people.size)}${line('Families', data.families.size)}${line('Residential properties', data.houses.size)}${line('Commercial properties', all('workplaces').filter(w => useOf(w) === 'commercial').length)}${line('Recreational properties', all('workplaces').filter(w => useOf(w) === 'recreational').length)}${line('Vehicles', data.vehicles.size)}${line('Pets', data.pets.size)}</dl>
       ${['people', 'families', 'houses', 'vehicles', 'streets', 'workplaces'].every(k => !data[k].size) ? `<h2>Just want to try it?</h2><p>This adds some made-up people to play with. You can clear them later.</p><button class="btn" data-act="add-samples">Add pretend citizens</button>` : ''}
       ${samples ? `<h2>Pretend citizens</h2><p>This clears the made-up people and keeps anything you added or changed.</p><button class="btn" data-act="clear-samples">Clear the pretend citizens</button>` : ''}
-      <h2>Customize your city</h2>${listOf([['tags', data.tags.size, 'Tags', 'Hair colour, age and your own'], ['streets', data.streets.size, 'Streets', 'Add, rename or delete streets'], ['jobs', jobList().length, 'Jobs', 'Fix or rename jobs for everyone'], ['foods', data.foods.size, 'Favourite foods', 'What the Random button can pick'], ['birthdays', people().filter(p => bdayText(p.birthday)).length, 'Birthdays', 'Who has a birthday coming up']].map(([k, n, l, t]) => `<li><a class="row" href="#/${k}"><span class="plate none">${n}</span><span><b>${l}</b><small>${t}</small></span></a></li>`))}
+      <h2>Customize your city</h2>${listOf([['tags', data.tags.size, 'Tags', 'Hair colour, age and your own'], ['streets', data.streets.size, 'Streets', 'Add, rename or delete streets'], ['jobs', jobList().length, 'Jobs', 'Fix or rename jobs for everyone'], ['foods', data.foods.size, 'Favourite foods', 'What the Random button can pick'], ['relations', Object.values(BONDS).filter(b => !b[3]).length, 'Relationships', 'Friend, rival, boss and your own'], ['birthdays', people().filter(p => bdayText(p.birthday)).length, 'Birthdays', 'Who has a birthday coming up']].map(([k, n, l, t]) => `<li><a class="row" href="#/${k}"><span class="plate none">${n}</span><span><b>${l}</b><small>${t}</small></span></a></li>`))}
       <h2>Backup</h2><p>Your city is only saved on this device. A backup is one file with everything in it, photos too. Keep it somewhere safe, like iCloud Drive.</p>
       <p class="muted">Last backup: ${last ? esc(new Date(last).toLocaleDateString(undefined, { dateStyle: 'long' })) : 'never'}</p>
       <div id="backup"><button class="btn main" data-act="backup">Make a backup</button></div>
@@ -760,13 +776,27 @@ function ppChoices(q) {
 /* ---------- relationships ---------- */
 // [group, what the other person is to them, what they are to the other person (if it isn't the same both ways)]
 const GROUPS = { love: 'Love life', family: 'Family', friend: 'Friends', work: 'Work', rival: 'Rivals and enemies' };
-const BONDS = {
+const BASE_BONDS = {
   dating: ['love', 'Dating'], engaged: ['love', 'Engaged'], married: ['love', 'Married'], crush: ['love', 'Crush', 'Secret admirer'], ex: ['love', 'Ex'],
   sibling: ['family', 'Brother or sister'], twin: ['family', 'Twin'], cousin: ['family', 'Cousin'], parent: ['family', 'Parent', 'Child'], grandparent: ['family', 'Grandparent', 'Grandchild'], aunt: ['family', 'Aunt or uncle', 'Niece or nephew'], stepparent: ['family', 'Step-parent', 'Step-child'], stepsibling: ['family', 'Step-brother or sister'], inlaw: ['family', 'In-law'], godparent: ['family', 'Godparent', 'Godchild'],
   best: ['friend', 'Best friend'], friend: ['friend', 'Friend'], friendly: ['friend', 'Friendly with'], childhood: ['friend', 'Childhood friend'], neighbour: ['friend', 'Neighbour'], roommate: ['friend', 'Roommate'],
   partner: ['work', 'Business partner'], coworker: ['work', 'Coworker'], boss: ['work', 'Boss', 'Employee'], mentor: ['work', 'Mentor', 'Learner'], crime: ['work', 'Partner in crime'],
   rival: ['rival', 'Rival'], bizrival: ['rival', 'Business rival'], enemy: ['rival', 'Enemy'], frenemy: ['rival', 'Frenemy']
 };
+// The list above, with the user's own changes from More, Relationships on top. The 4th part means it is off the list.
+const BONDS = {};
+function syncBonds() {
+  for (const k of Object.keys(BONDS)) delete BONDS[k];
+  Object.assign(BONDS, BASE_BONDS);
+  for (const r of data.relations.values()) BONDS[r.id] = [r.group, r.name, r.back, !!r.off];
+}
+const bondUses = k => all('bonds').filter(b => b.kind === k).length;
+function relationsPage() {
+  const row = ([k, [, t, back]]) => `<li><button class="row" data-act="relation" data-id="${k}"><span class="plate none">${bondUses(k)}</span><span><b>${esc(t)}</b>${back ? `<small>${esc('The other way: ' + back)}</small>` : ''}</span></button></li>`;
+  const xs = Object.entries(BONDS), off = xs.filter(x => x[1][3]), inGroup = g => xs.filter(x => x[1][0] === g && !x[1][3]);
+  return pageTop('Relationships') + '<p class="muted">Tap one to rename it or take it off the list. The number is how many pairs of people have it.</p>' + '<button class="btn main wide" data-act="relation">Add a relationship type</button>' +
+    Object.entries(GROUPS).filter(([g]) => inGroup(g).length).map(([g, l]) => `<h2>${l}</h2>${listOf(inGroup(g).map(row))}`).join('') + (off.length ? '<h2>Off the list</h2><p class="muted">People who already have these keep them.</p>' + listOf(off.map(row)) : '');
+}
 const bondsOf = id => all('bonds').filter(b => BONDS[b.kind] && (b.a === id || b.b === id)).map(b => ({ b, other: data.people.get(b.a === id ? b.b : b.a), group: BONDS[b.kind][0], label: b.label || (b.a === id ? BONDS[b.kind][1] : BONDS[b.kind][2] || BONDS[b.kind][1]) })).filter(x => x.other);
 // Works out how people are related by reading the family tree. The closest relation wins.
 function relatives(id) {
@@ -779,19 +809,19 @@ function relatives(id) {
   add(mates(id).flatMap(par), 'Parent-in-law'); add([...mates(id).flatMap(sibs), ...sib.flatMap(mates)], 'Brother or sister-in-law'); add(mine.flatMap(mates), 'Son or daughter-in-law');
   return out;
 }
-function bondsBox(id) {
+function bondsBox(id, editing) {
   const bs = bondsOf(id), set = Object.fromEntries(Object.keys(GROUPS).map(g => [g, []]));
   for (const x of bs) set[x.group].push([x.other, x.label, x.b]);
   const said = new Set([...set.love, ...set.family].map(x => x[0].id));
   for (const [r, l] of relatives(id)) if (!said.has(r)) set[l === 'Partner' ? 'love' : 'family'].push([data.people.get(r), l]);
   // Small boxes, three across. Family goes last because it is usually the biggest.
-  const boxes = xs => `<div class="boxes">${xs.map(([p, t, b]) => `<a class="box" href="#/person/${p.id}">${pic(p)}<small>${esc(t)}</small><b>${esc(p.name)}</b>${b?.note ? `<i>${esc(b.note)}</i>` : ''}</a>`).join('')}</div>`;
+  const boxes = xs => `<div class="boxes">${xs.map(([p, t, b]) => `<${editing && b ? `button type="button" class="box" data-act="bond-edit" data-id="${b.id}" data-p="${id}"` : `a class="box" href="#/person/${p.id}"`}>${pic(p)}<small>${esc(t)}</small><b>${esc(p.name)}</b>${b?.note ? `<i>${esc(b.note)}</i>` : ''}${editing && b ? '<u>Edit</u></button>' : '</a>'}`).join('')}</div>`;
   const rest = Object.keys(GROUPS).filter(g => g !== 'family').flatMap(g => set[g]);
   return (rest.length ? boxes(rest) : '') + (set.family.length ? '<h3>Family</h3>' + boxes(set.family) : '') + (rest.length || set.family.length ? '' : '<p class="muted">No relationships yet.</p>')
-    + `<button class="btn wide" style="margin-top:18px" data-act="bonds" data-p="${id}">Add a relationship</button>${bs.length ? `<button class="btn wide" data-act="bonds-edit" data-p="${id}">Edit a relationship</button>` : ''}`;
+    + `<button class="btn wide" style="margin-top:18px" data-act="bonds" data-p="${id}">Add a relationship</button>`;
 }
 // Turning it around: "Parent" and "Child" are the same link seen from each side.
-const bondPicks = g => Object.entries(BONDS).filter(([, b]) => b[0] === g).flatMap(([k, b]) => [[k, '', b[1]], ...(b[2] ? [[k, '1', b[2]]] : [])]);
+const bondPicks = (g, keep) => Object.entries(BONDS).filter(([k, b]) => b[0] === g && (!b[3] || k === keep)).flatMap(([k, b]) => [[k, '', b[1]], ...(b[2] ? [[k, '1', b[2]]] : [])]);
 async function saveBond(p, q, kind, flip) {
   // One link of each group for two people, so Dating turns into Married, but they can still be business partners too.
   const { sample, ...old } = bondIn(p, q, BONDS[kind][0]) || {}, put = { ...old, id: old.id || newId(), a: flip ? q : p, b: flip ? p : q, kind, label: '' };
@@ -804,7 +834,7 @@ function editBond(id, p) {
   const b = data.bonds.get(id); if (!b) return;
   const flip = BONDS[b.kind][2] && b.a !== p ? '1' : '', q = b.a === p ? b.b : b.a;
   openDlg(`<h2>${esc(firstName(p))} and ${esc(firstName(q))}</h2>
-    ${field(`What ${esc(firstName(q))} is to ${esc(firstName(p))}`, `<select id="bkind">${Object.entries(GROUPS).map(([g, l]) => `<optgroup label="${l}">${bondPicks(g).map(([k, f, t]) => `<option value="${k}|${f}" ${k === b.kind && f === flip ? 'selected' : ''}>${t}</option>`).join('')}</optgroup>`).join('')}</select>`, 'bkind')}
+    ${field(`What ${esc(firstName(q))} is to ${esc(firstName(p))}`, `<select id="bkind">${Object.entries(GROUPS).map(([g, l]) => `<optgroup label="${l}">${bondPicks(g, b.kind).map(([k, f, t]) => `<option value="${k}|${f}" ${k === b.kind && f === flip ? 'selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select>`, 'bkind')}
     ${field('Say it your own way (can be blank)', `<input id="blabel" value="${esc(b.label)}" maxlength="60" autocomplete="off" autocapitalize="sentences" placeholder="Like Secretly dating">`, 'blabel')}
     ${field('Describe it (can be blank)', `<textarea id="bnote" placeholder="Like They both want the best pizza shop in town">${esc(b.note)}</textarea>`, 'bnote')}
     <p class="err" id="bonderr" role="alert"></p><button class="btn main wide" data-act="bond-save" data-id="${id}" data-p="${p}">Save</button><button class="btn bad wide" data-act="bond-off" data-id="${id}" data-p="${p}">Take off this relationship</button>`);
@@ -1573,9 +1603,24 @@ const forms = {
   food: r => text('name', 'Food', r.name, 'autocapitalize="sentences" placeholder="Like Pizza"'),
   street: r => text('name', 'Street name', r.name, 'autocapitalize="words"')
 };
+// The other tabs of a person or a styled building, laid out like the page, with their buttons showing.
+function editTabs(kind, id) {
+  const all = kind === 'person' ? { info: ['Info'], bonds: ['Relationships', bondsBox(id, true)], gov: ['Government', govTab(id).replace(/href="#\/crime\//g, 'href="#/edit/crime/')] }
+    : kind === 'workplace' && siteOf(data.workplaces.get(id)) ? { info: ['Welcome'], behind: ['Behind the scenes', pages.workplace(id, 'behind')] } : null;
+  if (!all) return null;
+  const on = profTab.get(id) || 'info', t = document.createElement('template');
+  t.innerHTML = Object.entries(all).filter(([, x]) => x[1]).map(([k, x]) => `<div data-tab="${k}" ${k === on ? '' : 'hidden'}>${x[1]}<button type="button" class="btn main wide" style="margin-top:26px" data-act="done">Done</button></div>`).join('');
+  t.content.querySelectorAll('a[href], [data-act]:not([data-act=done])').forEach(x => { x.dataset.quick = ''; });
+  return { bar: tabBar(id, all, on), rest: t.innerHTML, on };
+}
+function showTab(id, v) {
+  profTab.set(id, v);
+  document.querySelectorAll('.seg .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.v === v));
+  document.querySelectorAll('#main [data-tab]').forEach(x => { x.hidden = x.dataset.tab !== v; });
+}
 function quickBtns(kind, id) {
   if (!Object.hasOwn(pages, kind)) return '';
-  const t = document.createElement('template'); t.innerHTML = kind === 'person' ? bondsBox(id) + govTab(id) : kind === 'workplace' ? pages.workplace(id, siteOf(data.workplaces.get(id)) ? 'behind' : undefined) : pages[kind](id);
+  const t = document.createElement('template'); t.innerHTML = pages[kind](id);
   const xs = [...t.content.querySelectorAll(BTNS.join(', '))];
   for (const x of xs) { if (x.dataset.act === 'prime') x.textContent = x.getAttribute('aria-label'); x.className = 'chip'; x.removeAttribute('style'); x.dataset.quick = ''; if (x.tagName === 'BUTTON') x.type = 'button'; }
   return xs.length ? `<div class="chips quick">${xs.map(x => x.outerHTML).join('')}</div>` : '';
@@ -1601,10 +1646,11 @@ function openForm(kind, id, query) {
   if (!old && kind === 'workplace') rec.use = query.get('use') || 'commercial';
   if (!old && kind === 'tag') rec.groupId = query.get('group');
   form = { kind, rec, found, isNew: !old, photo: undefined, dirty: false, cars: [] };
-  $('#main').innerHTML = `<h1 style="margin-bottom:18px">${old ? 'Edit' : 'Add'} ${LABEL[kind] || kind}</h1>${old && !found ? quickBtns(kind, id) : ''}<form id="form" novalidate>${forms[kind](rec)}
+  const tabs = old && editTabs(kind, id);
+  $('#main').innerHTML = `<h1 style="margin-bottom:18px">${tabs ? 'Edit ' + esc(old.name) : (old ? 'Edit ' : 'Add ') + (LABEL[kind] || kind)}</h1>${tabs ? tabs.bar : old && !found ? quickBtns(kind, id) : ''}<form id="form" novalidate ${tabs ? `data-tab="info" ${tabs.on === 'info' ? '' : 'hidden'}` : ''}>${forms[kind](rec)}
     <div><p class="err" id="err" role="alert"></p><button class="btn main wide" value="save">${old ? 'Done' : 'Save'}</button>
     ${!old && kind === 'person' ? '<button class="btn wide" value="again">Save and add another</button>' : ''}
-    ${old ? `<button type="button" class="btn bad wide" data-act="delete">Delete ${LABEL[kind] || kind}</button>` : ''}</div></form>`;
+    ${old ? `<button type="button" class="btn bad wide" data-act="delete">Delete ${LABEL[kind] || kind}</button>` : ''}</div></form>${tabs ? tabs.rest : ''}`;
   showHide();
 }
 function showHide() {
@@ -1757,6 +1803,7 @@ async function save(again) {
     else if (isNew || (wasSecret && !rec.secret)) swap(`#/${kind}/${rec.id}`);
     else goBack();
   } catch (e) {
+    if ($('#form').hidden) showTab(form?.rec.id, 'info');
     $('#err').textContent = e instanceof Oops ? e.message : "That didn't save. Your phone may be out of space.";
     $('#err').scrollIntoView({ block: 'center' });
     if (!(e instanceof Oops)) console.error(e);
@@ -1835,7 +1882,7 @@ async function shrink(file) {
 /* ---------- backup ---------- */
 let backupFile;
 async function makeBackup() {
-  const out = { app: 'builder-city', version: 12, made: new Date().toISOString() };
+  const out = { app: 'builder-city', version: 13, made: new Date().toISOString() };
   for (const s of STORES) out[s] = await wait(idb.transaction(s).objectStore(s).getAll());
   backupFile = new File([JSON.stringify(out)], `builder-city-${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
   $('#backup').innerHTML = `<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
@@ -1856,7 +1903,7 @@ async function restore(file) {
     b = JSON.parse(await file.text());
     const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
     const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
-    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(b.version)) throw 0;
+    if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(b.version)) throw 0;
     if (b.version === 1) Object.assign(b, starterTags());
     if (b.version < 4) b.workplaces = [];
     if (b.version < 6) b.couples = [];
@@ -1865,9 +1912,11 @@ async function restore(file) {
     if (b.version < 11) { b.crimes = []; b.gangs = []; }
     if (!Array.isArray(b.crimes) || !b.crimes.every(c => typeof c?.personId === 'string' && okDate(c.date) && (!c.release || okDate(c.release)) && (!c.endDate || okDate(c.endDate)) && (!c.arrestedOn || okDate(c.arrestedOn)) && (!c.escapedOn || okDate(c.escapedOn)) && (c.bail == null || Number.isFinite(c.bail)) && (!c.out || (Object.hasOwn(OUTS, c.out.how) && okDate(c.out.date) && (!c.out.real || Number.isFinite(c.out.real.amount)))) && (c.catches === undefined || (Array.isArray(c.catches) && c.catches.every(x => x && okDate(x.date)))))) throw 0;
     if (b.version < 12) b.funds = starterFunds();
+    if (b.version < 13) b.relations = [];
+    if (!Array.isArray(b.relations) || !b.relations.every(x => typeof x?.name === 'string' && typeof x.back === 'string' && Object.hasOwn(GROUPS, x.group))) throw 0;
     if (!Array.isArray(b.funds) || !b.funds.every(x => ['bail', 'add', 'job', 'pay'].includes(x?.type) && Number.isFinite(x.amount) && (x.type === 'job' || okDate(x.date)) && (x.type !== 'pay' || (['people', 'families'].includes(x.to?.in) && typeof x.to.id === 'string' && typeof x.to.name === 'string')))) throw 0;
     if (!Array.isArray(b.gangs) || !b.gangs.every(g => Array.isArray(g?.memberIds))) throw 0;
-    if (!Array.isArray(b.bonds) || !b.bonds.every(x => typeof x?.a === 'string' && typeof x.b === 'string' && Object.hasOwn(BONDS, x.kind))) throw 0;
+    if (!Array.isArray(b.bonds) || !b.bonds.every(x => typeof x?.a === 'string' && typeof x.b === 'string' && (Object.hasOwn(BASE_BONDS, x.kind) || b.relations.some(r => r.id === x.kind)))) throw 0;
     if (!Array.isArray(b.couples) || !b.couples.every(c => [c?.who, c?.kids].every(l => Array.isArray(l) && l.every(x => typeof x === 'string')) && c.who.length <= 2)) throw 0;
     for (const s of STORES) if (!Array.isArray(b[s]) || !b[s].every(x => okId(x) && okPic(x.thumb) && (s !== 'photos' || (x.full && okPic(x.full))) && [x.tagIds, x.workIds, x.vehicleIds, x.ownerIds, x.alsoFamilyIds].every(l => l === undefined || Array.isArray(l)) && (['photos', 'houses', 'couples', 'bonds'].includes(s) || typeof x.name === 'string'))) throw 0;
   } catch { toast("That isn't a Builder City backup."); return; }
@@ -1935,7 +1984,7 @@ let trail = [], scrolls = {}, now = '';
 function swap(hash) { trail.pop(); if (location.hash === hash) render(); else location.replace(hash); }
 function goBack() { trail.length > 1 ? history.back() : location.replace('#/people'); }
 async function leaveForm() { if (form?.dirty && !await ask('Leave without saving?', 'Your changes on this page will be lost.', 'Leave', true)) return; form = null; goBack(); }
-const PARENT = { people: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
+const PARENT = { people: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
 /* ---------- the Gov lock: just for fun, it locks again each time the app is opened ---------- */
 // 1234 opens City Hall. 1976 opens both sides, and then a switch shows up to flip between them.
 const PIN = '1234', PIN2 = '1976', UNDER = 'The Black Alley';
@@ -1950,7 +1999,20 @@ function underPage() {
     ${secret.length ? `<h2>Secret crimes</h2>${listOf(secret.map(gangCrime))}` : ''}
     ${run.length ? `<h2>On the run</h2>${listOf(run.map(p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(lawStatus(p)[0] + ', ' + reward(wantedOf(p)).toLowerCase())}</small></span></a></li>`))}` : ''}`;
 }
-const lockPage = () => { typed = ''; return `<div class="lock" id="lock"><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.400 8.500-8 10-4.600-1.500-8-5-8-10v-6zM9 11.500h6v4.500H9zM10 11.500V10a2 2 0 0 1 4 0v1.500"/></svg><h1>Builder City Government</h1><p id="pinmsg" role="status">Enter your 4-digit password</p><div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-act="pin" data-v="${n}">${n}</button>`).join('')}<span></span><button data-act="pin" data-v="0">0</button><button class="del" data-act="pin" data-v="del">Delete</button></div></div></div>`; };
+const lockPage = () => { typed = ''; return `<div class="lock" id="lock"><div><svg class="guy" viewBox="0 0 100 100" aria-hidden="true"><path fill="#050308" d="M8 100c0-25 15-35 29-38l13 9 13-9c14 3 29 13 29 38z"/><path fill="#17101f" d="M37 62l13 38 13-38 8 5-10 33H39L29 67z"/><circle cx="50" cy="44" r="19" fill="#0b0710"/><path fill="#050308" d="M31 49q19 11 38 0v8q-8 14-19 14T31 57z"/><path fill="#050308" d="M12 35q38-13 76 0-6 6-38 6t-38-6z"/><path fill="#050308" d="M28 33q1-24 13-24 5 0 9 4 4-4 9-4 12 0 13 24-22-7-44 0z"/><path fill="#7d3fb8" d="M28 33q22-7 44 0v-5q-22-6-44 0z"/><path fill="#e9d2ff" d="M37 43l10 3-1 3q-7 0-9-6zM63 43l-10 3 1 3q7 0 9-6z"/></svg><svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.400 8.500-8 10-4.600-1.500-8-5-8-10v-6zM9 11.500h6v4.500H9zM10 11.500V10a2 2 0 0 1 4 0v1.500"/></svg><h1>Builder City Government</h1><p id="pinmsg" role="status">Enter your 4-digit password</p><div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-act="pin" data-v="${n}">${n}</button>`).join('')}<span></span><button data-act="pin" data-v="0">0</button><button class="del" data-act="pin" data-v="del">Delete</button></div></div></div>`; };
+// A bell made by the phone itself, so there is no sound file to download.
+let speaker;
+function ding() {
+  try {
+    speaker ||= new (window.AudioContext || window.webkitAudioContext)(); speaker.resume?.();
+    const t = speaker.currentTime + .02;
+    for (const [hz, loud, long] of [[1047, .32, 1.1], [2093, .14, .7], [3140, .06, .4]]) {
+      const o = speaker.createOscillator(), g = speaker.createGain(); o.frequency.value = hz;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + long);
+      o.connect(g).connect(speaker.destination); o.start(t); o.stop(t + long);
+    }
+  } catch (e) { console.warn('No sound', e); }
+}
 function pressPin(k) {
   const box = $('#lock'); if (!box || typed.length === 4) return;
   typed = k === 'del' ? typed.slice(0, -1) : typed + k;
@@ -1961,14 +2023,15 @@ function pressPin(k) {
     const deep = typed === PIN2, [a, b] = location.hash.slice(2).split('/'), stay = deep || !needsUnder(a, b);
     unlocked = true; if (deep) { underOpen = true; if (a === 'gov') side = 'under'; }
     box.classList.add(deep ? 'deep' : 'good'); $('#pinmsg').textContent = deep ? "YOU'RE IN" : 'ACCESS GRANTED';
-    setTimeout(() => { if (!$('#lock')) return; if (stay) render(); else location.replace('#/gov'); }, 800);
+    setTimeout(() => { if (!$('#lock')) return; if (stay) render(); else location.replace('#/gov'); }, deep ? 1700 : 800);
+    if (!deep) ding();
   }
   else setTimeout(() => { typed = ''; box.classList.add('no'); if ($('#pinmsg')) $('#pinmsg').textContent = 'ACCESS DENIED. Try again.'; show(); }, 200);
 }
 /* ---------- just looking, or editing ---------- */
 // Every page is just for looking: anything that adds or changes something is hidden.
 // On a list, Edit shows those buttons. On a person, house and so on, Edit opens one screen with the form and those same buttons.
-const BTNS = ['a[href^="#/new/"]', 'a[href*="found=1"]', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'bonds-edit', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back'].map(a => `[data-act="${a}"]`), '[data-act="fund"]:not([data-id])'], CHANGES = [...BTNS, '.ed'].map(x => '#main ' + x).join(', ');
+const BTNS = ['a[href^="#/new/"]', 'a[href*="found=1"]', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back'].map(a => `[data-act="${a}"]`), '[data-act="fund"]:not([data-id])'], CHANGES = [...BTNS, '.ed'].map(x => '#main ' + x).join(', ');
 const editOn = new Set(), LISTS = ['people', 'families', 'solo', 'properties', 'vehicles', 'police', 'funds', 'gangs', 'tree'];
 { const el = document.createElement('style'); el.textContent = `body.view :is(${CHANGES}), body.view :is([data-act="tree-add"], [data-act="tree-cut"], [data-act="fund-undo"]), body:not(.view) .vw { display: none !important; } body.view #main .row[data-act="fund"] { pointer-events: none; }`; document.head.append(el); }
 function render() {
@@ -2045,6 +2108,20 @@ const acts = {
     openDlg('<h2>What kind of property?</h2>' + listOf([b('#/new/house', 'Residential', 'Houses and apartments'), b('#/new/workplace', 'Commercial', 'Shops, offices, schools'), b('#/new/workplace?use=recreational', 'Recreational', 'Parks, arenas, beaches')]));
   },
   'street-del': removeStreet,
+  relation({ dataset: { id } }) {
+    const r = id && BONDS[id], n = id ? bondUses(id) : 0, b = (act, label, kind = '') => `<button class="btn wide ${kind}" data-act="${act}" data-id="${id || ''}">${label}</button>`;
+    openDlg(`<h2>${r ? 'Change this relationship' : 'Add a relationship type'}</h2>${r ? `<p class="muted">${count(n, 'pair has', 'pairs have')} this.</p>` : ''}${text('rname', 'What is it called?', r ? r[1] : '', 'autocapitalize="sentences" placeholder="Like Teacher"')}${text('rback', 'What is it the other way?', r?.[2] || '', 'autocapitalize="sentences" placeholder="Like Student"')}<p class="muted" style="margin:-6px 0 12px;font-size:14px">Leave it blank if it's the same both ways, like Friend.</p>
+      ${r ? '' : field('Where does it go?', `<select id="rgroup">${Object.entries(GROUPS).map(([g, l]) => `<option value="${g}" ${g === 'friend' ? 'selected' : ''}>${l}</option>`).join('')}</select>`, 'rgroup')}<p class="err" id="relerr" role="alert"></p>${b('relation-save', 'Save', 'main')}${r ? b('relation-off', r[3] ? 'Put it back on the list' : 'Take it off the list') : ''}${r && !n && !BASE_BONDS[id] ? b('relation-gone', 'Delete it', 'bad') : ''}`);
+  },
+  'relation-save'({ dataset: { id } }) {
+    const name = $('#rname').value.trim(), typed = $('#rback').value.trim(), back = same(typed, name) ? '' : typed, bad = m => { $('#relerr').textContent = m; };
+    if (!name) return bad('Type what it is called first.');
+    const twin = Object.entries(BONDS).filter(([k]) => k !== id).flatMap(([, b]) => [b[1], b[2]]).find(t => t && (same(t, name) || (back && same(t, back))));
+    if (twin) return bad(`You already have one called ${twin}.`);
+    return saveStaff('relations', { id: id || newId(), group: id ? BONDS[id][0] : $('#rgroup').value, off: id ? !!BONDS[id][3] : false }, { name, back });
+  },
+  'relation-off'({ dataset: { id } }) { const [group, name, back, off] = BONDS[id]; return saveStaff('relations', { id, group, name, back: back || '' }, { off: !off }); },
+  async 'relation-gone'({ dataset: { id } }) { try { await commit([{ in: 'relations', del: id }]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); } closeDlg(); render(); },
   job({ dataset: { v } }) {
     const n = all('people').filter(p => p.job === v).length;
     openDlg(`<h2>${esc(v)}</h2><p>${count(n, 'person has', 'people have')} this job.</p><input class="search" id="jobname" data-v="${esc(v)}" value="${esc(v)}" aria-label="Job name" maxlength="200" autocomplete="off"><button class="btn main wide" data-act="job-save">Save</button><button class="btn bad wide" data-act="job-none">Take this job away from ${n === 1 ? 'them' : 'everyone'}</button>`);
@@ -2060,17 +2137,16 @@ const acts = {
   'add-tag': el => makeTag(el), 'add-group': () => makeGroup(),
   'pp-put': ({ dataset: d }) => picker.done(d.p),
   bonds({ dataset: { p } }) {
-    openDlg(`<h2>${esc(firstName(p))}'s relationships</h2><p class="muted">Pick what the other person is to ${esc(firstName(p))}.</p>${Object.entries(GROUPS).map(([g, l]) => `<h3>${l}</h3><div class="chips" style="margin:0">${bondPicks(g).map(([k, flip, t]) => `<button class="chip" data-act="bond-kind" data-p="${p}" data-k="${k}" data-flip="${flip}">${t}</button>`).join('')}</div>`).join('')}`);
-  },
-  'bonds-edit'({ dataset: { p } }) {
-    openDlg(`<h2>Edit a relationship</h2><p class="muted">Tap the person you want to change or take off.</p>${listOf(bondsOf(p).map(x => `<li><button class="row" data-act="bond-edit" data-id="${x.b.id}" data-p="${p}">${pic(x.other)}<span><small>${esc(x.label)}</small><b>${esc(x.other.name)}</b></span></button></li>`))}`);
+    openDlg(`<h2>${esc(firstName(p))}'s relationships</h2><p class="muted">Pick what the other person is to ${esc(firstName(p))}.</p>${Object.entries(GROUPS).filter(([g]) => bondPicks(g).length).map(([g, l]) => `<h3>${l}</h3><div class="chips" style="margin:0">${bondPicks(g).map(([k, flip, t]) => `<button class="chip" data-act="bond-kind" data-p="${p}" data-k="${k}" data-flip="${flip}">${esc(t)}</button>`).join('')}</div>`).join('')}`);
   },
   'bond-kind'({ dataset: { p, k, flip } }) {
     const me = data.people.get(p), g = BONDS[k][0], now = new Map(bondsOf(p).filter(x => x.group === g).map(x => [x.other.id, x.label]));
     const near = x => g === 'family' ? !!me.familyId && x.familyId === me.familyId : x.workIds?.some(w => me.workIds?.includes(w)) || (x.schoolId && x.schoolId === me.schoolId) || (houseOf(x) && houseOf(me) && houseOf(x).streetId === houseOf(me).streetId);
     pickPerson(`${firstName(p)}: ${BONDS[k][flip ? 2 : 1]}`, { ok: x => x.id !== p, first: near, hint: x => now.has(x.id) && 'Now: ' + now.get(x.id), done: q => saveBond(p, q, k, flip) });
   },
-  prof(el) { profTab.set(el.dataset.id, el.dataset.v); document.querySelectorAll('.seg .chip').forEach(c => c.setAttribute('aria-pressed', c === el)); const { id, v } = el.dataset; $('#prof').innerHTML = data.people.has(id) ? PROFILE[v][1](id) : pages.workplace(id, v); fillPhotos(now); },
+  prof(el) {
+    if (form) return showTab(el.dataset.id, el.dataset.v);
+    profTab.set(el.dataset.id, el.dataset.v); document.querySelectorAll('.seg .chip').forEach(c => c.setAttribute('aria-pressed', c === el)); const { id, v } = el.dataset; $('#prof').innerHTML = data.people.has(id) ? PROFILE[v][1](id) : pages.workplace(id, v); fillPhotos(now); },
   law(el) { ui.law = el.dataset.v; document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el)); $('#results').innerHTML = policeResults(); },
   'edit-on'() { if (!editOn.delete(now)) editOn.add(now); render(); },
   done: () => finish(),
