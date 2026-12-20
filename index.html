@@ -222,16 +222,9 @@ input[type=date] { -webkit-appearance: none; appearance: none; text-align: left;
 .lock { transition: filter .3s; } .lock.deep { background: radial-gradient(circle at 50% 0, #5a2291, #24103a 38%, #0a0410 72%); } .lock.deep p { color: #dcb3ff; } .lock.deep .dots i { background: #cfa4ff; border-color: #cfa4ff; box-shadow: 0 0 12px #cfa4ff; } .lock.deep svg { stroke: #cfa4ff; }
 .lock .guy { display: none; width: 104px; height: 104px; stroke: none; filter: drop-shadow(0 0 14px #a855f7); }
 .lock.deep .shield { display: none; } .lock.deep .guy { display: inline-block; } .lock.deep p { font-size: 22px; letter-spacing: .12em; } .lock.deep .keys { opacity: .35; }
-.lock.deep .guy { animation: glitch 1.5s steps(1) both; } .lock.deep h1, .lock.deep p { animation: glitchtext 1.5s steps(1) both; } .lock.deep > div { animation: slip 1.5s steps(1) both; }
-@keyframes glitch {
-  0% { transform: translateX(-9px) skewX(14deg); clip-path: inset(0 0 55% 0); filter: drop-shadow(5px 0 #ff2bd6) drop-shadow(-5px 0 #2be8ff); }
-  10% { transform: translateX(8px); clip-path: inset(35% 0 12% 0); } 20% { transform: translateX(-5px) skewX(-10deg); clip-path: inset(-40px); filter: drop-shadow(-6px 0 #ff2bd6) drop-shadow(6px 0 #2be8ff); }
-  32% { transform: none; clip-path: inset(-40px); filter: drop-shadow(0 0 14px #a855f7); } 58% { transform: translateX(7px) skewX(8deg); clip-path: inset(18% 0 30% 0); filter: drop-shadow(5px 0 #ff2bd6) drop-shadow(-5px 0 #2be8ff); }
-  66% { transform: translateX(-4px); clip-path: inset(-40px); } 74%, 100% { transform: none; clip-path: inset(-40px); filter: drop-shadow(0 0 14px #a855f7); }
-}
-@keyframes glitchtext { 0%, 20%, 58% { text-shadow: 4px 0 #ff2bd6, -4px 0 #2be8ff; transform: translateX(4px); } 10%, 66% { text-shadow: -3px 0 #ff2bd6, 3px 0 #2be8ff; transform: translateX(-5px); } 32%, 74%, 100% { text-shadow: none; transform: none; } }
-@keyframes slip { 0%, 58% { transform: translateX(-5px); } 10%, 66% { transform: translateX(6px); } 20%, 32%, 74%, 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .lock.deep .guy, .lock.deep h1, .lock.deep p, .lock.deep > div { animation: none; } }
+.lock.deep .guy { stroke: none; } .lock.deep .guy, .lock.deep h1, .lock.deep p { animation: glitch .45s steps(1) both; }
+@keyframes glitch { 0% { transform: translateX(-3px); filter: drop-shadow(2px 0 #ff2bd6aa) drop-shadow(-2px 0 #2be8ffaa); } 30% { transform: translateX(2px); filter: drop-shadow(-1px 0 #ff2bd6aa) drop-shadow(1px 0 #2be8ffaa); } 55% { transform: none; } 75% { transform: translateX(-1px); filter: drop-shadow(1px 0 #ff2bd6aa) drop-shadow(-1px 0 #2be8ffaa); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lock.deep .guy, .lock.deep h1, .lock.deep p { animation: none; } }
 .badge.secret { background: #4b2a63; color: #fff; } .badge.bad { background: #b3261e; color: #fff; }
 .lawnote { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-bottom: 16px; padding: 12px 14px; border-radius: 12px; text-decoration: none; background: #c9762b; color: #1a0f04; }
 .lawnote.bad { background: #b3261e; color: #fff; }
@@ -1999,7 +1992,7 @@ function underPage() {
     ${secret.length ? `<h2>Secret crimes</h2>${listOf(secret.map(gangCrime))}` : ''}
     ${run.length ? `<h2>On the run</h2>${listOf(run.map(p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(lawStatus(p)[0] + ', ' + reward(wantedOf(p)).toLowerCase())}</small></span></a></li>`))}` : ''}`;
 }
-const lockPage = () => { typed = ''; return `<div class="lock" id="lock"><div><svg class="guy" viewBox="0 0 100 100" aria-hidden="true"><path fill="#050308" d="M8 100c0-25 15-35 29-38l13 9 13-9c14 3 29 13 29 38z"/><path fill="#17101f" d="M37 62l13 38 13-38 8 5-10 33H39L29 67z"/><circle cx="50" cy="44" r="19" fill="#0b0710"/><path fill="#050308" d="M31 49q19 11 38 0v8q-8 14-19 14T31 57z"/><path fill="#050308" d="M12 35q38-13 76 0-6 6-38 6t-38-6z"/><path fill="#050308" d="M28 33q1-24 13-24 5 0 9 4 4-4 9-4 12 0 13 24-22-7-44 0z"/><path fill="#7d3fb8" d="M28 33q22-7 44 0v-5q-22-6-44 0z"/><path fill="#e9d2ff" d="M37 43l10 3-1 3q-7 0-9-6zM63 43l-10 3 1 3q7 0 9-6z"/></svg><svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.400 8.500-8 10-4.600-1.500-8-5-8-10v-6zM9 11.500h6v4.500H9zM10 11.500V10a2 2 0 0 1 4 0v1.500"/></svg><h1>Builder City Government</h1><p id="pinmsg" role="status">Enter your 4-digit password</p><div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-act="pin" data-v="${n}">${n}</button>`).join('')}<span></span><button data-act="pin" data-v="0">0</button><button class="del" data-act="pin" data-v="del">Delete</button></div></div></div>`; };
+const lockPage = () => { typed = ''; return `<div class="lock" id="lock"><div><svg class="guy" viewBox="0 0 100 100" aria-hidden="true"><g fill="#08040d"><path d="M14 100c0-22 14-32 36-32s36 10 36 32z"/><circle cx="50" cy="48" r="20"/><rect x="14" y="31" width="72" height="8" rx="4"/><path d="M30 33l4-19q1-5 6-5h20q5 0 6 5l4 19z"/></g><g fill="#e9d2ff"><rect x="38" y="45" width="9" height="4" rx="2"/><rect x="53" y="45" width="9" height="4" rx="2"/></g></svg><svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.400 8.500-8 10-4.600-1.500-8-5-8-10v-6zM9 11.500h6v4.500H9zM10 11.500V10a2 2 0 0 1 4 0v1.500"/></svg><h1>Builder City Government</h1><p id="pinmsg" role="status">Enter your 4-digit password</p><div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-act="pin" data-v="${n}">${n}</button>`).join('')}<span></span><button data-act="pin" data-v="0">0</button><button class="del" data-act="pin" data-v="del">Delete</button></div></div></div>`; };
 // A bell made by the phone itself, so there is no sound file to download.
 let speaker;
 function ding() {
@@ -2013,20 +2006,27 @@ function ding() {
     }
   } catch (e) { console.warn('No sound', e); }
 }
+function breakIn(box) {
+  delete box.dataset.frozen; unlocked = underOpen = true; if (location.hash === '#/gov') side = 'under';
+  box.classList.remove('no'); box.classList.add('deep'); $('#pinmsg').textContent = "YOU'RE IN";
+  setTimeout(() => { if ($('#lock') === box) render(); }, 1100);
+}
 function pressPin(k) {
-  const box = $('#lock'); if (!box || typed.length === 4) return;
+  const box = $('#lock'); if (box?.dataset.frozen) return breakIn(box); if (!box || typed.length === 4) return;
   typed = k === 'del' ? typed.slice(0, -1) : typed + k;
   const show = () => box.querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i < typed.length));
   box.classList.remove('no'); $('#pinmsg').textContent = 'Enter your 4-digit password'; show();
   if (typed.length < 4) return;
-  if (typed === PIN || typed === PIN2) {
-    const deep = typed === PIN2, [a, b] = location.hash.slice(2).split('/'), stay = deep || !needsUnder(a, b);
-    unlocked = true; if (deep) { underOpen = true; if (a === 'gov') side = 'under'; }
-    box.classList.add(deep ? 'deep' : 'good'); $('#pinmsg').textContent = deep ? "YOU'RE IN" : 'ACCESS GRANTED';
-    setTimeout(() => { if (!$('#lock')) return; if (stay) render(); else location.replace('#/gov'); }, deep ? 1700 : 800);
-    if (!deep) ding();
-  }
-  else setTimeout(() => { typed = ''; box.classList.add('no'); if ($('#pinmsg')) $('#pinmsg').textContent = 'ACCESS DENIED. Try again.'; show(); }, 200);
+  const deny = () => { box.classList.add('no'); $('#pinmsg').textContent = 'ACCESS DENIED. Try again.'; };
+  const here = () => $('#lock') === box; // still on the keypad, not gone to another page
+  const [a, b] = location.hash.slice(2).split('/');
+  if (typed === PIN) {
+    unlocked = true; box.classList.add('good'); $('#pinmsg').textContent = 'ACCESS GRANTED'; ding();
+    setTimeout(() => { if (!here()) return; if (needsUnder(a, b)) location.replace('#/gov'); else render(); }, 800);
+  } else if (typed === PIN2) {
+    // Says denied and looks frozen, with the circles still filled in. The next key pressed breaks in.
+    setTimeout(() => { if (here()) { deny(); box.dataset.frozen = '1'; } }, 200);
+  } else setTimeout(() => { if (here()) { typed = ''; deny(); show(); } }, 200);
 }
 /* ---------- just looking, or editing ---------- */
 // Every page is just for looking: anything that adds or changes something is hidden.
