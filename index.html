@@ -40,7 +40,14 @@ p { margin: 0 0 12px; }
 
 header { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); padding: env(safe-area-inset-top) 16px 0; }
 .bar { max-width: 720px; min-height: 52px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.brand { font-weight: 700; }
+.brand { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; font-weight: 700; } .brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .brand svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--link); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.at-country { --sign: #7a5312; --link: #74500f; --soft: #f5ecda; } .at-ocean { --sign: #0a5f94; --link: #0a5f94; --soft: #e2f0f9; }
+@media (prefers-color-scheme: dark) { .at-country { --sign: #8a6120; --link: #e9b866; --soft: #2e2616; } .at-ocean { --sign: #146fa8; --link: #74c4f2; --soft: #152834; } }
+.placebar { display: flex; align-items: flex-end; gap: 14px; height: 84px; margin: 0 0 16px; padding: 0 16px; border-radius: 16px; overflow: hidden; color: #fff; } .placebar svg { height: 70px; width: 112px; flex: none; } .placebar b { align-self: center; font-size: 22px; font-weight: 800; overflow-wrap: anywhere; min-width: 0; }
+.country.placebar, .country.placerow, .country.placedot { background: linear-gradient(100deg, #4f6b1d, #7a5312); } .ocean.placebar, .ocean.placerow, .ocean.placedot { background: linear-gradient(100deg, #063f66, #0c6d9b); } .ocean.placebar { background: linear-gradient(#7cc8ee, #7cc8ee) bottom / 100% 12px no-repeat, linear-gradient(100deg, #063f66, #0c6d9b); } .country.placebar { background: linear-gradient(#2f7a3f, #2f7a3f) bottom / 100% 6px no-repeat, linear-gradient(100deg, #4f6b1d, #7a5312); } .city.placerow, .city.placedot { background: linear-gradient(100deg, #0a5a3f, #17885f); }
+.placelist { display: grid; gap: 10px; } .placerow { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 10px 16px; border: 0; border-radius: 14px; color: #fff; text-align: left; } .placerow svg { flex: none; width: 70px; height: 44px; } .placerow span { flex: 1; min-width: 0; } .placerow b, .placerow small { display: block; } .placerow b { font-size: 18px; overflow-wrap: anywhere; } .placerow i { font-style: normal; font-size: 22px; font-weight: 700; } .placerow[aria-current=true] { outline: 3px solid var(--ink); outline-offset: 2px; }
+.placedot { flex: none; display: grid; place-items: center; width: 52px; height: 40px; border-radius: 10px; } .placedot svg { width: 42px; } .placenote { display: table; margin: 0 0 12px; padding: 3px 12px; border-radius: 14px; background: var(--soft); color: var(--link); font-size: 14px; font-weight: 600; }
+.daybtn.pay { margin-top: 14px; background: linear-gradient(100deg, #7a5600, #956c00); text-decoration: none; } .daybtn.pay small { color: #fff3cf; }
 .textbtn { background: none; border: 0; color: var(--link); font-weight: 600; min-height: 44px; padding: 0 4px; text-decoration: none; display: inline-flex; align-items: center; }
 main { max-width: 720px; margin: 0 auto; padding: 20px 16px calc(100px + env(safe-area-inset-bottom)); }
 main:focus { outline: none; }
@@ -326,7 +333,7 @@ function ask(title, text, yes, bad) {
 }
 
 /* ---------- saving (everything stays on this device) ---------- */
-const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods', 'bonds', 'pets', 'crimes', 'gangs', 'funds', 'relations', 'laws', 'awards', 'items', 'map', 'jobs', 'inspector']; // map: not used anymore, kept so phones and backups that have it still open
+const KINDS = ['people', 'families', 'houses', 'vehicles', 'streets', 'groups', 'tags', 'workplaces', 'couples', 'foods', 'bonds', 'pets', 'crimes', 'gangs', 'funds', 'relations', 'laws', 'awards', 'items', 'map', 'jobs', 'inspector', 'places', 'paydays']; // map: not used anymore, kept so phones and backups that have it still open
 const STORES = [...KINDS, 'photos'];
 const data = Object.fromEntries(KINDS.map(k => [k, new Map()]));
 let idb;
@@ -340,7 +347,7 @@ function starterTags() {
 }
 const wait = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function openDb() {
-  const r = indexedDB.open('builder-city', 14);
+  const r = indexedDB.open('builder-city', 15);
   r.onupgradeneeded = e => {
     [...STORES, 'sync'].forEach(s => r.result.objectStoreNames.contains(s) || r.result.createObjectStore(s, { keyPath: 'id' }));
     if (e.oldVersion < 2) for (const [k, xs] of Object.entries(starterTags())) xs.forEach(x => r.transaction.objectStore(k).put(x));
@@ -406,7 +413,7 @@ const carsOf = p => (p.vehicleIds || []).map(id => data.vehicles.get(id)).filter
 const carsAt = id => all('vehicles').filter(v => v.workId === id).sort(byName);
 const vehName = v => v.name + (v.plate ? ' (' + v.plate + ')' : '');
 const lic = v => v.plate ? `<span class="lic">${esc(v.plate)}</span>` : '';
-const houseName = h => { const s = data.streets.get(h.streetId)?.name; if (!s) return (h.number ? 'Number ' + h.number + ', n' : 'N') + 'o street yet'; return h.number ? h.number + ' ' + s : s + ' (no number yet)'; };
+const houseName = h => { const s = data.streets.get(h.streetId)?.name; if (!s) return (h.number ? 'Number ' + h.number + ', n' : 'N') + 'o street'; return h.number ? h.number + ' ' + s : s + ' (no number yet)'; };
 // Houses are residential. Workplaces are commercial, unless they are marked as recreational.
 const USES = { residential: 'Residential', commercial: 'Commercial', recreational: 'Recreational' };
 const useOf = w => w.use === 'recreational' ? 'recreational' : 'commercial';
@@ -452,19 +459,19 @@ const FILTERS = { all: ['Everyone', () => true], nohome: ['No home', p => p.home
 const missingOf = p => [!p.thumb && 'photo', !famOf(p) && 'family', !p.homeType && 'home', !p.job && !isYoung(p) && 'job', p.age == null && 'age'].filter(Boolean);
 
 function peopleResults() {
-  const found = people().filter(p => FILTERS[ui.filter][1](p) && (!data.tags.has(ui.tag) || p.tagIds?.includes(ui.tag)) && matches(searchText(p), ui.q.trim()));
-  if (!data.people.size) return empty('Nobody lives here yet. Tap Edit, then Add person to start.');
+  const found = people().filter(p => inPlace('people', p) && FILTERS[ui.filter][1](p) && (!data.tags.has(ui.tag) || p.tagIds?.includes(ui.tag)) && matches(searchText(p), ui.q.trim()));
+  if (!hereOf('people').length) return empty('Nobody lives here yet. Tap Edit, then Add person to start.');
   return `<p class="muted">${count(found.length, 'person', 'people')}</p>` + (found.length ? listOf(found.map(personRow)) : empty('No one matches that.'));
 }
 function familyResults() {
-  const fs = all('families').sort(byName).filter(f => matches(famName(f).toLowerCase(), ui.fq.trim()));
-  if (!data.families.size) return empty('No families yet. Tap Edit, then Add family to start.');
+  const at = new Map(all('families').map(f => [f.id, famPlaces(f)])), here = all('families').filter(f => ui.place in at.get(f.id)), fs = here.sort(byName).filter(f => matches(famName(f).toLowerCase(), ui.fq.trim()));
+  if (!here.length) return empty('No families yet. Tap Edit, then Add family to start.');
   const size = new Map(); for (const p of data.people.values()) size.set(p.familyId, (size.get(p.familyId) || 0) + 1);
-  return fs.length ? listOf(fs.map(f => `<li><a class="row" href="#/family/${f.id}">${pic(f)}<span><b>${esc(famLabel(f))}</b><small>${count(size.get(f.id) || 0, 'person', 'people')}</small></span></a></li>`)) : empty('No families match that.');
+  return fs.length ? listOf(fs.map(f => `<li><a class="row" href="#/family/${f.id}">${pic(f)}<span><b>${esc(famLabel(f))}</b><small>${Object.keys(at.get(f.id)).length > 1 ? esc(famSplit(f)) : count(size.get(f.id) || 0, 'person', 'people')}</small></span></a></li>`)) : empty('No families match that.');
 }
 const TREE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.500V12M5 16.500V12h14v4.500"/></svg>';
 function soloRow() {
-  const n = people().filter(p => !famOf(p)).length;
+  const n = hereOf('people').filter(p => !famOf(p)).length;
   return `<ul class="list" style="margin-bottom:14px"><li><a class="row" href="#/solo"><span class="plate none">${n}</span><span><b>On their own</b><small>People with no family</small></span></a></li>${data.couples.size ? `<li><a class="row" href="#/tree"><span class="plate none">${TREE_ICON}</span><span><b>All family trees</b><small>Every connected family at once</small></span></a></li>` : ''}${kinRow()}</ul>`;
 }
 function propertyResults() {
@@ -476,14 +483,14 @@ function propertyResults() {
     for (const w of worksOf(p)) { staff.set(w.id, [...(staff.get(w.id) || []), p]); if (!w.ownerIds?.includes(p.id)) bump('works', w.id); }
   }
   const found = [
-    ...all('houses').map(h => ({ x: h, use: 'residential', href: '#/house/' + h.id, name: h.nick || houseName(h), addr: h.nick ? houseName(h) : '', rentable: forRent(h), info: [count(got('lives', h.id), 'person', 'people'), got('rent', h.id) && count(got('rent', h.id), 'tenant', 'tenants'), forRent(h) && 'For rent'].filter(Boolean).join(', '), words: [h.nick, houseName(h), h.desc, 'residential', forRent(h) && 'for rent', got('rent', h.id) && 'tenant', landlord(h) && famName(landlord(h))] })),
-    ...all('workplaces').map(w => ({ x: w, use: useOf(w), href: '#/workplace/' + w.id, name: w.name, addr: workAddr(w), info: [(useOf(w) === 'commercial' || got('works', w.id)) && count(got('works', w.id), 'employee', 'employees'), w.school && count(got('school', w.id), 'student', 'students')].filter(Boolean).join(', '), words: [w.name, workAddr(w), w.desc, useOf(w), w.school && 'school education', ...ownersOf(w).map(p => p.name), ...carsAt(w.id).flatMap(v => [v.name, v.plate]), ...(staff.get(w.id) || []).flatMap(p => [p.name, p.job])] }))
+    ...hereOf('houses').map(h => ({ x: h, use: 'residential', href: '#/house/' + h.id, name: h.nick || houseName(h), addr: h.nick ? houseName(h) : '', rentable: forRent(h), info: [count(got('lives', h.id), 'person', 'people'), got('rent', h.id) && count(got('rent', h.id), 'tenant', 'tenants'), forRent(h) && 'For rent'].filter(Boolean).join(', '), words: [h.nick, houseName(h), h.desc, 'residential', forRent(h) && 'for rent', got('rent', h.id) && 'tenant', landlord(h) && famName(landlord(h))] })),
+    ...hereOf('workplaces').map(w => ({ x: w, use: useOf(w), href: '#/workplace/' + w.id, name: w.name, addr: workAddr(w), info: [(useOf(w) === 'commercial' || got('works', w.id)) && count(got('works', w.id), 'employee', 'employees'), w.school && count(got('school', w.id), 'student', 'students')].filter(Boolean).join(', '), words: [w.name, workAddr(w), w.desc, useOf(w), w.school && 'school education', ...ownersOf(w).map(p => p.name), ...carsAt(w.id).flatMap(v => [v.name, v.plate]), ...(staff.get(w.id) || []).flatMap(p => [p.name, p.job])] }))
   ].filter(o => (ui.use === 'all' || o.use === ui.use) && (!ui.rent || o.rentable) && matches(o.words.filter(Boolean).join(' ').toLowerCase(), q));
   found.sort((a, b) => houseSort(a.x, b.x) || byName(a, b));
   const row = o => `<li><a class="row" href="${o.href}"><span class="plate ${o.x.number ? '' : 'none'}">${esc(o.x.number || 'No #')}</span><span><b>${esc(o.name)}</b>${o.addr ? `<small>${esc(o.addr)}</small>` : ''}<small>${esc([ui.use === 'all' && USES[o.use], o.info].filter(Boolean).join(', ') || USES[o.use])}</small></span>${o.x.thumb ? pic(o.x) : ''}</a></li>`;
   const everything = ui.use === 'all' && !q, by = new Map(); for (const o of found) { const k = data.streets.has(o.x.streetId) ? o.x.streetId : ''; by.set(k, [...(by.get(k) || []), o]); }
-  const streets = all('streets').sort(byName).filter(s => everything || by.has(s.id)).map(s => `<h2>${esc(s.name)}</h2>` + (by.has(s.id) ? listOf(by.get(s.id).map(row)) : '<p class="muted">Nothing on this street yet.</p>')).join('') + (by.has('') ? '<h2>No street yet</h2>' + listOf(by.get('').map(row)) : '');
-  const elsewhere = q || !['all', 'residential'].includes(ui.use) ? [] : ['vehicle', 'work', 'nohome'].map(k => [k, people().filter(FILTERS[k][1]).length]).filter(x => x[1]);
+  const streets = hereOf('streets').sort(byName).filter(s => everything || by.has(s.id)).map(s => `<h2>${esc(s.name)}</h2>` + (by.has(s.id) ? listOf(by.get(s.id).map(row)) : '<p class="muted">Nothing on this street yet.</p>')).join('') + (by.has('') ? '<h2>No street</h2>' + listOf(by.get('').map(row)) : '');
+  const elsewhere = q || !['all', 'residential'].includes(ui.use) ? [] : ['vehicle', 'work', 'nohome'].map(k => [k, hereOf('people').filter(FILTERS[k][1]).length]).filter(x => x[1]);
   return (found.length ? `<p class="muted" style="margin:0">${count(found.length, 'property', 'properties')}</p>` : '') +
     (streets || empty(q ? 'No properties match that.' : ui.use === 'all' ? 'No properties yet. Tap Edit, then Add property to start.' : `No ${ui.use} properties yet. Tap Edit, then Add property to start.`)) +
     (elsewhere.length ? '<h2>Living somewhere else</h2>' + listOf(elsewhere.map(([k, c]) => `<li><a class="row" href="#/people" data-act="jump" data-v="${k}"><span class="plate none">${c}</span><span><b>${FILTERS[k][0]}</b></span></a></li>`)) : '') +
@@ -498,23 +505,213 @@ function notices() {
   if (Number(localStorage.getItem('bc-changes') || 0) >= 25) h += `<div class="note"><p>You've made a lot of changes since your last backup. <a href="#/more">Make a backup</a></p></div>`;
   return h;
 }
+/* ---------- places: the city, the country and the ocean ---------- */
+// Streets, homes, shops, vehicles and people each belong to a place. Most work it out from something else: a home from
+// its street, a person from their home. Nothing written down means the main city, so everything from before is there.
+const PLACES = { city: ['Builder City'], country: ['Country'], ocean: ['Ocean'] };
+const placeName = k => data.places.get(k)?.name || PLACES[k][0], okPlace = k => Object.hasOwn(PLACES, k || '') ? k : 'city';
+ui.place = okPlace(localStorage.getItem('bc-place')); ui.stats = 'all';
+const placeOfRec = x => okPlace(x?.place);
+const placeOf = {
+  streets: placeOfRec, houses: h => placeOfRec(data.streets.get(h.streetId) || h), workplaces: w => placeOfRec(data.streets.get(w.streetId) || w),
+  people: p => { const h = p.homeType === 'house' ? data.houses.get(p.homeId) : null, w = p.homeType === 'work' ? data.workplaces.get(p.homeId) : null; return h ? placeOf.houses(h) : w ? placeOf.workplaces(w) : placeOfRec(p); },
+  vehicles: v => { const w = data.workplaces.get(v.workId), d = !w && all('people').find(p => p.vehicleIds?.includes(v.id)); return w ? placeOf.workplaces(w) : d ? placeOf.people(d) : placeOfRec(v); }
+};
+// How many of a family live in each place. A family with nobody in it stays where it was made.
+function famPlaces(f) { const n = {}; for (const p of data.people.values()) if (p.familyId === f.id) { const k = placeOf.people(p); n[k] = (n[k] || 0) + 1; } if (!Object.keys(n).length) n[placeOfRec(f)] = 0; return n; }
+const inPlace = (k, x, at = ui.place) => k === 'families' ? at in famPlaces(x) : placeOf[k](x) === at, hereOf = (k, at = ui.place) => all(k).filter(x => inPlace(k, x, at));
+const morePlaces = () => data.places.size > 0 || ui.place !== 'city' || ['streets', 'houses', 'workplaces', 'vehicles', 'people', 'families'].some(k => all(k).some(x => x.place && x.place !== 'city'));
+const placeTag = (k, x) => morePlaces() ? placeName(placeOf[k](x)) : '', awayTag = (k, x) => placeOf[k](x) === ui.place ? '' : ` (${placeName(placeOf[k](x))})`;
+const famSplit = f => { const n = famPlaces(f), ks = Object.keys(PLACES).filter(k => n[k]); return ks.map(k => `${n[k]} in ${placeName(k)}`).join(', '); };
+const nearFirst = k => (a, b) => (placeOf[k](a) !== ui.place) - (placeOf[k](b) !== ui.place);
+const newPlace = (at = ui.place) => at === 'city' ? {} : { place: at };
+const placeCounts = k => `${count(hereOf('people', k).length, 'person', 'people')}, ${count(hereOf('houses', k).length + hereOf('workplaces', k).length, 'property', 'properties')}`;
+function placeMenu() {
+  openDlg(`<h2>Where to?</h2><div class="placelist">${Object.keys(PLACES).map(k => `<button class="placerow ${k}" data-act="place-go" data-v="${k}" aria-current="${k === ui.place}">${PLACE_ART[k]}<span><b>${esc(placeName(k))}</b><small>${placeCounts(k)}</small></span>${k === ui.place ? '<i>✓</i>' : ''}</button>`).join('')}</div>${visitor() ? '' : '<a class="btn wide" style="margin-top:14px" href="#/places">Change the names</a>'}`);
+}
+const pickPlace = at => field('Where is it?', `<select id="place" name="place">${Object.keys(PLACES).map(k => `<option value="${k}" ${k === at ? 'selected' : ''}>${esc(placeName(k))}</option>`).join('')}</select>`, 'place');
+function placeField(kind, r) {
+  const k = PLURAL[kind]; if (!placeOf[k]) return kind === 'family' && !form.isNew && !all('people').some(p => p.familyId === r.id) ? pickPlace(placeOfRec(r)) : '';
+  const at = form.isNew ? placeOfRec(r) : placeOf[k](r), box = pickPlace(at);
+  if (kind === 'street') return box + (form.isNew ? '' : '<p class="muted" style="margin:-12px 0 0">Everything on this street moves with it, and so do the people who live there.</p>');
+  if (kind === 'house' || kind === 'workplace') return `<div data-when="streetId=">${box}</div>`;
+  if (kind === 'vehicle') return `<div data-when="workId=">${all('people').some(p => p.vehicleIds?.includes(r.id)) ? `<p class="muted" style="margin:0">It stays with its owner, in ${esc(placeName(at))}.</p>` : box}</div>`;
+  return `<div data-when="homeType!=house"><div data-when="homeType!=work">${box}</div></div>`;
+}
+// Keeps the written-down place the same as the real one, so someone who loses their home stays where they were.
+function setPlace(kind, rec, v, ops) {
+  if (!placeOf[PLURAL[kind]] && kind !== 'family') return;
+  const look = (k, id) => ops.find(o => o.in === k && o.put?.id === id)?.put || data[k].get(id), at = x => x ? placeOfRec(look('streets', x.streetId) || x) : '';
+  const boss = kind === 'person' ? (rec.homeType === 'house' ? at(look('houses', rec.homeId)) : rec.homeType === 'work' ? at(look('workplaces', rec.homeId)) : '') : kind === 'vehicle' ? at(look('workplaces', rec.workId)) : ['house', 'workplace'].includes(kind) && rec.streetId ? at(rec) : '';
+  const k = boss || ($('#form').elements.place ? okPlace(v('place')) : placeOfRec(rec)); if (k === 'city') delete rec.place; else rec.place = k;
+}
+const PLACE_ART = {
+  city: '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M4 40V16h12v24zM18 40V6h14v34zM34 40V20h11v20zM47 40V11h13v29z" fill="#fff" fill-opacity=".9"/><path d="M8 20h4v4H8zM22 11h6v4h-6zM22 20h6v4h-6zM38 25h4v4h-4zM51 16h5v4h-5zM51 25h5v4h-5z" fill="#c98a00"/></svg>',
+  country: '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M0 40L22 6l12 18 8-10 22 26z" fill="#fff" fill-opacity=".35"/><path d="M22 6l6 9-4 3-3-2-4 2z" fill="#fff"/><path d="M30 40V29l8-6 8 6v11z" fill="#a85f2c"/><path d="M28 30l10-8 10 8" fill="none" stroke="#4a230b" stroke-width="3"/><path d="M55 40V19l6 13H49l6-13" fill="#2f9a52"/><path d="M12 40v-7H7l5-11 5 11h-5" fill="#2f9a52"/></svg>',
+  ocean: '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M14 22h36l-6 10H20z" fill="#fff"/><path d="M31 21V5l14 13v3zM29 21V9L19 18v3z" fill="#ffd23f"/><path d="M0 31q8-5 16 0t16 0 16 0 16 0v9H0z" fill="#7cc8ee"/><path d="M8 37q3-3 7 0-4 3-7 0zm7 0l4-2v4z" fill="#ff8a3d"/></svg>'
+};
+const placeBar = () => `<div class="placebar ${ui.place}">${PLACE_ART[ui.place]}<b>${esc(placeName(ui.place))}</b></div>`;
+function placesPage() {
+  return pageTop('Places') + `<p class="muted">Tap a place to change its name.</p>${listOf(Object.keys(PLACES).map(k => `<li><button class="row" data-act="place-name" data-k="${k}"><span class="placedot ${k}">${PLACE_ART[k]}</span><span><b>${esc(placeName(k))}</b><small>${placeCounts(k)}</small></span></button></li>`))}
+    <h2>Moving things</h2><p>To move a street, home, shop, vehicle or person, open it, tap Edit, and change where it is. Moving a street moves everything on it.</p>`;
+}
+// The numbers at the top of More, for one place or all of them.
+function statsBox() {
+  const at = ui.stats, xs = k => at === 'all' ? all(k) : hereOf(k, at), ws = xs('workplaces'), f = new Set(xs('families').map(x => x.id)), pets = all('pets').filter(x => at === 'all' || f.has(x.familyId));
+  return `<div class="chips" role="group" aria-label="Count which place">${['all', ...Object.keys(PLACES)].map(k => `<button class="chip" data-act="stats" data-v="${k}" aria-pressed="${k === at}">${k === 'all' ? 'All' : esc(placeName(k))}</button>`).join('')}</div>
+    <dl>${line('Citizens', xs('people').length)}${line('Families', f.size)}${line('Residential properties', xs('houses').length)}${line('Commercial properties', ws.filter(w => useOf(w) === 'commercial').length)}${line('Recreational properties', ws.filter(w => useOf(w) === 'recreational').length)}${line('Vehicles', xs('vehicles').length)}${line('Pets', pets.length)}</dl>`;
+}
+// On someone's or something's page: which place it is in.
+function placeNote(a, id) {
+  const k = PLURAL[a], x = data[k]?.get(id); if (!x || !morePlaces()) return '';
+  if (a === 'family') { const t = famSplit(x); return t ? `<p class="placenote">${esc(t)}</p>` : ''; }
+  return placeOf[k] && a !== 'street' ? `<p class="placenote">${esc(placeTag(k, x))}</p>` : '';
+}
+
+/* ---------- payday: workers get paid, then they go shopping ---------- */
+const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WEEKLONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], WORKWEEK = [1, 2, 3, 4, 5], DAYPAY = 100;
+const daysText = d => { const s = [...new Set(d)].sort().join(''); return s === '0123456' ? 'every day' : s === '12345' ? 'Monday to Friday' : s === '06' ? 'weekends' : !s ? 'no days' : [...s].map(x => WEEK[x]).join(', '); };
+// A worker's own pay and days, or the shop's, or $100 from Monday to Friday.
+const shiftOf = (p, w) => { const s = p.shifts?.[w.id] || {}; return { pay: s.pay ?? w.pay ?? DAYPAY, days: s.days || w.days || WORKWEEK, own: s.pay != null || !!s.days, paid: s.paid || '' }; };
+const staffOf = w => people().filter(p => p.workIds?.includes(w.id) && !w.ownerIds?.includes(p.id));
+const priceOf = x => { const n = Number(x.price.replace(/[$,]/g, '')); return x.price && Number.isFinite(n) && n > 0 && n < 1e7 ? n : 0; };
+const menuOf = w => siteItems(w.site?.items).map(x => ({ name: x.name, price: priceOf(x) })).filter(x => x.price);
+const sells = w => !w.school && (menuOf(w).length > 0 || (useOf(w) === 'commercial' && ownersOf(w).length > 0 && !['police', 'hospital', 'fire'].includes(w.site?.style)));
+const paydayOn = d => data.paydays.get('pay-' + d), paydaysPast = () => all('paydays').sort((a, b) => b.day.localeCompare(a.day));
+const gotPaid = (p, w) => shiftOf(p, w).paid === todayIso() || !!paydayOn(todayIso())?.paid.some(x => x[0] === p.id && x[1] === w.id);
+// Keeps track of everyone's money while a payday is worked out. Nothing is saved until the end.
+function ledger() {
+  const bal = new Map(), L = { city: { wages: 0, sales: 0 }, cash: cityCash() };
+  const key = id => { const w = purse(id), k = w.in + '/' + w.rec.id; if (!bal.has(k)) bal.set(k, { in: w.in, id: w.rec.id, was: w.rec.wealth || 0, now: w.rec.wealth || 0 }); return bal.get(k); };
+  const owners = w => [...new Set(ownersOf(w).map(p => key(p.id)))];
+  L.has = id => key(id).now;
+  L.add = (id, n) => { const x = key(id); x.now = cents(x.now + n); };
+  // Owners split it evenly. If one runs out, the others cover the rest.
+  L.take = (w, amount) => {
+    const xs = owners(w).sort((a, b) => a.now - b.now); let left = Math.round(amount * 100);
+    if (!xs.length) { if (L.cash < amount) return false; L.cash = cents(L.cash - amount); L.city.wages = cents(L.city.wages + amount); return true; }
+    if (cents(xs.reduce((t, x) => t + x.now, 0)) < amount) return false;
+    xs.forEach((x, i) => { const part = Math.min(Math.max(0, Math.round(x.now * 100)), Math.ceil(left / (xs.length - i))); x.now = cents(x.now - part / 100); left -= part; });
+    return true;
+  };
+  L.give = (w, amount) => {
+    const xs = owners(w); let left = Math.round(amount * 100);
+    if (!xs.length) { L.cash = cents(L.cash + amount); L.city.sales = cents(L.city.sales + amount); return; }
+    xs.forEach((x, i) => { const part = Math.ceil(left / (xs.length - i)); x.now = cents(x.now + part / 100); left -= part; });
+  };
+  L.moves = () => [...bal.values()].filter(x => cents(x.now - x.was)).map(x => ({ in: x.in, id: x.id, n: cents(x.now - x.was) }));
+  L.ops = day => {
+    const pot = (k, name) => L.city[k] ? [{ in: 'funds', put: { id: `pay-${k}-${day}`, type: k, name, amount: L.city[k], date: todayIso(), at: Date.now() } }] : [];
+    return [...L.moves().map(m => { const { sample, ...r } = data[m.in].get(m.id); return { in: m.in, put: { ...r, wealth: cents((r.wealth || 0) + m.n) } }; }), ...pot('wages', 'Wages for city workers'), ...pot('sales', 'Sales at city places')];
+  };
+  return L;
+}
+function makePayday(day = todayIso()) {
+  const [y, m, d] = day.split('-').map(Number), dow = new Date(y, m - 1, d).getDay(), L = ledger(), shops = new Map(), lines = new Map(), paid = [], budget = new Map();
+  const shop = w => { if (!shops.has(w.id)) shops.set(w.id, { id: w.id, name: w.name, sold: 0, paid: 0, things: 0 }); return shops.get(w.id); };
+  const say = (id, t, miss) => { const x = lines.get(id) || { p: id, name: data.people.get(id).name, t: [], k: 'ok' }; x.t.push(t); if (miss) x.k = 'miss'; lines.set(id, x); };
+  for (const w of all('workplaces').sort(byName)) for (const p of staffOf(w)) {
+    const s = shiftOf(p, w); if (!s.pay || !s.days.includes(dow) || gotPaid(p, w) || jailOf(p)) continue;
+    if (!L.take(w, s.pay)) { say(p.id, `worked at ${w.name} but didn't get paid, because ${ownersOf(w).length ? 'the owner' : 'the city'} doesn't have enough money`, true); continue; }
+    L.add(p.id, s.pay); paid.push([p.id, w.id]); const t = shop(w); t.paid = cents(t.paid + s.pay); budget.set(p.id, (budget.get(p.id) || 0) + s.pay * (.6 + Math.random() * .6)); say(p.id, `earned ${money(s.pay)} at ${w.name}`);
+  }
+  const open = all('workplaces').filter(sells);
+  if (paid.length && open.length) {
+    // A few people who didn't work today go shopping too.
+    for (const p of all('people')) if (!budget.has(p.id) && !jailOf(p) && (p.age == null || p.age > 12) && purse(p.id).rec.wealth >= 200 && dice(4) === 0) budget.set(p.id, 20 + dice(50));
+    for (const [id, want] of budget) {
+      const p = data.people.get(id), got = new Set(); let left = want;
+      for (let i = 0; i < 3 && left >= 3; i++) {
+        const near = open.filter(w => placeOf.workplaces(w) === placeOf.people(p)), w = oneOf((near.length && dice(7) ? near : open).filter(w => !w.ownerIds?.includes(id))); if (!w) break;
+        const max = Math.min(L.has(id), Math.max(left, L.has(id) * .2)), menu = menuOf(w); let cost, what;
+        if (menu.length) {
+          const x = oneOf(menu.filter(x => x.price <= max && !got.has(w.id + x.name))); if (!x) continue; got.add(w.id + x.name); const n = x.price * 3 <= Math.min(left, max) && dice(3) === 0 ? 2 + dice(2) : 1;
+          cost = cents(x.price * n); what = `bought ${x.name}${n > 1 ? ' x ' + n : ''} at ${w.name} for ${money(cost)}`;
+        } else {
+          if (got.has(w.id)) continue; got.add(w.id); cost = Math.min(Math.floor(max), 5 + dice(Math.max(1, Math.min(60, Math.round(left * .7))))); if (cost < 3) continue;
+          what = ['jazz', 'museum'].includes(w.site?.style) ? `bought a ticket to ${w.name} for ${money(cost)}` : `spent ${money(cost)} at ${w.name}`;
+        }
+        L.add(id, -cost); L.give(w, cost); const t = shop(w); t.sold = cents(t.sold + cost); t.things++; left -= cost; say(id, what);
+      }
+    }
+  }
+  const sum = k => cents([...shops.values()].reduce((t, x) => t + x[k], 0));
+  return { L, row: { id: 'pay-' + day, name: 'Payday', day, at: Date.now(), paid, lines: [...lines.values()].map(x => ({ p: x.p, name: x.name, k: x.k, t: x.t.join(', then ') })), shops: [...shops.values()], moves: L.moves(), wages: sum('paid'), sales: sum('sold') } };
+}
+let paying = false;
+async function runPayday() {
+  const day = todayIso(); if (paying) return; if (paydayOn(day)) return render(); paying = true;
+  try {
+    const { row, L } = makePayday(day);
+    if (!row.paid.length) return openDlg(`<h2>Nobody got paid</h2><p>${row.lines.length ? `${count(row.lines.length, 'person', 'people')} worked today, but the owners don't have enough money. Give the owner's family some wealth, or lower the pay.` : `Nobody works on ${WEEKLONG[new Date().getDay()]}s, or they all got paid already. You can change work days on each shop's page.`}</p>`);
+    await commit([{ in: 'paydays', put: row }, ...L.ops(day), ...paydaysPast().slice(13).map(x => ({ in: 'paydays', del: x.id }))]); bumpChanges(); toast(`${count(row.paid.length, 'person', 'people')} got paid!`); render(); scrollTo(0, 0);
+  } catch (e) { console.error(e); toast("That didn't save. Try again."); } finally { paying = false; }
+}
+async function undoPayday() {
+  const x = paydayOn(todayIso()); if (!x) return; const back = x.moves.filter(m => data[m.in].has(m.id)), after = m => cents((data[m.in].get(m.id).wealth || 0) - m.n);
+  if (!await ask("Undo today's payday?", 'Everyone goes back to the money they had before.' + (back.some(m => after(m) < 0) ? ' Some of them already spent it, so they will have $0.' : ''), 'Undo payday', true)) return;
+  try { await commit([{ in: 'paydays', del: x.id }, ...['pay-wages-', 'pay-sales-'].map(k => k + x.day).filter(id => data.funds.has(id)).map(id => ({ in: 'funds', del: id })), ...back.map(m => ({ in: m.in, put: { ...data[m.in].get(m.id), wealth: Math.max(0, after(m)) } }))]); bumpChanges(); toast('Payday undone'); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
+  render();
+}
+// One worker, one day, right now.
+async function payOne(pid, wid) {
+  const w = data.workplaces.get(wid), was = data.people.get(pid); if (!was || !w || paying) return; const s = shiftOf(was, w); if (!s.pay) return toast('Pick their pay first.');
+  if (gotPaid(was, w) && !await ask('Pay them again?', `${was.name} already got paid today.`, `Pay ${money(s.pay)} more`)) return;
+  const L = ledger(); if (!L.take(w, s.pay)) return toast(`${ownersOf(w).length ? 'The owner' : 'The city'} doesn't have ${money(s.pay)}.`);
+  L.add(pid, s.pay); paying = true;
+  try {
+    const ops = L.ops(newId()), mine = ops.find(o => o.in === 'people' && o.put.id === pid), { sample, ...me } = mine ? mine.put : was;
+    await commit([...ops.filter(o => o !== mine), { in: 'people', put: { ...me, shifts: { ...me.shifts, [wid]: { ...me.shifts?.[wid], paid: todayIso() } } } }]); bumpChanges(); toast(`${was.name} got ${money(s.pay)}`);
+  } catch (e) { console.error(e); toast("That didn't save. Try again."); } finally { paying = false; }
+  render();
+}
+const COIN = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17" fill="#ffd23f"/><circle cx="24" cy="24" r="13" fill="none" stroke="#b98a00" stroke-width="2"/><path d="M29 18q-5-4-9 0-2 4 4 6t5 5q-4 5-10 1M24 13v22" fill="none" stroke="#7a5a00" stroke-width="3" stroke-linecap="round"/></svg>';
+function paydayCard() { if (visitor() || !all('workplaces').some(w => staffOf(w).length)) return ''; const x = paydayOn(todayIso()); return `<a class="daybtn pay" href="#/payday">${COIN}<span><b>Payday</b><small>${x ? `Done today: ${money(x.wages)} in wages, ${money(x.sales)} in sales` : 'Pay everyone who works today'}</small></span></a>`; }
+function paydayPage() {
+  const x = paydayOn(todayIso()), past = paydaysPast().filter(y => y !== x).slice(0, 6), dow = new Date().getDay(), n = all('workplaces').reduce((t, w) => t + staffOf(w).filter(p => shiftOf(p, w).days.includes(dow) && !jailOf(p)).length, 0);
+  const shopRow = s => `<li><a class="row" href="#/workplace/${s.id}"><span></span><span><b>${esc(s.name)}</b><small>${esc([s.things && `Sold ${count(s.things, 'time', 'times')} for ${money(s.sold)}`, s.paid && `${s.things ? 'paid' : 'Paid'} ${money(s.paid)} in wages`].filter(Boolean).join(', '))}</small></span><b class="gain"${s.sold < s.paid ? ' style="color:var(--bad)"' : ''}>${esc((s.sold > s.paid ? '+' : '') + cash(cents(s.sold - s.paid)))}</b></a></li>`;
+  const who = l => { const p = data.people.get(l.p), tag = p ? `a href="#/person/${l.p}"` : 'div'; return `<li><${tag} class="row">${pic(p || { name: l.name })}<span><b>${esc(l.name)}</b><small>${esc(l.t[0].toUpperCase() + l.t.slice(1))}.</small></span></${p ? 'a' : 'div'}></li>`; };
+  const told = y => `<div class="tiles"><div><b>${y.paid.length}</b><small>Got paid</small></div><div><b>${esc(money(y.wages))}</b><small>In wages</small></div><div><b>${esc(money(y.sales))}</b><small>In sales</small></div></div>
+    <h2>What happened</h2><div class="laws">${listOf(y.lines.slice().sort((a, b) => (b.k === 'miss') - (a.k === 'miss')).map(who))}</div>${y.shops.length ? `<h2>How the shops did</h2><div class="funds">${listOf(y.shops.slice().sort((a, b) => (b.sold - b.paid) - (a.sold - a.paid)).map(shopRow))}</div>` : ''}<button class="btn wide" style="margin-top:20px" data-act="payday-undo">Undo today's payday</button>`;
+  return `<div class="look-funds font-bold" style="--sacc:#8a6100;--son:#ffffff"><div class="site-top">${SCENES.funds}<h1>Payday</h1><p class="site-tag">${WEEKLONG[dow]}</p></div>
+    ${x ? told(x) : `<p>${n ? `${count(n, 'worker has', 'workers have')} a shift today. The owners pay them, and then people go spend money at your shops.` : `Nobody has a shift on ${WEEKLONG[dow]}s. You can change work days on each shop's page.`}</p><button class="btn main wide syncbig" data-act="payday-go">Payday!</button><p class="muted" style="text-align:center;margin-top:12px">You can do this once a day, and you can undo it.</p>`}
+    ${past.length ? `<h2>Paydays before</h2>${listOf(past.map(y => `<li><div class="row"><span></span><span><b>${esc(dateText(y.day))}</b><small>${esc(`${count(y.paid.length, 'person', 'people')} got ${money(y.wages)}, and shops sold ${money(y.sales)}`)}</small></span></div></li>`))}` : ''}</div>`;
+}
+// The pay part of a shop's page.
+function payBox(w) {
+  const staff = staffOf(w); if (!staff.length) return ''; const s = paydaysPast().flatMap(x => x.shops).find(y => y.id === w.id);
+  const row = p => { const t = shiftOf(p, w); return `<li class="rel"><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(`${money(t.pay)} a day, ${daysText(t.days)}`)}</small></span></a>${visitor() ? '' : `<button class="textbtn" data-act="pay-one" data-p="${p.id}" data-w="${w.id}" aria-label="Pay ${esc(p.name)} for a day">${gotPaid(p, w) ? 'Paid ✓' : 'Pay'}</button>`}</li>`; };
+  return `<h2>Pay</h2><div class="laws">${listOf(staff.map(row))}</div><button class="btn wide" style="margin-top:14px" data-act="pay-set" data-id="${w.id}">Change pay and work days</button>${s ? `<p class="muted" style="margin-top:12px">${esc(`Last payday: sold ${money(s.sold)}, paid ${money(s.paid)} in wages.`)}</p>` : ''}${ownersOf(w).length ? '' : '<p class="muted" style="margin-top:12px">Nobody owns this place, so City funds pays the workers.</p>'}`;
+}
+function menuBox(w) {
+  const items = siteOf(w) ? [] : siteItems(w.site?.items);
+  return (items.length ? `<h2>What it sells</h2><ul class="site-list">${items.map(i => `<li><b>${esc(i.name)}</b>${i.price ? `<span class="site-price">${esc(i.price)}</span>` : ''}${i.note ? `<small>${esc(i.note)}</small>` : ''}</li>`).join('')}</ul>` : '') + (w.school ? '' : `<button class="btn wide" style="margin-top:14px" data-act="menu-set" data-id="${w.id}">Change what it sells</button>`);
+}
+function payForm(w, p) {
+  const s = p ? shiftOf(p, w) : { pay: w.pay ?? DAYPAY, days: w.days || WORKWEEK }, staff = p ? [] : staffOf(w);
+  openDlg(`<h2>${esc(p ? p.name : w.name)}</h2><p class="muted">${p ? 'Just for this person, at ' + esc(w.name) + '.' : 'For everyone who works here.'}</p>${text('wpay', 'Pay for one day, in dollars', s.pay, 'inputmode="decimal"')}
+    <fieldset style="margin-top:14px"><legend>Work days</legend><div class="opts">${WEEK.map((x, i) => `<label><input type="checkbox" name="wday" value="${i}" ${s.days.includes(i) ? 'checked' : ''}><span>${x}</span></label>`).join('')}</div></fieldset>
+    <p class="err" id="wpayerr" role="alert"></p><button class="btn main wide" data-act="pay-save" data-id="${w.id}" data-p="${p?.id || ''}">Save</button>${p && s.own ? `<button class="btn wide" data-act="pay-same" data-id="${w.id}" data-p="${p.id}">Same as everyone else here</button>` : ''}
+    ${staff.length ? `<h3>Or change just one person</h3>${listOf(staff.map(x => `<li><button class="row" data-act="pay-who" data-id="${w.id}" data-p="${x.id}">${pic(x)}<span><b>${esc(x.name)}</b><small>${esc(`${money(shiftOf(x, w).pay)} a day, ${daysText(shiftOf(x, w).days)}`)}</small></span></button></li>`))}` : ''}`);
+}
+
 const pages = {
   people: () => (visitor() ? '' : notices()) + pageTop('People', '#/new/person', 'Add person') + '<a class="btn wide" style="margin:0 0 12px" href="#/fast">Speed adding</a>' + syncCard() + inspectorCard() + (visitor() || !data.people.size ? '' : `<button class="daybtn" data-act="day"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="10" fill="#ffd84d"/><path d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4" stroke="#ffd84d" stroke-width="3.500" stroke-linecap="round"/></svg><span><b>Pass a day</b><small>See what your citizens get up to</small></span></button>`) +
     `<input class="search" type="search" id="q" placeholder="Name, tag, family, job, street..." aria-label="Search people" value="${esc(ui.q)}" autocomplete="off">
-     <div class="chips">${Object.entries(FILTERS).filter(([k]) => k !== 'todo' || !visitor()).map(([k, f]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${ui.filter === k}">${f[0]}${k === 'todo' ? (n => n ? ` (${n})` : '')(all('people').filter(f[1]).length) : ''}</button>`).join('')}</div>
+     <div class="chips">${Object.entries(FILTERS).filter(([k]) => k !== 'todo' || !visitor()).map(([k, f]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${ui.filter === k}">${f[0]}${k === 'todo' ? (n => n ? ` (${n})` : '')(hereOf('people').filter(f[1]).length) : ''}</button>`).join('')}</div>
      <select class="search" id="tagpick" aria-label="Show people with a tag" style="margin-bottom:12px"><option value="">Any tag</option>${groups().map(g => `<optgroup label="${esc(g.name)}">${options(tagsIn(g.id), t => t.name, ui.tag)}</optgroup>`).join('')}</select>
      <div id="results">${peopleResults()}</div>`,
   families: () => pageTop('Families', '#/new/family', 'Add family') +
     `<input class="search" type="search" id="fq" placeholder="Search families" aria-label="Search families" value="${esc(ui.fq)}" autocomplete="off" style="margin-bottom:14px">${soloRow()}<div id="results">${familyResults()}</div>`,
   solo() {
-    const ps = people().filter(p => !famOf(p));
+    const ps = people().filter(p => !famOf(p) && inPlace('people', p));
     return `<h1>On their own</h1><p class="muted">${count(ps.length, 'person', 'people')} with no family</p>${ps.length ? `<div class="faces">${ps.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(jobTitle(p))}</small>${p.wealth == null ? '' : `<small>${esc(money(p.wealth))}</small>`}</a>`).join('')}</div>` : empty('Everyone has a family right now.')}
       <a class="btn wide" style="margin-top:18px" href="#/new/person">Add someone on their own</a>`;
   },
-  properties: () => (all('houses').some(forRent) || (ui.rent = false), `<div class="head"><h1>Properties</h1><button class="btn main" data-act="add-property">Add property</button></div>
+  properties: () => (hereOf('houses').some(forRent) || (ui.rent = false), `<div class="head"><h1>Properties</h1><button class="btn main" data-act="add-property">Add property</button></div>${paydayCard()}
     <input class="search" type="search" id="hq" placeholder="Name, number, street or person" aria-label="Search properties" value="${esc(ui.hq)}" autocomplete="off">
     <div class="seg" role="group" aria-label="Type of property">${Object.entries({ all: 'All', ...USES }).map(([k, l]) => `<button class="chip" data-act="use" data-v="${k}" aria-pressed="${ui.use === k}">${l}</button>`).join('')}</div>
-    ${all('houses').some(forRent) ? `<div class="chips" style="margin-top:0"><button class="chip" data-act="forrent" aria-pressed="${ui.rent}">For rent only (${all('houses').filter(forRent).length})</button></div>` : ''}
+    ${hereOf('houses').some(forRent) ? `<div class="chips" style="margin-top:0"><button class="chip" data-act="forrent" aria-pressed="${ui.rent}">For rent only (${hereOf('houses').filter(forRent).length})</button></div>` : ''}
     <div id="results">${propertyResults()}</div>`),
   workplace(id, part) {
     const w = data.workplaces.get(id); if (!w) return missing();
@@ -522,23 +719,23 @@ const pages = {
     const btn = (role, label) => `<button class="btn wide" style="margin-top:14px" data-act="staff-add" data-id="${id}" data-role="${role}">${label}</button>`, n = x => x ? ` (${x})` : '';
     const inside = `
       ${bosses.length || staff.length || cars.length || pupils.length || live.length ? '' : '<p class="muted vw" style="margin-top:18px">Nobody works here yet. Tap Edit to add people.</p>'}<h2${bosses.length ? '' : ' class="ed"'}>${w.manyOwners || bosses.length > 1 ? 'Owners' + n(bosses.length) : 'Owner'}</h2>${bosses.length ? faces(bosses) : ''}${btn('owner', w.manyOwners ? (bosses.length ? 'Add or take off owners' : 'Add an owner') : bosses.length ? 'Change owner' : 'Pick an owner')}
-      <h2${staff.length ? '' : ' class="ed"'}>Employees${n(staff.length)}</h2>${staff.length ? faces(staff) : ''}${btn('employee', 'Add an employee')}
+      <h2${staff.length ? '' : ' class="ed"'}>Employees${n(staff.length)}</h2>${staff.length ? faces(staff) : ''}${btn('employee', 'Add an employee')}${payBox(w)}
       <h2${cars.length ? '' : ' class="ed"'}>Company vehicles${n(cars.length)}</h2>${cars.length ? listOf(cars.map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}</b></span>${lic(v)}</a></li>`)) : ''}<button class="btn wide" style="margin-top:14px" data-act="car-add" data-id="${id}">Add a company vehicle</button>
       ${w.school ? `<h2${pupils.length ? '' : ' class="ed"'}>Students${n(pupils.length)}</h2>${pupils.length ? faces(pupils) : ''}${btn('student', 'Add a student')}` : ''}
       ${live.length ? `<h2>Who lives here</h2>${faces(live)}` : ''}`, notes = w.notes ? `<h2>Notes</h2><p style="white-space:pre-line">${esc(w.notes)}</p>` : '';
-    if (!siteOf(w)) return siteHead(w) + inside + notes;
-    const tabs = { info: ['Welcome', siteHead(w) + notes], behind: ['Behind the scenes', inside] }, t = part || profTab.get(id) || 'info';
+    if (!siteOf(w)) return siteHead(w) + menuBox(w) + inside + notes;
+    const tabs = { info: ['Welcome', siteHead(w) + menuBox(w) + notes], behind: ['Behind the scenes', inside] }, t = part || profTab.get(id) || 'info';
     if (part) return tabs[t][1];
     return siteWrap(w, siteTop(w) + tabBar(id, tabs, t) + `<div id="prof">${tabs[t][1]}</div>`);
   },
   vehicles() {
-    const vs = all('vehicles').sort(byName);
+    const vs = hereOf('vehicles').sort(byName);
     return pageTop('Vehicles', '#/new/vehicle', 'Add vehicle') + (vs.length ? listOf(vs.map(v => {
       const d = people().filter(p => p.vehicleIds?.includes(v.id)).map(p => p.name), f = data.families.get(v.ownerId);
       return `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>${esc(v.name)}</b>${data.workplaces.has(v.workId) ? `<small>${esc('Company vehicle, ' + data.workplaces.get(v.workId).name)}</small>` : ''}<small>${esc(d.length ? 'Owned by ' + d.join(', ') : f ? 'Owned by the ' + famName(f) : data.workplaces.has(v.workId) ? '' : 'No owner')}</small></span>${lic(v)}</a></li>`;
     })) : empty('No vehicles yet. Tap Edit, then Add vehicle to start.'));
   },
-  streets: () => pageTop('Streets') + '<p class="muted">Tap a street to rename or delete it. The number is how many properties are on it.</p>' + (data.streets.size ? listOf(all('streets').sort(byName).map(s => `<li><a class="row" href="#/edit/street/${s.id}"><span class="plate none">${onStreet(s.id).length}</span><span><b>${esc(s.name)}</b></span></a></li>`)) : empty('No streets yet.')) + `<a class="btn main wide" href="#/new/street">Add street</a>`,
+  streets: () => pageTop('Streets') + '<p class="muted">Tap a street to rename or delete it. The number is how many properties are on it.' + (morePlaces() ? ' These are the streets in ' + esc(placeName(ui.place)) + '.' : '') + '</p>' + (hereOf('streets').length ? listOf(hereOf('streets').sort(byName).map(s => `<li><a class="row" href="#/edit/street/${s.id}"><span class="plate none">${onStreet(s.id).length}</span><span><b>${esc(s.name)}</b></span></a></li>`)) : empty('No streets yet.')) + `<a class="btn main wide" href="#/new/street">Add street</a>`,
   jobs() {
     const js = jobList();
     return pageTop('Jobs') + '<p class="muted">Tap a job to rename it, change its ranks or take it away. It changes for everyone who has it.</p>' + (js.length ? listOf(js.map(([j, n]) => `<li><button class="row" data-act="job" data-v="${esc(j)}"><span class="plate none">${n}</span><span><b>${esc(j)}</b><small>${esc(ladderOf(j)[0] + ' to ' + ladderOf(j).at(-1))}</small></span></button></li>`)) : empty('No jobs yet. Add one when you edit a person.'));
@@ -601,6 +798,8 @@ const pages = {
   fast: () => fastPage(),
   inspector: () => inspectorPage(),
   sync: () => syncPage(),
+  places: () => placesPage(),
+  payday: () => paydayPage(),
   find: () => findPage(),
   birthdays() {
     const ps = people().filter(p => bdayText(p.birthday)), none = data.people.size - ps.length, soon = ps.filter(p => daysTill(p.birthday) <= 30).sort((a, b) => daysTill(a.birthday) - daysTill(b.birthday) || byName(a, b));
@@ -622,10 +821,10 @@ const pages = {
     if (visitor()) return visitorPage();
     const last = localStorage.getItem('bc-backup'), samples = KINDS.some(k => all(k).some(x => x.sample));
     return pageTop('More') +
-      `<dl>${line('Citizens', data.people.size)}${line('Families', data.families.size)}${line('Residential properties', data.houses.size)}${line('Commercial properties', all('workplaces').filter(w => useOf(w) === 'commercial').length)}${line('Recreational properties', all('workplaces').filter(w => useOf(w) === 'recreational').length)}${line('Vehicles', data.vehicles.size)}${line('Pets', data.pets.size)}</dl>
+      `${statsBox()}
       ${['people', 'families', 'houses', 'vehicles', 'streets', 'workplaces'].every(k => !data[k].size) ? `<h2>Just want to try it?</h2><p>This adds some made-up people to play with. You can clear them later.</p><button class="btn" data-act="add-samples">Add pretend citizens</button>` : ''}
       ${samples ? `<h2>Pretend citizens</h2><p>This clears the made-up people and keeps anything you added or changed.</p><button class="btn" data-act="clear-samples">Clear the pretend citizens</button>` : ''}
-      <h2>Customize your city</h2>${listOf([['tags', data.tags.size, 'Tags', 'Hair colour, age and your own'], ['streets', data.streets.size, 'Streets', 'Add, rename or delete streets'], ['jobs', jobList().length, 'Jobs', 'Fix or rename jobs for everyone'], ['foods', data.foods.size, 'Favourite foods', 'What the Random button can pick'], ['relations', Object.values(BONDS).filter(b => !b[3]).length, 'Relationships', 'Friend, rival, boss and your own'], ['phrases', people().filter(p => p.phrase).length, 'Catchphrases', 'What everyone always says'], ['birthdays', people().filter(p => bdayText(p.birthday)).length, 'Birthdays', 'Who has a birthday coming up']].map(([k, n, l, t]) => `<li><a class="row" href="#/${k}"><span class="plate none">${n}</span><span><b>${l}</b><small>${t}</small></span></a></li>`))}
+      <h2>Customize your city</h2>${listOf([['places', Object.keys(PLACES).length, 'Places', 'Name your city, country and ocean'], ['tags', data.tags.size, 'Tags', 'Hair colour, age and your own'], ['streets', data.streets.size, 'Streets', 'Add, rename or delete streets'], ['jobs', jobList().length, 'Jobs', 'Fix or rename jobs for everyone'], ['foods', data.foods.size, 'Favourite foods', 'What the Random button can pick'], ['relations', Object.values(BONDS).filter(b => !b[3]).length, 'Relationships', 'Friend, rival, boss and your own'], ['phrases', people().filter(p => p.phrase).length, 'Catchphrases', 'What everyone always says'], ['birthdays', people().filter(p => bdayText(p.birthday)).length, 'Birthdays', 'Who has a birthday coming up']].map(([k, n, l, t]) => `<li><a class="row" href="#/${k}"><span class="plate none">${n}</span><span><b>${l}</b><small>${t}</small></span></a></li>`))}
       <h2>Sync</h2><p>Share one city with your friends, so nobody has to text files.</p><a class="btn" href="#/sync">${syncOn() ? 'Open Sync' : 'Set up Sync'}</a>
       <h2>Visitor mode</h2><p>Let a friend explore your city without changing anything. It can come with a hunt.</p><button class="btn" data-act="visit-on">Turn on visitor mode</button>
       <h2>Backup</h2><p>${syncOn() ? 'Your city is shared, but a backup is still a good idea.' : 'Your city is only saved on this device.'} A backup is one file with everything in it, photos too. Keep it somewhere safe, like iCloud Drive.</p>
@@ -932,10 +1131,10 @@ function countRelease() {
 const starterFunds = () => [['Add a person to the city', 10], ['Add a photo', 5], ['Add a vehicle', 20], ['Build a house', 50], ['Build a store or fun place', 100], ['Tidy up a street', 25]].map(([name, amount], i) => ({ id: 'fund-job-' + i, type: 'job', name, amount }));
 const cents = n => Math.round(n * 100) / 100, cash = n => n < 0 ? '-' + money(-n) : money(n);
 const fundsOf = t => all('funds').filter(x => x.type === t);
-const cityCash = () => cents(all('funds').reduce((t, x) => t + (x.type === 'job' || (x.type === 'fine' && !x.from) ? 0 : x.type === 'pay' ? -x.amount : x.amount), 0));
+const cityCash = () => cents(all('funds').reduce((t, x) => t + (x.type === 'job' || (x.type === 'fine' && !x.from) ? 0 : ['pay', 'wages'].includes(x.type) ? -x.amount : x.amount), 0));
 function fundsPage() {
   const jobs = fundsOf('job').sort((a, b) => a.amount - b.amount || byName(a, b)), past = all('funds').filter(x => x.type !== 'job' && (x.type !== 'fine' || x.from)).sort((a, b) => (b.at || 0) - (a.at || 0));
-  const gain = x => (x.type === 'pay' ? -x.amount : x.amount), who = x => x.type === 'pay' ? 'Paid to ' + x.to.name + ', ' + dateText(x.date) : (x.type === 'fine' ? 'Fine paid by ' + x.who + ', ' : '') + dateText(x.date);
+  const gain = x => (['pay', 'wages'].includes(x.type) ? -x.amount : x.amount), who = x => x.type === 'pay' ? 'Paid to ' + x.to.name + ', ' + dateText(x.date) : (x.type === 'fine' ? 'Fine paid by ' + x.who + ', ' : '') + dateText(x.date);
   return `<div class="look-funds font-bold" style="--sacc:#0a6847;--son:#ffffff"><div class="site-top">${SCENES.funds}<h1>City funds</h1><p class="cash">${esc(cash(cityCash()))}</p><p class="site-tag">ready to spend</p></div>
     <button class="btn wide" style="margin:0" data-act="fund-set">Change how much the city has</button>
     <h2>Jobs the city pays for</h2><p class="muted">When someone does a job, tap Edit, then Pay. The money goes to their family.</p>${jobs.length ? `<div class="funds">${listOf(jobs.map(x => `<li class="rel"><button class="row" data-act="fund" data-id="${x.id}"><span></span><span><b>${esc(x.name)}</b><small>${esc(money(x.amount))} each time</small></span></button><button class="textbtn" data-act="fund-pay" data-id="${x.id}" aria-label="Pay someone for: ${esc(x.name)}">Pay</button></li>`))}</div>` : ''}<button class="btn wide" style="margin-top:14px" data-act="fund">Add a job</button>
@@ -1283,7 +1482,7 @@ function linkChoices(q) {
 const question = (title, text, btns) => openDlg(`<h2>${esc(title)}</h2><p>${esc(text)}</p>${btns.map(([v, l]) => `<button class="btn wide" data-act="tree-ans" data-v="${v}">${esc(l)}</button>`).join('')}`);
 function picked(q, name) {
   const L = linking, C = all('couples'), me = data.people.get(L.p); L.ops = [];
-  if (name) { const p = { id: newId(), name, familyId: $('#linkfam')?.checked ? me.familyId : '', food: randomFood(), wealth: null }; q = p.id; L.ops.push({ in: 'people', put: p }); }
+  if (name) { const p = { ...newPlace(placeOf.people(me)), id: newId(), name, familyId: $('#linkfam')?.checked ? me.familyId : '', food: randomFood(), wealth: null }; q = p.id; L.ops.push({ in: 'people', put: p }); }
   L.q = q; const up = upOf(C, L.p), qUp = upOf(C, q), n = name || data.people.get(q).name, pairs = couplesOf(C, q).filter(c => c.who.length === 2);
   if (L.how === 'parent' && !up?.who.length && pairs.length) return question('Who is the other parent?', `${n} has a partner.`, [...pairs.map(c => [c.id, names(c.who.filter(x => x !== q))]), ['', 'Someone else, or not known']]);
   if (L.how === 'partner') {
@@ -1705,7 +1904,7 @@ const known = key => [...new Set(all('people').map(p => p[key]).filter(Boolean))
 function photoPick(rec) {
   return `<div class="photo"><div id="preview">${rec.thumb ? `<img class="pic" src="${esc(rec.thumb)}" alt="Current photo">` : '<span class="pic">No photo</span>'}</div><div class="acts"><label class="btn filebtn">Take or choose photo<input type="file" id="photo" accept="image/*"></label><button type="button" class="textbtn" data-act="no-photo" id="nophoto" ${rec.thumb ? '' : 'hidden'}>Remove photo</button></div></div>`;
 }
-const streetPick = sel => field('Street', `<select id="streetId" name="streetId"><option value="">Pick a street</option>${options(all('streets').sort(byName), s => s.name, sel)}<option value="new">+ New street</option></select>`, 'streetId') + `<div data-when="streetId=new">${text('newStreet', 'New street name', '')}</div>`;
+const streetPick = sel => field('Street', `<select id="streetId" name="streetId"><option value="">Pick a street</option>${options(all('streets').sort(byName).sort(nearFirst('streets')), s => s.name + awayTag('streets', s), sel)}<option value="new">+ New street</option></select>`, 'streetId') + `<div data-when="streetId=new">${text('newStreet', 'New street name', '')}</div>`;
 const plateBox = (id, v) => text(id, 'License plate (can be blank)', v, 'autocapitalize="characters" placeholder="Like BRK 123"');
 const ownerPick = v => field('Family that owns it', `<select id="ownerId" name="ownerId"><option value="">No family</option>${options(all('families').sort(byName), famLabel, v)}</select>`, 'ownerId');
 const descBox = (v, label = 'Description of house', like = 'Like Two floors, red roof, big garage') => field(label + ' (can be blank)', `<textarea id="desc" name="desc" placeholder="${like}">${esc(v)}</textarea>`, 'desc');
@@ -1839,7 +2038,7 @@ const forms = {
   person(r) {
     const hv = r.homeType === 'vehicle' ? (r.homeId === r.vehicleIds?.[0] ? 'same' : r.homeId) : 'same';
     const vs = all('vehicles').sort(byName);
-    const hs = all('houses').sort((a, b) => (a.nick ? 0 : 1) - (b.nick ? 0 : 1) || (a.nick || '').localeCompare(b.nick || '', undefined, { numeric: true, sensitivity: 'base' }) || houseName(a).replace(/^\S+ /, '').localeCompare(houseName(b).replace(/^\S+ /, '')) || houseSort(a, b));
+    const hs = all('houses').sort((a, b) => (a.nick ? 0 : 1) - (b.nick ? 0 : 1) || (a.nick || '').localeCompare(b.nick || '', undefined, { numeric: true, sensitivity: 'base' }) || houseName(a).replace(/^\S+ /, '').localeCompare(houseName(b).replace(/^\S+ /, '')) || houseSort(a, b)).sort(nearFirst('houses'));
     const radio = (v, l) => `<label><input type="radio" name="homeType" value="${v}" ${(r.homeType || '') === v ? 'checked' : ''}><span>${l}</span></label>`;
     return photoPick(r) + text('name', 'Name', r.name, 'autocapitalize="words"') +
       field('Main family', `<select id="familyId" name="familyId"><option value="">No family</option>${options(all('families').sort(byName), famLabel, r.familyId)}<option value="new">+ New family</option></select>`, 'familyId') +
@@ -1860,8 +2059,8 @@ const forms = {
         <div class="pair"><input id="newVehicle" aria-label="New vehicle name" placeholder="New vehicle name" maxlength="200" autocomplete="off" autocapitalize="sentences"></div>
         <div class="pair"><input id="newPlate" aria-label="License plate (can be blank)" placeholder="License plate (can be blank)" maxlength="60" autocomplete="off" autocapitalize="characters"><button type="button" class="btn" data-act="add-car">Add</button></div></fieldset>
       <fieldset><legend>Where they live</legend><div class="opts">${radio('', 'Not sure yet')}${radio('house', 'House')}${radio('vehicle', 'Vehicle')}${radio('work', 'At work')}${radio('none', 'No home')}</div>
-        <div class="sub" data-when="homeType=house">${field('House', `<select id="houseId" name="houseId"><option value="">Pick a house</option>${options(hs, houseLabel, r.homeId)}<option value="new">+ New house</option></select>`, 'houseId')}
-          <div class="sub" data-when="houseId=new">${streetPick('')}${text('number', 'House number (can be blank)', '')}${descBox('')}</div></div>
+        <div class="sub" data-when="homeType=house">${field('House', `<select id="houseId" name="houseId"><option value="">Pick a house</option>${options(hs, h => houseLabel(h) + awayTag('houses', h), r.homeId)}<option value="new">+ New house</option></select>`, 'houseId')}
+          <div class="sub" data-when="houseId=new">${streetPick('')}${text('number', 'House number (can be blank)', '')}${text('nick', 'Nickname (can be blank if it has a street)', '', 'placeholder="Like The log cabin"')}${descBox('')}</div></div>
         <div class="sub" data-when="homeType=vehicle">${field('Which vehicle', `<select id="homeVehicle" name="homeVehicle"><option value="same">Default</option>${options(vs, vehName, hv)}</select>`, 'homeVehicle')}<p class="muted" data-when="homeVehicle=same" style="margin:0">Default means the first vehicle they own.</p></div>
         <div class="sub" data-when="homeType=work">${field('Which workplace', `<select id="homeWork" name="homeWork"><option value="same">Default</option>${options(all('workplaces').sort(byName), w => w.name, r.homeType === 'work' && r.homeId !== r.workIds?.[0] ? r.homeId : '')}</select>`, 'homeWork')}<p class="muted" data-when="homeWork=same" style="margin:0">Default means the first place they work.</p></div></fieldset>` +
       `<div data-when="familyId=">${text('wealth', 'Wealth in dollars', r.wealth ?? '', 'inputmode="decimal" placeholder="Like 5000"')}</div>` +
@@ -1875,7 +2074,7 @@ const forms = {
   family: r => photoPick(r) + text('name', 'Family name', r.name, 'autocapitalize="words" placeholder="Like Baker"') + text('wealth', 'Family wealth in dollars', r.wealth ?? '', 'inputmode="decimal" placeholder="Like 5000"') + notesBox(r.notes),
   workplace: r => photoPick(r) + `<fieldset><legend>Type of property</legend><div class="opts">${['commercial', 'recreational'].map(k => `<label><input type="radio" name="use" value="${k}" ${useOf(r) === k ? 'checked' : ''}><span>${USES[k]}</span></label>`).join('')}</div></fieldset>` + text('name', 'Name', r.name, 'autocapitalize="words" placeholder="Like City Hospital or Central Park"') + streetPick(r.streetId) + text('number', 'Building number (can be blank)', r.number) + descBox(r.desc, 'Description', 'Like Three floors with a helicopter pad') + `<label class="check"><input type="checkbox" name="school" ${r.school ? 'checked' : ''}><span>This is a place of education (it has students)</span></label>` +
     `<fieldset><legend>Owners</legend><div class="opts">${[['one', 'One owner'], ['many', 'More than one owner']].map(([k, l]) => `<label><input type="radio" name="owners" value="${k}" ${(r.manyOwners ? 'many' : 'one') === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>${ownersOf(r).length > 1 ? `<div class="sub" data-when="owners=one">${field('Who stays the owner?', `<select id="keepOwner" name="keepOwner">${options(ownersOf(r), p => p.name)}</select>`, 'keepOwner')}</div>` : ''}</fieldset>` + siteForm(r) + notesBox(r.notes),
-  house: r => photoPick(r) + streetPick(r.streetId) + text('number', 'House number (can be blank)', r.number) + descBox(r.desc) + text('nick', 'Nickname (can be blank)', r.nick, 'placeholder="Like The big brick house"') + ownerPick(r.ownerId) + text('rent', 'Rent a month in dollars (can be blank)', r.rent ?? '', 'inputmode="decimal" placeholder="Like 1200"') + '<p class="muted" style="margin:-12px 0 0">Only used when a family owns it and someone else lives there.</p>' + notesBox(r.notes),
+  house: r => photoPick(r) + streetPick(r.streetId) + text('number', 'House number (can be blank)', r.number) + descBox(r.desc) + text('nick', 'Nickname (can be blank if it has a street)', r.nick, 'placeholder="Like The big brick house"') + ownerPick(r.ownerId) + text('rent', 'Rent a month in dollars (can be blank)', r.rent ?? '', 'inputmode="decimal" placeholder="Like 1200"') + '<p class="muted" style="margin:-12px 0 0">Only used when a family owns it and someone else lives there.</p>' + notesBox(r.notes),
   vehicle: r => photoPick(r) + text('name', 'Vehicle name', r.name, 'placeholder="Like Blue pickup truck"') + plateBox('plate', r.plate) + ownerPick(r.ownerId) + field('Company vehicle for', `<select id="workId" name="workId"><option value="">Not a company vehicle</option>${options(all('workplaces').sort(byName), w => w.name, r.workId)}</select>`, 'workId') + notesBox(r.notes),
   pet: r => photoPick(r) + text('name', 'Pet name', r.name, 'autocapitalize="words" placeholder="Like Biscuit"') + text('kind', 'What kind of animal', r.kind, 'list="animals" autocapitalize="sentences" placeholder="Like Dog"') +
     `<datalist id="animals">${[...new Set(['Dog', 'Cat', 'Fish', 'Bird', 'Hamster', 'Rabbit', 'Horse', 'Turtle', 'Lizard', ...all('pets').map(x => x.kind).filter(Boolean)])].map(a => `<option value="${esc(a)}">`).join('')}</datalist>` +
@@ -1939,9 +2138,10 @@ function openForm(kind, id, query) {
   if (!old && kind === 'vehicle') rec.workId = query.get('work') || '';
   if (!old && kind === 'workplace') rec.use = query.get('use') || 'commercial';
   if (!old && kind === 'tag') rec.groupId = query.get('group');
+  if (!old && (placeOf[PLURAL[kind]] || kind === 'family')) Object.assign(rec, newPlace());
   form = { kind, rec, found, isNew: !old, photo: undefined, dirty: false, cars: [] };
   const tabs = old && editTabs(kind, id);
-  $('#main').innerHTML = `<h1 style="margin-bottom:18px">${tabs ? 'Edit ' + esc(old.name) : (old ? 'Edit ' : 'Add ') + (LABEL[kind] || kind)}</h1>${tabs ? tabs.bar : old && !found ? quickBtns(kind, id) : ''}<form id="form" novalidate ${tabs ? `data-tab="info" ${tabs.on === 'info' ? '' : 'hidden'}` : ''}>${forms[kind](rec)}
+  $('#main').innerHTML = `<h1 style="margin-bottom:18px">${tabs ? 'Edit ' + esc(old.name) : (old ? 'Edit ' : 'Add ') + (LABEL[kind] || kind)}</h1>${tabs ? tabs.bar : old && !found ? quickBtns(kind, id) : ''}<form id="form" novalidate ${tabs ? `data-tab="info" ${tabs.on === 'info' ? '' : 'hidden'}` : ''}>${placeField(kind, rec)}${forms[kind](rec)}
     <div><p class="err" id="err" role="alert"></p><button class="btn main wide" value="save">${old ? 'Done' : 'Save'}</button>
     ${!old && kind === 'person' ? '<button class="btn wide" value="again">Save and add another</button>' : ''}
     ${old ? `<button type="button" class="btn bad wide" data-act="delete">Delete ${LABEL[kind] || kind}</button>` : ''}</div></form>${tabs ? tabs.rest : ''}`;
@@ -1958,15 +2158,16 @@ function showHide() {
 class Oops extends Error {}
 function build(kind, rec, v) {
   const ops = [], need = (x, msg) => { if (!x) throw new Oops(msg); return x; };
-  const add = (k, r) => { const o = { id: newId(), ...r }; ops.push({ in: k, put: o }); return o.id; };
+  const at = form.isNew || !placeOf[PLURAL[kind]] ? ui.place : placeOf[PLURAL[kind]](form.rec);
+  const add = (k, r) => { const o = { id: newId(), ...(placeOf[k] || k === 'families' ? newPlace(at) : {}), ...r }; ops.push({ in: k, put: o }); return o.id; };
   const named = (k, name) => all(k).find(x => same(x.name, name))?.id || add(k, k === 'families' ? { name, wealth: null } : { name });
   // A second family with the same name is fine, but only after asking.
   const twinFam = name => {
     const old = all('families').find(x => x.id !== rec.id && same(x.name, name));
     if (old && form.sameOk !== name.toLowerCase()) { form.sameOk = name.toLowerCase(); throw new Oops(`You already have a ${famName(old)}. ${kind === 'person' ? 'To put them in that one, pick it from the Main family list. ' : ''}To make a second one with the same name, save again.`); }
   };
-  const street = () => v('streetId') === 'new' ? named('streets', need(v('newStreet'), 'Type the new street name.')) : need(v('streetId'), 'Pick a street first.');
-  const twin = (st, num) => num && all('houses').find(h => h.id !== rec.id && h.streetId === st && same(h.number || '', num));
+  const street = () => v('streetId') === 'new' ? named('streets', need(v('newStreet'), 'Type the new street name.')) : (v('streetId') || need(v('nick') && 'ok', 'Pick a street, or give it a nickname, like Log cabin.') && '');
+  const twin = (st, num) => st && num && all('houses').find(h => h.id !== rec.id && h.streetId === st && same(h.number || '', num));
   const dollars = (k = 'wealth', what = 'Wealth') => {
     const w = v(k).replace(/[$,\s]/g, '');
     if (w !== '' && !Number.isFinite(Number(w))) throw new Oops(what + ' has to be a number, like ' + (k === 'rent' ? 1200 : 5000) + '.');
@@ -2016,7 +2217,7 @@ function build(kind, rec, v) {
     for (const c of form.cars) if (rec.vehicleIds.includes(c.id)) ops.push({ in: 'vehicles', put: { ...c } });
     rec.homeType = v('homeType'); rec.homeId = '';
     if (rec.homeType === 'house') {
-      if (v('houseId') === 'new') { const st = street(), num = v('number'); if (twin(st, num)) throw new Oops('That house is already in your city. Pick it from the House list.'); rec.homeId = add('houses', { streetId: st, number: num, desc: v('desc') }); }
+      if (v('houseId') === 'new') { const st = street(), num = v('number'); if (twin(st, num)) throw new Oops('That house is already in your city. Pick it from the House list.'); rec.homeId = add('houses', { streetId: st, number: num, desc: v('desc'), nick: v('nick') }); }
       else rec.homeId = need(v('houseId'), 'Pick which house they live in.');
     }
     if (rec.homeType === 'vehicle') rec.homeId = v('homeVehicle') === 'same' ? need(rec.vehicleIds[0], 'Default needs a vehicle they own. Add one, or pick which vehicle they live in.') : v('homeVehicle');
@@ -2085,6 +2286,7 @@ async function save(again) {
   try {
     const { kind, photo, isNew } = form, rec = { ...form.rec }, wasSecret = !isNew && rec.secret;
     const ops = build(kind, rec, v);
+    setPlace(kind, rec, v, ops);
     delete rec.sample;
     if (photo) { rec.thumb = photo.thumb; ops.push({ in: 'photos', put: { id: rec.id, full: photo.full, small: true } }); }
     if (photo === null) { delete rec.thumb; ops.push({ in: 'photos', del: rec.id }); }
@@ -2212,7 +2414,7 @@ async function shrink(file) {
 /* ---------- backup ---------- */
 let backupFile;
 async function makeBackup() {
-  const out = { app: 'builder-city', version: 19, made: new Date().toISOString() };
+  const out = { app: 'builder-city', version: 20, made: new Date().toISOString() };
   for (const s of STORES) out[s] = await wait(idb.transaction(s).objectStore(s).getAll());
   backupFile = new File([JSON.stringify(out)], `builder-city-${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
   $('#backup').innerHTML = `${sy.need.size ? '<p class="err">Some big photos are still coming in from Sync, so they aren\'t in this backup.</p>' : ''}<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
@@ -2231,7 +2433,7 @@ async function saveBackup() {
 function checkBackup(b) {
   const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
   const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
-  if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].includes(b.version)) throw 0;
+  if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].includes(b.version)) throw 0;
   if (b.version === 1) Object.assign(b, starterTags());
   if (b.version < 4) b.workplaces = [];
   if (b.version < 6) b.couples = [];
@@ -2241,6 +2443,10 @@ function checkBackup(b) {
   if (!Array.isArray(b.crimes) || !b.crimes.every(c => typeof c?.personId === 'string' && okDate(c.date) && (!c.release || okDate(c.release)) && (!c.endDate || okDate(c.endDate)) && (!c.arrestedOn || okDate(c.arrestedOn)) && (!c.escapedOn || okDate(c.escapedOn)) && (c.bail == null || Number.isFinite(c.bail)) && (c.loot == null || Number.isFinite(c.loot)) && (!c.out || (Object.hasOwn(OUTS, c.out.how) && okDate(c.out.date) && (!c.out.real || Number.isFinite(c.out.real.amount)))) && (c.catches === undefined || (Array.isArray(c.catches) && c.catches.every(x => x && okDate(x.date)))))) throw 0;
   if (b.version < 12) b.funds = starterFunds();
   if (b.version < 13) b.relations = [];
+  if (b.version < 20) { b.places = []; b.paydays = []; }
+  const okDays = d => d === undefined || (Array.isArray(d) && d.every(x => Number.isInteger(x) && x >= 0 && x < 7)), okPay = n => n == null || (Number.isFinite(n) && n >= 0), okKey = x => typeof x === 'string' && /^[\w-]{1,64}$/.test(x);
+  if (!Array.isArray(b.paydays) || !b.paydays.every(x => okDate(x?.day) && [x.wages, x.sales].every(Number.isFinite) && Array.isArray(x.paid) && x.paid.every(y => Array.isArray(y) && y.length === 2) && Array.isArray(x.lines) && x.lines.every(l => typeof l?.name === 'string' && typeof l.t === 'string' && l.t && okKey(l.p)) && Array.isArray(x.shops) && x.shops.every(y => typeof y?.name === 'string' && okKey(y.id) && [y.sold, y.paid, y.things].every(Number.isFinite)) && Array.isArray(x.moves) && x.moves.every(m => ['people', 'families'].includes(m?.in) && okKey(m.id) && Number.isFinite(m.n)))) throw 0;
+  if (!b.people.every(p => !p.shifts || (typeof p.shifts === 'object' && Object.values(p.shifts).every(y => y && okPay(y.pay) && okDays(y.days)))) || !b.workplaces.every(w => okPay(w.pay) && okDays(w.days))) throw 0;
   if (b.version < 17) b.inspector = [];
   if (!Array.isArray(b.inspector) || !b.inspector.every(x => okDate(x?.day) && (x.list === undefined || (Array.isArray(x.list) && x.list.every(j => typeof j?.t === 'string' && typeof j.k === 'string') && ['people', 'families', 'places'].every(k => Array.isArray(x.had?.[k])))) && (x.closed === undefined || (Array.isArray(x.closed) && x.closed.every(k => typeof k === 'string'))) && [x.streak, x.best, x.total].every(Number.isInteger) && (!x.last || okDate(x.last)) && Array.isArray(x.log) && x.log.every(l => okDate(l?.d) && typeof l.t === 'string'))) throw 0;
   if (b.version < 16) b.jobs = [];
@@ -2254,7 +2460,7 @@ function checkBackup(b) {
   if (!Array.isArray(b.awards) || !b.awards.every(x => x?.type === 'kind' || (x?.type === 'given' && typeof x.personId === 'string' && okDate(x.date)))) throw 0;
   if (!Array.isArray(b.items) || !b.items.every(x => Number.isFinite(x?.price) && (!x.sold || (Number.isFinite(x.sold.price) && okDate(x.sold.date) && typeof x.sold.name === 'string' && okWho(x.sold.from))))) throw 0;
   if (!Array.isArray(b.relations) || !b.relations.every(x => typeof x?.name === 'string' && typeof x.back === 'string' && Object.hasOwn(GROUPS, x.group))) throw 0;
-  if (!Array.isArray(b.funds) || !b.funds.every(x => ['bail', 'add', 'job', 'pay', 'fine'].includes(x?.type) && Number.isFinite(x.amount) && (x.type !== 'fine' || (typeof x.who === 'string' && okWho(x.from))) && (x.type === 'job' || okDate(x.date)) && (x.type !== 'pay' || (['people', 'families'].includes(x.to?.in) && typeof x.to.id === 'string' && typeof x.to.name === 'string')))) throw 0;
+  if (!Array.isArray(b.funds) || !b.funds.every(x => ['bail', 'add', 'job', 'pay', 'fine', 'wages', 'sales'].includes(x?.type) && Number.isFinite(x.amount) && (x.type !== 'fine' || (typeof x.who === 'string' && okWho(x.from))) && (x.type === 'job' || okDate(x.date)) && (x.type !== 'pay' || (['people', 'families'].includes(x.to?.in) && typeof x.to.id === 'string' && typeof x.to.name === 'string')))) throw 0;
   if (!Array.isArray(b.gangs) || !b.gangs.every(g => Array.isArray(g?.memberIds) && (g.ranks === undefined || okRanks(g.ranks)) && (g.memberRanks === undefined || (g.memberRanks && typeof g.memberRanks === 'object' && okRanks(Object.values(g.memberRanks)))) && (g.stash === undefined || Number.isFinite(g.stash)) && (g.coverIds === undefined || Array.isArray(g.coverIds)) && (g.blown === undefined || (Array.isArray(g.blown) && g.blown.every(x => typeof x?.name === 'string' && okDate(x.date)))))) throw 0;
   if (!Array.isArray(b.bonds) || !b.bonds.every(x => typeof x?.a === 'string' && typeof x.b === 'string' && (Object.hasOwn(BASE_BONDS, x.kind) || b.relations.some(r => r.id === x.kind)))) throw 0;
   if (!Array.isArray(b.couples) || !b.couples.every(c => [c?.who, c?.kids].every(l => Array.isArray(l) && l.every(x => typeof x === 'string')) && c.who.length <= 2)) throw 0;
@@ -2275,7 +2481,7 @@ async function restore(file) {
 // The shared city lives in a private GitHub folder: city.json holds every record, img/ holds every picture once.
 // Each phone remembers the city as it was at its last sync (the base). Comparing base, this phone and the shared
 // city shows who changed what, so both people's work is kept. If both changed the same box, the newest change wins.
-const SHARED = KINDS.filter(k => k !== 'inspector'), CITY_V = 19, HOME_REPO = 'jacksonm1010/builder-city-shared';
+const SHARED = KINDS.filter(k => k !== 'inspector'), CITY_V = 20, HOME_REPO = 'jacksonm1010/builder-city-shared';
 let link = null; try { link = JSON.parse(localStorage.getItem('bc-sync')); } catch {}
 const sy = { base: null, dirty: new Map(), need: new Map(), n: 0, busy: false, far: null, log: null, pics: false, err: '' };
 const syncOn = () => !!(link && sy.base);
@@ -2330,7 +2536,7 @@ function blend(b, m, t, mineNewer, picNewer) {
   if (['homeType', 'homeId'].some(k => !alike(b[k], m[k])) && ['homeType', 'homeId'].some(k => !alike(b[k], t[k]))) for (const k of ['homeType', 'homeId']) if (newer[k] === undefined) delete out[k]; else out[k] = newer[k];
   return out;
 }
-const BLENDS = ['people', 'families', 'houses', 'vehicles', 'workplaces', 'gangs', 'couples', 'pets'];
+const BLENDS = ['people', 'families', 'houses', 'vehicles', 'workplaces', 'gangs', 'couples', 'pets', 'streets'];
 function merge3(base, mine, theirs, myAt, theirAt, whole) {
   const rows = {}, at = {}, gone = [], now = Date.now(), my = k => myAt.get(k) || now, their = k => theirAt[k] || 0, changed = { mine: [], theirs: [] };
   for (const key of new Set([...Object.keys(base), ...Object.keys(mine), ...Object.keys(theirs)])) {
@@ -2628,7 +2834,7 @@ let trail = [], scrolls = {}, now = '';
 function swap(hash) { trail.pop(); if (location.hash === hash) render(); else location.replace(hash); }
 function goBack() { trail.length > 1 ? history.back() : location.replace('#/people'); }
 async function leaveForm() { if (form?.dirty && !await ask('Leave without saving?', 'Your changes on this page will be lost.', 'Leave', true)) return; form = null; goBack(); }
-const PARENT = { people: 'people', sync: 'more', inspector: 'people', fast: 'people', day: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', phrases: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
+const PARENT = { people: 'people', sync: 'more', places: 'more', payday: 'properties', inspector: 'people', fast: 'people', day: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', phrases: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
 /* ---------- the Gov lock: just for fun, it locks again each time the app is opened ---------- */
 // 1234 opens City Hall. 1988 opens both sides, and then a switch shows up to flip between them.
 const PIN = '1234', PIN2 = '1988', UNDER = 'The Black Alley';
@@ -2700,8 +2906,8 @@ function pressPin(k) {
 let guest = null; try { guest = JSON.parse(localStorage.getItem('bc-visitor')); } catch {}
 const saveGuest = () => guest ? localStorage.setItem('bc-visitor', JSON.stringify(guest)) : localStorage.removeItem('bc-visitor');
 const visitor = () => { if (guest && !(Date.now() - guest.at < 864e5)) { guest = null; saveGuest(); } return guest; };
-const LOOK = new Set(['close-dlg', 'tree-tap', 'zoom', 'zoom-all', 'zoom-fam', 'forrent', 'use', 'back', 'filter', 'jump', 'jump-tag', 'prof', 'police-filter', 'told', 'side', 'lock-up', 'pin', 'fund-past', 'visit-off', 'visit-try', 'find-more', 'find-street']);
-const NOGO = ['new', 'edit', 'fast', 'sync', 'inspector', 'streets', 'jobs', 'foods', 'relations', 'tags', 'birthdays', 'phrases', 'phototest', 'day'];
+const LOOK = new Set(['close-dlg', 'place-menu', 'place-go', 'tree-tap', 'zoom', 'zoom-all', 'zoom-fam', 'forrent', 'use', 'back', 'filter', 'jump', 'jump-tag', 'prof', 'police-filter', 'told', 'side', 'lock-up', 'pin', 'fund-past', 'visit-off', 'visit-try', 'find-more', 'find-street']);
+const NOGO = ['new', 'edit', 'fast', 'sync', 'places', 'payday', 'inspector', 'streets', 'jobs', 'foods', 'relations', 'tags', 'birthdays', 'phrases', 'phototest', 'day'];
 function factsOf(p) {
   const f = famOf(p), h = houseOf(p), st = data.streets.get(h?.streetId)?.name, pets = f ? all('pets').filter(x => x.familyId === f.id) : [], cars = carsOf(p), m = Number(String(p.birthday || '').slice(0, 2));
   return [p.job && ['Works as: ' + jobTitle(p), x => jobTitle(x) === jobTitle(p)], p.food && ['Loves ' + p.food, x => x.food === p.food], p.age != null && ['Is ' + p.age + ' years old', x => x.age === p.age], st && ['Lives on ' + st, x => data.streets.get(houseOf(x)?.streetId)?.name === st],
@@ -2723,7 +2929,7 @@ function visitorPage() {
 /* ---------- speed adding: photo, name, next ---------- */
 let fast = { photo: null, familyId: '', homeId: '', todo: true, added: [], dupOk: '' };
 function fastPage() {
-  const hs = all('houses').sort((a, b) => (data.streets.get(a.streetId)?.name || '~').localeCompare(data.streets.get(b.streetId)?.name || '~') || houseSort(a, b)), fs = all('families').sort(byName), here = fast.added.filter(id => data.people.has(id));
+  const hs = hereOf('houses').sort((a, b) => (data.streets.get(a.streetId)?.name || '~').localeCompare(data.streets.get(b.streetId)?.name || '~') || houseSort(a, b)), fs = all('families').sort(byName), here = fast.added.filter(id => data.people.has(id));
   if (!data.families.has(fast.familyId)) fast.familyId = ''; if (!data.houses.has(fast.homeId)) fast.homeId = '';
   return pageTop('Speed adding') + `<div class="fast"><label class="fastpic"><span id="fpic">${fast.photo ? `<img src="${fast.photo.thumb}" alt="New photo">` : 'Tap to take a photo'}</span><input type="file" id="fphoto" accept="image/*" aria-label="Take or choose a photo"></label>
     ${text('fpname', 'Name', '', 'autocapitalize="words" placeholder="First and last name"')}${text('fpjob', 'Job (can be blank)', '', 'list="jobs"')}<datalist id="jobs">${jobList().map(([j]) => `<option value="${esc(j)}">`).join('')}</datalist>
@@ -2741,8 +2947,8 @@ async function fastSave() {
   busy = true;
   try {
     const id = newId(), ops = [], familyId = fam === 'new' ? newId() : fam, homeId = $('#fhome')?.value || '', photo = fast.photo;
-    if (fam === 'new') ops.push({ in: 'families', put: { id: familyId, name: newFam, wealth: null } });
-    const p = { id, name, familyId, alsoFamilyIds: [], job: $('#fpjob').value.trim(), food: randomFood(), birthday: randomBday(), phrase: randomPhrase(), homeType: homeId ? 'house' : '', homeId, workIds: [], vehicleIds: [], tagIds: [], schoolId: '', age: null, notes: '', todo: $('#ftodo').checked };
+    if (fam === 'new') ops.push({ in: 'families', put: { ...newPlace(), id: familyId, name: newFam, wealth: null } });
+    const p = { ...newPlace(), id, name, familyId, alsoFamilyIds: [], job: $('#fpjob').value.trim(), food: randomFood(), birthday: randomBday(), phrase: randomPhrase(), homeType: homeId ? 'house' : '', homeId, workIds: [], vehicleIds: [], tagIds: [], schoolId: '', age: null, notes: '', todo: $('#ftodo').checked };
     if (photo) { p.thumb = photo.thumb; ops.push({ in: 'photos', put: { id, full: photo.full, small: true } }); }
     ops.push({ in: 'people', put: p }); await commit(ops); bumpChanges();
     fast = { photo: null, familyId, homeId, todo: p.todo, added: [...fast.added, id], dupOk: '' }; toast(name + ' added'); render(); scrollTo(0, 0); $('#fpname').focus({ preventScroll: true });
@@ -2867,12 +3073,12 @@ function findResults() {
   const lives = new Map(); for (const p of all('people')) if (p.homeType === 'house') lives.set(p.homeId, [...(lives.get(p.homeId) || []), p.name]);
   const drives = new Map(); for (const p of all('people')) for (const v of p.vehicleIds || []) drives.set(v, [...(drives.get(v) || []), p.name]);
   const found = [
-    ['People', pick(all('people'), p => [searchText(p)], p => row('#/person/' + p.id, p, p.name, [jobTitle(p), famOf(p) && famName(famOf(p))].filter(Boolean).join(', ')))],
+    ['People', pick(all('people'), p => [searchText(p)], p => row('#/person/' + p.id, p, p.name, [jobTitle(p), famOf(p) && famName(famOf(p)), placeTag('people', p)].filter(Boolean).join(', ')))],
     ['Families', pick(all('families'), f => [famName(f), f.notes], f => row('#/family/' + f.id, f, famLabel(f), ''))],
-    ['Homes', pick(all('houses'), h => [h.nick, houseName(h), h.desc, h.notes, ...(lives.get(h.id) || [])], h => row('#/house/' + h.id, h, h.nick || houseName(h), [h.nick && houseName(h), (lives.get(h.id) || []).map(n => n.split(' ')[0]).join(', ')].filter(Boolean).join(': ')))],
-    ['Shops and other places', pick(all('workplaces'), w => [w.name, workAddr(w), w.desc, w.notes, w.site?.items, w.site?.tagline], w => row('#/workplace/' + w.id, w, w.name, workAddr(w) || USES[useOf(w)]))],
-    ['Vehicles', pick(all('vehicles'), v => [v.name, v.plate, v.notes, ...(drives.get(v.id) || [])], v => row('#/vehicle/' + v.id, v, v.name, [v.plate, (drives.get(v.id) || []).join(', ')].filter(Boolean).join(', ')))],
-    ['Streets', pick(all('streets'), x => [x.name], x => row('', null, x.name, count(onStreet(x.id).length, 'property', 'properties'), `data-act="find-street" data-v="${esc(x.name)}"`))],
+    ['Homes', pick(all('houses'), h => [h.nick, houseName(h), h.desc, h.notes, ...(lives.get(h.id) || [])], h => row('#/house/' + h.id, h, h.nick || houseName(h), [h.nick && houseName(h), (lives.get(h.id) || []).map(n => n.split(' ')[0]).join(', '), placeTag('houses', h)].filter(Boolean).join(': ')))],
+    ['Shops and other places', pick(all('workplaces'), w => [w.name, workAddr(w), w.desc, w.notes, w.site?.items, w.site?.tagline], w => row('#/workplace/' + w.id, w, w.name, [workAddr(w) || USES[useOf(w)], placeTag('workplaces', w)].filter(Boolean).join(', ')))],
+    ['Vehicles', pick(all('vehicles'), v => [v.name, v.plate, v.notes, ...(drives.get(v.id) || [])], v => row('#/vehicle/' + v.id, v, v.name, [v.plate, (drives.get(v.id) || []).join(', '), placeTag('vehicles', v)].filter(Boolean).join(', ')))],
+    ['Streets', pick(all('streets'), x => [x.name], x => row('', null, x.name, [count(onStreet(x.id).length, 'property', 'properties'), placeTag('streets', x)].filter(Boolean).join(', '), `data-act="find-street" data-v="${esc(x.name)}"`))],
     ['Pets', pick(all('pets'), x => [x.name, x.kind, x.notes], x => row('#/pet/' + x.id, x, x.name, x.kind))],
     ...(underOpen ? [['Gangs', pick(all('gangs'), g => [g.name, g.hideout, g.notes], g => row('#/gang/' + g.id, g, g.name, g.hideout && 'Hideout: ' + g.hideout))], ['Black market', pick(all('items'), x => [x.name, x.notes], x => row('#/item/' + x.id, x, x.name, money(x.price)))]] : [])
   ].filter(([, xs]) => xs.length);
@@ -2929,7 +3135,7 @@ function dayPage() {
 /* ---------- just looking, or editing ---------- */
 // Every page is just for looking: anything that adds or changes something is hidden.
 // On a list, Edit shows those buttons. On a person, house and so on, Edit opens one screen with the form and those same buttons.
-const BTNS = ['a[href^="#/new/"]', 'a[href="#/fast"]', 'a[href*="found=1"]', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back', 'law-fine', 'fine-person', 'award-give', 'award-person', 'award-off', 'stash-set', 'cover', 'item-sell', 'item-undo', 'gang-rank', 'gang-ranks', 'rank'].map(a => `[data-act="${a}"]`), ...['fund', 'law', 'award'].map(a => `[data-act="${a}"]:not([data-id])`)], CHANGES = [...BTNS, '.ed'].map(x => '#main ' + x).join(', ');
+const BTNS = ['a[href^="#/new/"]', 'a[href="#/fast"]', 'a[href*="found=1"]', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back', 'law-fine', 'fine-person', 'award-give', 'award-person', 'award-off', 'stash-set', 'cover', 'item-sell', 'item-undo', 'gang-rank', 'gang-ranks', 'rank', 'pay-set', 'menu-set'].map(a => `[data-act="${a}"]`), ...['fund', 'law', 'award'].map(a => `[data-act="${a}"]:not([data-id])`)], CHANGES = [...BTNS, '.ed'].map(x => '#main ' + x).join(', ');
 const editOn = new Set(), LISTS = ['people', 'families', 'solo', 'properties', 'vehicles', 'police', 'funds', 'laws', 'awards', 'market', 'gangs', 'tree'];
 { const el = document.createElement('style'); el.textContent = `body.view :is(${CHANGES}), body.view :is([data-act="tree-add"], [data-act="tree-cut"], [data-act="fund-undo"]), body:not(.view) .vw { display: none !important; } body.view #main .row:is([data-act="fund"], [data-act="law"], [data-act="award"]) { pointer-events: none; }`; document.head.append(el); }
 function render() {
@@ -2948,11 +3154,12 @@ function render() {
   const editBtn = record ? `<a class="textbtn" href="#/edit/${a}/${b}">Edit</a>` : canEdit ? `<button class="textbtn" data-act="edit-on">${editing ? 'Done' : 'Edit'}</button>` : '';
   const find = !isForm && !locked && a !== 'find' ? '<a class="textbtn find" href="#/find" aria-label="Search everything"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></a>' : '', right = x => `<span class="barright">${find}${x}</span>`;
   const gotN = guest?.hunt?.length ? `<a class="textbtn" href="#/more">Hunt ${guest.found.length}/${guest.hunt.length}</a>` : '';
-  $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' + (data[PLURAL[b]]?.has(c) ? '<button class="textbtn" data-act="done">Done</button>' : '') : isTab ? '<span class="brand">Builder City</span>' + (!locked && ['gov', 'gangs'].includes(a) ? right(`<button class="textbtn" data-act="lock-up">Lock</button>${editBtn}`) : right(editBtn || gotN))
+  $('#bar').innerHTML = isForm ? '<button class="textbtn" data-act="cancel">Cancel</button>' + (data[PLURAL[b]]?.has(c) ? '<button class="textbtn" data-act="done">Done</button>' : '') : isTab ? `<button class="brand" data-act="place-menu" aria-label="${esc(placeName(ui.place))}. Switch place"><span>${esc(placeName(ui.place))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` + (!locked && ['gov', 'gangs'].includes(a) ? right(`<button class="textbtn" data-act="lock-up">Lock</button>${editBtn}`) : right(editBtn || gotN))
     : '<button class="textbtn" data-act="back">Back</button>' + right(editBtn);
   inspectorLook();
   if (isForm) openForm(b, a === 'edit' ? c : null, new URLSearchParams(qs));
-  else $('#main').innerHTML = locked ? lockPage() : Object.hasOwn(pages, a) ? pages[a](b) : missing();
+  else $('#main').innerHTML = locked ? lockPage() : Object.hasOwn(pages, a) ? (ui.place !== 'city' && ['people', 'families', 'properties', 'vehicles'].includes(a) ? placeBar() : '') + placeNote(a, b) + pages[a](b) : missing();
+  for (const k of ['country', 'ocean']) document.body.classList.toggle('at-' + k, ui.place === k && !['gov', 'more'].includes(PARENT[a]) && !(isForm && ['crime', 'gang', 'item'].includes(b)));
   document.body.classList.toggle('under', !locked && (a === 'gov' ? side === 'under' : needsUnder(a, b) || ['gang', 'item'].includes(form?.kind) || (form?.kind === 'crime' && !form.found && (form.isNew ? !!form.rec.gangId : !!form.rec.secret))));
   const moved = now !== hash; now = hash;
   if (isForm && !moved) toast('Saved');
@@ -3088,6 +3295,23 @@ const acts = {
   'visit-off'() { openDlg(`<h2>Turn off visitor mode</h2>${text('vpin', 'Password', '', 'autocapitalize="none"')}<p class="err" id="verr" role="alert"></p><button class="btn main wide" data-act="visit-try">Turn it off</button>`); },
   'visit-try'() { if (!guest) { closeDlg(); return render(); } if ($('#vpin').value.trim().toLowerCase() !== guest.pin.toLowerCase()) { $('#verr').textContent = "That's not it."; return; } guest = null; saveGuest(); unlocked = underOpen = false; side = 'city'; closeDlg(); toast('Welcome back!'); render(); },
   async 'job-did'(el) { const x = inspector(), i = +el.dataset.i, j = x.list[i], first = !doneToday(x); if (!j || j.done || Object.hasOwn(SEES, j.k)) return; await jobsDone(x, [i]); bumpChanges(); toast(cheer(badge, first)); render(); },
+  'place-menu': () => placeMenu(),
+  'place-go'({ dataset: { v } }) { const was = ui.place; ui.place = okPlace(v); localStorage.setItem('bc-place', ui.place); closeDlg(); if (was === ui.place) return; editOn.clear(); ui.filter = 'all'; ui.q = ui.tag = ui.fq = ui.hq = ''; for (const k of Object.keys(scrolls)) delete scrolls[k]; render(); scrollTo(0, 0); },
+  'place-name'({ dataset: { k } }) { openDlg(`<h2>Name this place</h2>${text('pname', 'Name', placeName(k), 'autocapitalize="words"')}<p class="muted" style="margin-top:8px">Leave it blank to go back to ${esc(PLACES[k][0])}.</p><button class="btn main wide" data-act="place-save" data-k="${k}">Save</button>`); },
+  'place-save'({ dataset: { k } }) { return saveStaff('places', { id: k }, { name: $('#pname').value.trim().slice(0, 24) || PLACES[k][0] }); },
+  stats({ dataset: { v } }) { ui.stats = v; render(); },
+  'payday-go': () => runPayday(),
+  'payday-undo': () => undoPayday(),
+  'pay-one': ({ dataset: d }) => payOne(d.p, d.w),
+  'pay-set': ({ dataset: d }) => payForm(data.workplaces.get(d.id)),
+  'pay-who': ({ dataset: d }) => payForm(data.workplaces.get(d.id), data.people.get(d.p)),
+  'pay-save'({ dataset: { id, p } }) {
+    const n = Number($('#wpay').value.replace(/[$,\s]/g, '') || 0), days = [...document.querySelectorAll('[name=wday]:checked')].map(x => Number(x.value)); if (!Number.isFinite(n) || n < 0 || n > 1e6) { $('#wpayerr').textContent = 'Pay has to be a number, like 100.'; return; }
+    const w = data.workplaces.get(id), x = p && data.people.get(p); return x ? saveStaff('people', x, { shifts: { ...x.shifts, [id]: { ...x.shifts?.[id], pay: cents(n), days } } }) : saveStaff('workplaces', w, { pay: cents(n), days });
+  },
+  'pay-same'({ dataset: { id, p } }) { const x = data.people.get(p), { pay, days, ...rest } = x.shifts?.[id] || {}; return saveStaff('people', x, { shifts: { ...x.shifts, [id]: rest } }); },
+  'menu-set'({ dataset: { id } }) { const w = data.workplaces.get(id); openDlg(`<h2>What ${esc(w.name)} sells</h2><p class="muted">Put one thing on each line. Put the price after a comma, with a $.</p><textarea id="menutext" rows="7" aria-label="What it sells" placeholder="Pretzel, $4&#10;Jazz ticket, $20">${esc(w.site?.items || '')}</textarea><button class="btn main wide" data-act="menu-save" data-id="${id}">Save</button>`); },
+  'menu-save'({ dataset: { id } }) { const w = data.workplaces.get(id); return saveStaff('workplaces', w, { site: { style: '', tagline: '', hours: '', title: '', bg: '#ffffff', accent: '#0a6847', font: 'sans', ...w.site, items: $('#menutext').value.trim().slice(0, 4000) } }); },
   'sync-now': () => syncNow(),
   'sync-join': () => syncJoin(),
   'sync-log': () => syncLog(),
@@ -3144,7 +3368,7 @@ const acts = {
   },
   'fund-past'({ dataset: { id } }) {
     const x = data.funds.get(id);
-    openDlg(`<h2>${esc(x.name)}</h2><p>${x.type === 'pay' ? `The city paid ${esc(money(x.amount))} to ${esc(x.to.name)} on ${esc(dateText(x.date))}.` : esc(cash(x.amount) + ' on ' + dateText(x.date) + '.')}</p>${x.type === 'fine' ? `<p class="muted">${esc(x.who)} got this fine.</p>${fundUndo(id, x.from ? 'Undo it and give the money back' : 'Take the fine off')}` : x.type === 'pay' ? `<p class="err" id="funderr" role="alert"></p><button class="btn wide" data-act="fund-undo" data-id="${id}">Undo it and give the money back</button>` : x.type === 'bail' ? '<p class="muted">To undo this, open the crime, tap Edit, then Put them back in jail.</p>' : ''}`);
+    openDlg(`<h2>${esc(x.name)}</h2><p>${x.type === 'pay' ? `The city paid ${esc(money(x.amount))} to ${esc(x.to.name)} on ${esc(dateText(x.date))}.` : esc(cash(x.amount) + ' on ' + dateText(x.date) + '.')}</p>${['wages', 'sales'].includes(x.type) ? `<p class="muted">${x.type === 'wages' ? 'The city pays the workers at places that nobody owns.' : 'The city gets the money from places that nobody owns.'}</p>` : ''}${x.type === 'fine' ? `<p class="muted">${esc(x.who)} got this fine.</p>${fundUndo(id, x.from ? 'Undo it and give the money back' : 'Take the fine off')}` : x.type === 'pay' ? `<p class="err" id="funderr" role="alert"></p><button class="btn wide" data-act="fund-undo" data-id="${id}">Undo it and give the money back</button>` : x.type === 'bail' ? '<p class="muted">To undo this, open the crime, tap Edit, then Put them back in jail.</p>' : ''}`);
   },
   async 'fund-undo'({ dataset: { id } }) {
     const x = data.funds.get(id);
