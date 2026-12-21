@@ -1079,7 +1079,7 @@ const pages = {
     const ps = people().filter(p => houseOf(p)?.id === id), t = ps.filter(isTenant), own = ps.filter(p => !isTenant(p)), lf = landlord(h);
     const who = t.length ? (own.length ? `<h2>Owners</h2>${faces(own)}` : '') + `<h2>Tenants</h2>${tenantFams(h).length ? `<p>Rented by the ${tenantFams(h).map(f => `<a href="#/family/${f.id}">${esc(famLabel(f))}</a>`).join(' and the ')}</p>` : ''}${faces(t)}` : ps.length ? `<h2>Who lives here</h2>${faces(ps)}` : '';
     return `${h.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(h.nick || houseName(h))}${forRent(h) ? '<span class="badge">For rent</span>' : ''}</h1>${h.nick ? `<p class="muted">${esc(houseName(h))}</p>` : ''}${owner(h)}${lf && h.rent != null ? `<p>Rent: ${esc(rentText(h))}</p>` : ''}${h.desc ? `<p style="white-space:pre-line">${esc(h.desc)}</p>` : ''}${who}
-      <a class="btn wide" style="margin:18px 0" href="#/new/person?house=${id}">Add someone to this house</a>${h.notes ? `<dl>${line('Notes', esc(h.notes))}</dl>` : ''}`;
+      <button class="btn wide" style="margin:18px 0" data-act="house-add" data-id="${id}">Add someone to this house</button>${h.notes ? `<dl>${line('Notes', esc(h.notes))}</dl>` : ''}`;
   },
   pet(id) {
     const x = data.pets.get(id); if (!x) return missing();
@@ -2103,6 +2103,12 @@ function staffChoices(id, role, q) {
   const w = data.workplaces.get(id), can = p => role === 'owner' ? !w.ownerIds?.includes(p.id) : !p.workIds?.includes(id);
   const ps = people().filter(p => can(p) && (q ? matches(searchText(p), q) : role === 'owner' ? p.workIds?.includes(id) : !worksOf(p).length)), shown = ps.slice(0, 40);
   return (shown.length ? listOf(shown.map(p => `<li><button class="row" data-act="staff-put" data-id="${id}" data-role="${role}" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc([p.job, worksOf(p).length ? 'Works at ' + worksOf(p).map(w => w.name).join(', ') : 'No workplace'].filter(Boolean).join(', '))}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one matches that.' : 'Search to find someone.'}</p>`) + (ps.length > 40 ? '<p class="muted">Search to see more people.</p>' : '');
+}
+// People to move into a house. With nothing typed, the ones with no home come first.
+function homeChoices(id, q) {
+  const ps = people().filter(p => houseOf(p)?.id !== id && (!q || matches(searchText(p), q))).sort((a, b) => hasHome(a) - hasHome(b)), shown = ps.slice(0, 40);
+  const where = p => houseOf(p) ? 'Lives at ' + (houseOf(p).nick || houseName(houseOf(p))) : p.homeType === 'vehicle' ? 'Lives in a vehicle' : p.homeType === 'work' ? 'Lives at work' : 'No home yet';
+  return (shown.length ? listOf(shown.map(p => `<li><button class="row" data-act="home-put" data-id="${id}" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc([famOf(p) && famName(famOf(p)), where(p)].filter(Boolean).join(', '))}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one matches that.' : 'Everyone already lives here.'}</p>`) + (ps.length > 40 ? '<p class="muted">Search to see more people.</p>' : '');
 }
 function carChoices(id, q) {
   const at = v => data.workplaces.get(v.workId), who = v => all('people').filter(p => p.vehicleIds?.includes(v.id)).map(p => p.name);
@@ -3513,7 +3519,7 @@ function dayPage() {
 /* ---------- just looking, or editing ---------- */
 // Every page is just for looking: anything that adds or changes something is hidden.
 // On a list, Edit shows those buttons. On a person, house and so on, Edit opens one screen with the form and those same buttons.
-const BTNS = ['a[href^="#/new/"]', 'a[href="#/fast"]', 'a[href*="found=1"]', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back', 'law-fine', 'fine-person', 'award-give', 'award-person', 'award-off', 'stash-set', 'cover', 'item-sell', 'item-undo', 'gang-rank', 'gang-ranks', 'rank', 'pay-set', 'menu-set', 'class-add', 'class-where', 'school-needs', 'bus-add', 'bus-set'].map(a => `[data-act="${a}"]`), ...['fund', 'law', 'award'].map(a => `[data-act="${a}"]:not([data-id])`)], CHANGES = [...BTNS, '.ed'].map(x => '#main ' + x).join(', ');
+const BTNS = ['a[href^="#/new/"]', 'a[href="#/fast"]', 'a[href*="found=1"]', ...['add-property', 'staff-add', 'car-add', 'crime-add', 'gang-add', 'gang-boss', 'gang-off', 'gang-crime', 'prime', 'tree-quick', 'fund-set', 'fund-pay', 'bonds', 'escape', 'caught', 'arrest', 'jail-out', 'jail-back', 'law-fine', 'fine-person', 'award-give', 'award-person', 'award-off', 'stash-set', 'cover', 'item-sell', 'item-undo', 'gang-rank', 'gang-ranks', 'rank', 'pay-set', 'menu-set', 'class-add', 'class-where', 'house-add', 'school-needs', 'bus-add', 'bus-set'].map(a => `[data-act="${a}"]`), ...['fund', 'law', 'award'].map(a => `[data-act="${a}"]:not([data-id])`)], CHANGES = [...BTNS, '.ed'].map(x => '#main ' + x).join(', ');
 const editOn = new Set(), LISTS = ['people', 'families', 'solo', 'properties', 'vehicles', 'police', 'funds', 'laws', 'awards', 'schools', 'market', 'gangs', 'tree'];
 { const el = document.createElement('style'); el.textContent = `body.view :is(${CHANGES}), body.view :is([data-act="tree-add"], [data-act="tree-cut"], [data-act="fund-undo"]), body:not(.view) .vw { display: none !important; } body.view #main .row:is([data-act="fund"], [data-act="law"], [data-act="award"]) { pointer-events: none; }`; document.head.append(el); }
 function render() {
@@ -3639,6 +3645,15 @@ const acts = {
     openDlg(`<h2>Add a company vehicle</h2><input class="search" type="search" id="carq" data-id="${id}" placeholder="Search vehicles" aria-label="Search vehicles" autocomplete="off"><div id="stafflist">${carChoices(id, '')}</div><a class="btn wide" href="#/new/vehicle?work=${id}">Make a new vehicle</a>`);
   },
   'car-put': ({ dataset: d }) => saveStaff('vehicles', data.vehicles.get(d.v), { workId: d.id }),
+  'house-add'({ dataset: { id } }) {
+    openDlg(`<h2>Add someone to this house</h2><a class="btn main wide" style="margin:0 0 16px" href="#/new/person?house=${id}">Make a new person</a><h3>Or pick someone already in the app</h3><input class="search" type="search" id="homeq" data-id="${id}" placeholder="Search the whole city" aria-label="Search the whole city" autocomplete="off"><div id="homelist">${homeChoices(id, '')}</div>`);
+  },
+  async 'home-put'({ dataset: d }) {
+    const h = data.houses.get(d.id), { sample, place, ...p } = data.people.get(d.p) || {}; if (!h || !p.id) return closeDlg();
+    const at = placeOf.houses(h), put = { ...p, homeType: 'house', homeId: h.id, ...(at === 'city' ? {} : { place: at }) };
+    try { await commit([{ in: 'people', put }]); bumpChanges(); toast(p.name + ' lives here now'); } catch (e) { console.error(e); toast("That didn't save. Try again."); }
+    closeDlg(); render();
+  },
   'staff-put': ({ dataset: d }) => d.role === 'owner' ? (w => saveStaff('workplaces', w, { cityOwned: false, ownerIds: w.manyOwners ? [...(w.ownerIds || []), d.p] : [d.p] }))(data.workplaces.get(d.id)) : saveStaff('people', data.people.get(d.p), { workIds: [...(data.people.get(d.p).workIds || []), d.id] }),
   'owner-none': ({ dataset: d }) => saveStaff('workplaces', data.workplaces.get(d.id), { ownerIds: [], cityOwned: false }),
   'owner-city': ({ dataset: d }) => saveStaff('workplaces', data.workplaces.get(d.id), { ownerIds: [], cityOwned: true }),
@@ -4030,6 +4045,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'findq') { ui.find = e.target.value; findOpen.clear(); $('#results').innerHTML = findResults(); }
   if (e.target.id === 'ffam') $('#fnewbox').hidden = e.target.value !== 'new';
   if (e.target.id === 'hq') { ui.hq = e.target.value; $('#results').innerHTML = propertyResults(); }
+  if (e.target.id === 'homeq') $('#homelist').innerHTML = homeChoices(e.target.dataset.id, e.target.value.trim());
   if (e.target.id === 'staffq') $('#stafflist').innerHTML = staffChoices(e.target.dataset.id, e.target.dataset.role, e.target.value.trim());
   if (e.target.id === 'fq') { ui.fq = e.target.value; $('#results').innerHTML = familyResults(); }
   if (form && e.target.closest('#form')) { form.dirty = true; showHide(); }
