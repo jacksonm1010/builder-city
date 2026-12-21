@@ -219,6 +219,12 @@ button.box { width: 100%; font: inherit; } .box u { display: block; margin-top: 
 #undo { position: fixed; z-index: 10; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 16px; width: max-content; max-width: calc(100vw - 24px); padding: 7px 8px 7px 18px; border-radius: 12px; background: #1b2220; color: #fff; border: 1px solid #48524e; } #undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #undo button { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 9px; background: #5fcb9f; color: #06261a; font-weight: 700; }
 .lawnote.todo { background: var(--soft); color: var(--ink); border: 1px dashed var(--link); }
 .fast { display: grid; gap: 12px; } .fastpic { position: relative; display: block; justify-self: center; width: 128px; height: 128px; border-radius: 16px; overflow: hidden; border: 2px dashed var(--link); background: var(--soft); color: var(--link); cursor: pointer; } .fastpic span { display: grid; place-items: center; width: 100%; height: 100%; padding: 10px; text-align: center; font-weight: 600; } .fastpic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .fastpic input { position: absolute; inset: 0; opacity: 0; font-size: 100px; cursor: pointer; }
+.toprow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 12px; }
+.toprow .daybtn { flex-direction: column; justify-content: center; gap: 4px; margin: 0; padding: 9px 6px; text-align: center; } .toprow .daybtn svg { width: 26px; height: 26px; } .toprow .daybtn b { font-size: 15px; } .toprow .daybtn small { font-size: 12.5px; }
+.daybtn.sync { background: linear-gradient(100deg, #4b2c82, #7349b8); } .daybtn.sync small { color: #eadffc; }
+.chips.oneline { flex-wrap: nowrap; overflow-x: auto; margin-right: -16px; padding: 3px 16px 3px 3px; margin-left: -3px; scrollbar-width: none; } .chips.oneline::-webkit-scrollbar { display: none; } .chips.oneline .chip { flex: none; }
+.more > .in { display: grid; gap: 18px; padding-top: 6px; } .fast textarea { min-height: 170px; }
+.plan .row > span { flex: 1; min-width: 0; } .plan .textbtn { flex: none; white-space: nowrap; } .plan .row small.err { white-space: normal; color: var(--bad, #b3261e); font-weight: 600; }
 .daybtn.insp { background: linear-gradient(100deg, #8f3b0a, #cf6a1e); text-decoration: none; } .daybtn.insp small { color: #ffe6d3; } .daybtn.insp.ok { background: linear-gradient(100deg, #0a5a3f, #17885f); } .daybtn.insp.ok small { color: #d5f3e6; } .daybtn span { min-width: 0; } .daybtn b { overflow-wrap: anywhere; }
 .job { margin-bottom: 16px; padding: 18px 18px 20px; border: 2px solid #cf6a1e; border-radius: 16px; background: var(--card); text-align: center; } .job.ok { border-color: var(--link); } .job small { color: var(--muted); font-size: 14px; } .job p { margin: 6px 0 14px; font-size: 22px; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; } .job .muted { display: block; margin-top: 10px; font-size: 14px; } .job .textbtn { display: block; margin: 8px auto 0; } .job b { font-weight: 600; }
 .jobs { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 8px; } .jobs li { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); } .jobs .what { flex: 1; min-width: 0; } .jobs .what b { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; } .jobs .what small { color: var(--muted); font-size: 14px; } .jobs .btn { flex: none; } .jobs .textbtn { flex: none; }
@@ -443,6 +449,15 @@ const houseOf = p => p.homeType === 'house' ? data.houses.get(p.homeId) : null;
 const landlord = h => data.families.get(h?.ownerId);
 // A tenant lives in a house owned by a family that isn't theirs.
 const isTenant = p => { const f = landlord(houseOf(p)); return !!f && f.id !== p.familyId && !p.alsoFamilyIds?.includes(f.id); };
+// The families renting a house. Nothing extra is saved: it goes by who lives there.
+const tenantFams = h => [...new Set(all('people').filter(p => houseOf(p)?.id === h.id && isTenant(p)).map(p => p.familyId))].map(id => data.families.get(id)).filter(Boolean).sort(byName);
+const hasHome = p => !!p.homeType && p.homeType !== 'none';
+// When everyone in a family rents the same house, this is that house. Someone new in the family gets it too.
+function rentalOf(fid) {
+  const ps = fid ? all('people').filter(p => p.familyId === fid && hasHome(p)) : [], h = ps.length ? houseOf(ps[0]) : null;
+  return h && ps.some(isTenant) && ps.every(p => houseOf(p)?.id === h.id) ? h.id : '';
+}
+const rentalHome = fid => (h => h ? { homeType: 'house', homeId: h } : {})(rentalOf(fid));
 const forRent = h => !!landlord(h) && !all('people').some(p => houseOf(p)?.id === h.id);
 const rentText = h => h.rent != null ? money(h.rent) + ' a month' : '';
 const carsOf = p => (p.vehicleIds || []).map(id => data.vehicles.get(id)).filter(Boolean);
@@ -606,6 +621,13 @@ const FILTERS = { all: ['Everyone', () => true], nohome: ['No home', p => p.home
 // What is still empty for someone.
 const missingOf = p => [!p.thumb && 'photo', !famOf(p) && 'family', !p.homeType && 'home', !p.job && !isYoung(p) && 'job', p.age == null && 'age'].filter(Boolean);
 
+const SUN = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="10" fill="#ffd84d"/><path d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4" stroke="#ffd84d" stroke-width="3.500" stroke-linecap="round"/></svg>';
+const LOOP = '<svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21a16 16 0 0 1 29-6M40 27a16 16 0 0 1-29 6"/><path d="M38 6v10H28M10 42V32h10"/></svg>';
+// The small row at the top of People: sync, inspector and pass a day.
+function topRow() {
+  if (visitor()) return '';
+  return `<div class="toprow">${syncCard()}${inspectorCard()}${data.people.size ? `<button class="daybtn" data-act="day" aria-label="Pass a day. See what your citizens get up to">${SUN}<span><b>Pass a day</b><small>What happens?</small></span></button>` : ''}</div>`;
+}
 function peopleResults() {
   const found = people().filter(p => inPlace('people', p) && FILTERS[ui.filter][1](p) && (!data.tags.has(ui.tag) || p.tagIds?.includes(ui.tag)) && matches(searchText(p), ui.q.trim()));
   if (!hereOf('people').length) return empty('Nobody lives here yet. Tap Edit, then Add person to start.');
@@ -692,7 +714,7 @@ function setPlace(kind, rec, v, ops) {
   if (!placeOf[PLURAL[kind]] && kind !== 'family') return;
   const look = (k, id) => ops.find(o => o.in === k && o.put?.id === id)?.put || data[k].get(id), at = x => x ? placeOfRec(look('streets', x.streetId) || x) : '';
   const boss = kind === 'person' ? (rec.homeType === 'house' ? at(look('houses', rec.homeId)) : rec.homeType === 'work' ? at(look('workplaces', rec.homeId)) : '') : kind === 'vehicle' ? at(look('workplaces', rec.workId)) : ['house', 'workplace'].includes(kind) && rec.streetId ? at(rec) : '';
-  const k = boss || ($('#form').elements.place ? okPlace(v('place')) : placeOfRec(rec)); if (k === 'city') delete rec.place; else rec.place = k;
+  const k = boss || ($('#form').elements.place ? okPlace(v('place')) : placeOfRec(rec)); for (const o of [{ put: rec }, ...(kind === 'house' ? ops.filter(o => o.in === 'people') : [])]) if (k === 'city') delete o.put.place; else o.put.place = k;
 }
 const PLACE_ART = {
   city: '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M4 40V16h12v24zM18 40V6h14v34zM34 40V20h11v20zM47 40V11h13v29z" fill="#fff" fill-opacity=".9"/><path d="M8 20h4v4H8zM22 11h6v4h-6zM22 20h6v4h-6zM38 25h4v4h-4zM51 16h5v4h-5zM51 25h5v4h-5z" fill="#c98a00"/></svg>',
@@ -856,9 +878,9 @@ function payForm(w, p) {
 }
 
 const pages = {
-  people: () => (visitor() ? '' : notices()) + pageTop('People', '#/new/person', 'Add person') + '<a class="btn wide" style="margin:0 0 12px" href="#/fast">Speed adding</a>' + syncCard() + inspectorCard() + (visitor() || !data.people.size ? '' : `<button class="daybtn" data-act="day"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="10" fill="#ffd84d"/><path d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4" stroke="#ffd84d" stroke-width="3.500" stroke-linecap="round"/></svg><span><b>Pass a day</b><small>See what your citizens get up to</small></span></button>`) +
+  people: () => (visitor() ? '' : notices()) + pageTop('People', '#/new/person', 'Add person') + '<a class="btn main wide" style="margin:0 0 12px" href="#/fast">Speed adding</a>' + topRow() +
     `<input class="search" type="search" id="q" placeholder="Name, tag, family, job, street..." aria-label="Search people" value="${esc(ui.q)}" autocomplete="off">
-     <div class="chips">${Object.entries(FILTERS).filter(([k]) => k !== 'todo' || !visitor()).map(([k, f]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${ui.filter === k}">${f[0]}${k === 'todo' ? (n => n ? ` (${n})` : '')(hereOf('people').filter(f[1]).length) : ''}</button>`).join('')}</div>
+     <div class="chips oneline">${Object.entries(FILTERS).filter(([k]) => k !== 'todo' || !visitor()).sort(([a], [b]) => (b === 'all') - (a === 'all') || (b === ui.filter) - (a === ui.filter)).map(([k, f]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${ui.filter === k}">${f[0]}${k === 'todo' ? (n => n ? ` (${n})` : '')(hereOf('people').filter(f[1]).length) : ''}</button>`).join('')}</div>
      <select class="search" id="tagpick" aria-label="Show people with a tag" style="margin-bottom:12px"><option value="">Any tag</option>${groups().map(g => `<optgroup label="${esc(g.name)}">${options(tagsIn(g.id), t => t.name, ui.tag)}</optgroup>`).join('')}</select>
      <div id="results">${peopleResults()}</div>`,
   families: () => pageTop('Families', '#/new/family', 'Add family') +
@@ -1027,8 +1049,8 @@ const pages = {
     const homes = [...hs.map(h => `<li><a class="row" href="#/house/${h.id}"><span class="plate ${h.number ? '' : 'none'}">${esc(h.number || 'No #')}</span><span><b>${esc(h.nick || houseName(h))}${star(h, pr.home?.x)}</b>${h.nick ? `<small>${esc(houseName(h))}</small>` : ''}${houseInfo(h) ? `<small>${esc(houseInfo(h))}</small>` : ''}</span></a></li>`),
       ...vs.filter(v => inVeh(v).length).map(v => `<li><a class="row" href="#/vehicle/${v.id}">${pic(v)}<span><b>In a vehicle: ${esc(v.name)}${star(v, pr.home?.x)}</b><small>Home of ${esc(first(inVeh(v)))}</small></span></a></li>`),
       ...other.map(([l, xs]) => `<li><div class="row"><span class="plate none">${xs.length}</span><span><b>${l}</b><small>${esc(first(xs))}</small></span></div></li>`)];
-    // Rent is counted once for each house, not once for each person in it.
-    const collect = all('houses').filter(h => h.ownerId === id && h.rent != null && renters(h).length).reduce((s, h) => s + h.rent, 0);
+    // Rent is counted once for each family that rents, not once for each person.
+    const collect = all('houses').filter(h => h.ownerId === id && h.rent != null && renters(h).length).reduce((s, h) => s + h.rent * new Set(renters(h).map(p => p.familyId || '')).size, 0);
     const pay = [...new Set(ps.filter(isTenant).map(houseOf))].filter(h => h.rent != null).reduce((s, h) => s + h.rent, 0);
     const rent = [collect && line('Rent they collect', esc(money(collect) + ' a month')), pay && line('Rent they pay', esc(money(pay) + ' a month'))].filter(Boolean);
     return `<div class="head" style="align-items:flex-start"><div><h1>${esc(famName(f))}</h1><p class="muted" style="margin:0">${count(ps.length, 'person', 'people')}${out.length ? `, ${out.length} moved out` : ''}</p></div><a class="btn main" style="flex:none" href="#/tree/${id}">Family tree</a></div>
@@ -1055,7 +1077,7 @@ const pages = {
   house(id) {
     const h = data.houses.get(id); if (!h) return missing();
     const ps = people().filter(p => houseOf(p)?.id === id), t = ps.filter(isTenant), own = ps.filter(p => !isTenant(p)), lf = landlord(h);
-    const who = t.length ? (own.length ? `<h2>Owners</h2>${faces(own)}` : '') + `<h2>Tenants</h2>${faces(t)}` : ps.length ? `<h2>Who lives here</h2>${faces(ps)}` : '';
+    const who = t.length ? (own.length ? `<h2>Owners</h2>${faces(own)}` : '') + `<h2>Tenants</h2>${tenantFams(h).length ? `<p>Rented by the ${tenantFams(h).map(f => `<a href="#/family/${f.id}">${esc(famLabel(f))}</a>`).join(' and the ')}</p>` : ''}${faces(t)}` : ps.length ? `<h2>Who lives here</h2>${faces(ps)}` : '';
     return `${h.thumb ? `<div data-photo="${id}" data-cover></div>` : ''}<h1>${esc(h.nick || houseName(h))}${forRent(h) ? '<span class="badge">For rent</span>' : ''}</h1>${h.nick ? `<p class="muted">${esc(houseName(h))}</p>` : ''}${owner(h)}${lf && h.rent != null ? `<p>Rent: ${esc(rentText(h))}</p>` : ''}${h.desc ? `<p style="white-space:pre-line">${esc(h.desc)}</p>` : ''}${who}
       <a class="btn wide" style="margin:18px 0" href="#/new/person?house=${id}">Add someone to this house</a>${h.notes ? `<dl>${line('Notes', esc(h.notes))}</dl>` : ''}`;
   },
@@ -1700,7 +1722,7 @@ function linkChoices(q) {
 const question = (title, text, btns) => openDlg(`<h2>${esc(title)}</h2><p>${esc(text)}</p>${btns.map(([v, l]) => `<button class="btn wide" data-act="tree-ans" data-v="${v}">${esc(l)}</button>`).join('')}`);
 async function picked(q, name) {
   const L = linking, C = all('couples'), me = data.people.get(L.p); L.ops = [];
-  if (name) { const p = { ...newPlace(placeOf.people(me)), id: newId(), name, familyId: $('#linkfam')?.checked ? me.familyId : '', food: randomFood(), wealth: null }; q = p.id; L.ops.push({ in: 'people', put: p });
+  if (name) { const p = { ...newPlace(placeOf.people(me)), id: newId(), name, familyId: $('#linkfam')?.checked ? me.familyId : '', ...($('#linkfam')?.checked ? rentalHome(me.familyId) : {}), food: randomFood(), wealth: null }; q = p.id; L.ops.push({ in: 'people', put: p });
     // A new partner or other parent gets the opposite tag right away.
     try { const mate = upOf(C, L.p)?.who, g = L.how === 'partner' ? await askSex(L.p) : L.how === 'parent' && mate?.length === 1 ? sexOf(data.people.get(mate[0])) : ''; if (g) p.tagIds = [await sexTag(g === 'm' ? 'f' : 'm')]; } catch (e) { if (!(e instanceof Halt)) { console.error(e); toast("That didn't save. Try again."); } return; }
   } else if (L.how === 'partner' && !await okPair(L.p, q)) return;
@@ -1850,7 +1872,7 @@ async function joinFamily(b) {
     const p = data.people.get(x), f = famOf(data.people.get(y)); if (famOf(p) || !f) continue;
     let v; try { v = await choose(`Put ${p.name} in the ${famName(f)}?`, p.wealth ? `Their ${money(p.wealth)} goes in with the family's money.` : 'They have no family yet.', [['yes', 'Yes'], ['no', 'No']]); } catch { return; }
     if (v !== 'yes') continue; const { sample, ...q } = data.people.get(x), g = data.families.get(f.id); if (!g) continue;
-    await commit([{ in: 'people', put: { ...q, familyId: g.id, wealth: null } }, ...(p.wealth ? [{ in: 'families', put: { ...g, wealth: cents((g.wealth || 0) + p.wealth) } }] : [])]); bumpChanges();
+    await commit([{ in: 'people', put: { ...q, familyId: g.id, wealth: null, ...(hasHome(q) ? {} : rentalHome(g.id)) } }, ...(p.wealth ? [{ in: 'families', put: { ...g, wealth: cents((g.wealth || 0) + p.wealth) } }] : [])]); bumpChanges();
   }
 }
 // The checkup: goes through relationships that aren't in the tree yet, one at a time.
@@ -2253,6 +2275,27 @@ function pickedPlaces(role, me) {
   return [...new Set(out)];
 }
 
+const famSize = f => all('people').filter(p => p.familyId === f.id).length;
+const tenantPick = r => `<fieldset data-rent><legend>Families who rent it</legend><div class="opts">${tenantFams(r).map(f => placeChip('rentfam', f.id, famLabel(f))).join('')}</div><p class="muted" style="margin:0">Pick a family and all of them move in. Tap one to take it off, and they move out.</p>
+  <div class="field"><select id="pickrent" aria-label="Add a family who rents it"><option value="">Add a family</option>${options(all('families').filter(famSize).sort(byName), f => `${famLabel(f)}, ${count(famSize(f), 'person', 'people')}`)}</select></div></fieldset>`;
+// Nobody moves until the house is saved.
+async function rentTo(f) {
+  const mine = form, ps = people().filter(p => p.familyId === f.id), away = ps.filter(p => hasHome(p) && houseOf(p)?.id !== form.rec.id); let move = 'all';
+  if ($('#ownerId').value === f.id) return toast('That family owns it, so they can\'t rent it too.');
+  if (away.length) {
+    try { move = await choose(`Move the whole ${famName(f)}?`, `${away.length > 4 ? away.length + ' of them' : listNames(away.map(p => p.id))} already ${away.length > 1 ? 'have homes' : 'has a home'}.`, [['all', 'Move everyone in'], ...(away.length < ps.length ? [['free', 'Only the ones with no home']] : [])]); } catch { return; }
+  }
+  closeDlg(); if (form !== mine) return;
+  const box = $('[data-rent] .opts'); let there = [...box.querySelectorAll('input')].find(x => x.value === f.id);
+  if (!there) { box.insertAdjacentHTML('beforeend', placeChip('rentfam', f.id, famLabel(f))); there = box.lastElementChild.querySelector('input'); }
+  there.checked = true; there.dataset.move = move; form.dirty = true;
+}
+// Picks the family's rented home by itself, unless a home was already picked by hand.
+function followFamily(fid) {
+  const el = $('#form').elements, s = $('#houseId'), at = el.homeType.value, h = rentalOf(fid);
+  if (at !== '' && !(at === 'house' && s.dataset.auto && s.value === s.dataset.auto)) return;
+  s.dataset.auto = s.value = h; [...el.homeType].find(x => x.value === (h ? 'house' : '')).checked = true;
+}
 const forms = {
   group: r => text('name', 'Category name', r.name, 'placeholder="Like Hair colour"'),
   tag: r => text('name', 'Tag name', r.name) + field('Category', `<select id="groupId" name="groupId">${options(groups(), g => g.name, r.groupId)}</select>`, 'groupId'),
@@ -2265,12 +2308,20 @@ const forms = {
       field('Main family', `<select id="familyId" name="familyId"><option value="">No family</option>${options(all('families').sort(byName), famLabel, r.familyId)}<option value="new">+ New family</option></select>`, 'familyId') +
       `<div class="sub" data-when="familyId=new">${text('newFamily', 'New family name', '', 'autocapitalize="words" placeholder="Like Baker"')}</div>` +
       '<p class="muted" style="margin:-12px 0 0">The family they live with now.</p>' +
-      `<fieldset data-fams><legend>Also part of</legend><div class="opts">${alsoOf(r).map(f => placeChip('fam', f.id, famLabel(f))).join('')}</div><p class="muted" style="margin:0">Like the family they grew up in. Tap one to take it off.</p><div class="field"><select id="pickfam" aria-label="Add a family"><option value="">Add a family</option>${options(all('families').sort(byName), famLabel)}</select></div></fieldset>` +
       text('age', 'Age', r.age ?? '', 'inputmode="numeric" placeholder="Like 34"') +
       '<p class="muted" style="margin:-12px 0 0">This picks Child, Teen, Adult or Senior for you in Tags.</p>' +
+      text('job', 'Job', r.job, 'list="jobs"') + `<datalist id="jobs">${known('job')}</datalist>` + (r.job && !form.isNew ? `<div style="margin-top:-8px"><p class="muted" style="margin:0 0 8px">Rank: <b style="color:var(--ink)">${esc(jobTitle(r))}</b></p><button type="button" class="btn" data-quick data-act="rank" data-p="${r.id}">Promote or change rank</button></div>` : '') +
+      `<fieldset><legend>Where they live</legend><div class="opts">${radio('', 'Not sure yet')}${radio('house', 'House')}${radio('vehicle', 'Vehicle')}${radio('work', 'At work')}${radio('none', 'No home')}</div>
+        <div class="sub" data-when="homeType=house">${field('House', `<select id="houseId" name="houseId"><option value="">Pick a house</option>${options(hs, h => houseLabel(h) + awayTag('houses', h), r.homeId)}<option value="new">+ New house</option></select>`, 'houseId')}
+          <div class="sub" data-when="houseId=new">${streetPick('')}${text('number', 'House number (can be blank)', '')}${text('nick', 'Nickname (can be blank if it has a street)', '', 'placeholder="Like The log cabin"')}${descBox('')}</div></div>
+        <div class="sub" data-when="homeType=vehicle">${field('Which vehicle', `<select id="homeVehicle" name="homeVehicle"><option value="same">Default</option>${options(vs, vehName, hv)}</select>`, 'homeVehicle')}<p class="muted" data-when="homeVehicle=same" style="margin:0">Default means the first vehicle they own.</p></div>
+        <div class="sub" data-when="homeType=work">${field('Which workplace', `<select id="homeWork" name="homeWork"><option value="same">Default</option>${options(all('workplaces').sort(byName), w => w.name, r.homeType === 'work' && r.homeId !== r.workIds?.[0] ? r.homeId : '')}</select>`, 'homeWork')}<p class="muted" data-when="homeWork=same" style="margin:0">Default means the first place they work.</p></div></fieldset>` +
+      `<fieldset><legend>Tags</legend><div id="tagbox">${tagBox(r.tagIds || [])}</div></fieldset>` +
+      (r.todo ? `<div><label class="check"><input type="checkbox" id="todo" name="todo" ${r.todo ? 'checked' : ''}><span>Finish later</span></label><p class="muted" style="margin:0">Keeps them on a list so you remember to come back.</p></div>` : '') +
+      '<details class="cat more" id="more"><summary><b>More details</b><small>Birthday, school, work, vehicles, food, notes</small></summary><div class="in">' +
+      `<fieldset data-fams><legend>Also part of</legend><div class="opts">${alsoOf(r).map(f => placeChip('fam', f.id, famLabel(f))).join('')}</div><p class="muted" style="margin:0">Like the family they grew up in. Tap one to take it off.</p><div class="field"><select id="pickfam" aria-label="Add a family"><option value="">Add a family</option>${options(all('families').sort(byName), famLabel)}</select></div></fieldset>` +
       (([m, d]) => field('Birthday', `<div class="pair"><select id="bmonth" name="bmonth" aria-label="Birthday month"><option value="">Month</option>${MONTHS.map((n, i) => `<option value="${i + 1}" ${Number(m) === i + 1 ? 'selected' : ''}>${n}</option>`).join('')}</select><select id="bday" name="bday" aria-label="Birthday day"><option value="">Day</option>${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${Number(d) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select><button type="button" class="btn" data-act="roll-bday">Random</button></div>`, 'bmonth'))(bdayText(r.birthday) ? r.birthday.split('-') : []) +
       '<p class="muted" style="margin:-12px 0 0">No year, so their age stays the same.</p>' +
-      text('job', 'Job', r.job, 'list="jobs"') + `<datalist id="jobs">${known('job')}</datalist>` + (r.job && !form.isNew ? `<div style="margin-top:-8px"><p class="muted" style="margin:0 0 8px">Rank: <b style="color:var(--ink)">${esc(jobTitle(r))}</b></p><button type="button" class="btn" data-quick data-act="rank" data-p="${r.id}">Promote or change rank</button></div>` : '') +
       field('Place of education (can be blank)', `<select id="schoolId" name="schoolId"><option value="">None</option>${options(all('workplaces').filter(w => w.school).sort(byName), w => w.name, r.schoolId)}<option value="new">+ New place of education</option>${all('workplaces').some(w => !w.school) ? `<optgroup label="Make a workplace a school too">${options(all('workplaces').filter(w => !w.school).sort(byName), w => w.name, r.schoolId)}</optgroup>` : ''}</select>`, 'schoolId') +
       `<div class="sub" data-when="schoolId=new">${text('newSchool', 'Name of the new place', '', 'autocapitalize="words" placeholder="Like Builder City School"')}</div>` +
       placeBox('works', 'Places they work', 'Pick a workplace', 'New workplace name', worksOf(r)) +
@@ -2278,24 +2329,18 @@ const forms = {
       `<fieldset data-cars><legend>Vehicles they own</legend><div class="opts">${carsOf(r).map(v => placeChip('car', v.id, vehName(v))).join('')}</div><p class="muted" style="margin:0">Add as many as you want. Tap one to take it off.</p>
         <div class="field"><select id="pickcar" aria-label="Pick a vehicle"><option value="">Pick a vehicle</option>${options(vs, vehName)}</select></div>
         <div class="pair"><input id="newVehicle" aria-label="New vehicle name" placeholder="New vehicle name" maxlength="200" autocomplete="off" autocapitalize="sentences"></div>
-        <div class="pair"><input id="newPlate" aria-label="License plate (can be blank)" placeholder="License plate (can be blank)" maxlength="60" autocomplete="off" autocapitalize="characters"><button type="button" class="btn" data-act="add-car">Add</button></div></fieldset>
-      <fieldset><legend>Where they live</legend><div class="opts">${radio('', 'Not sure yet')}${radio('house', 'House')}${radio('vehicle', 'Vehicle')}${radio('work', 'At work')}${radio('none', 'No home')}</div>
-        <div class="sub" data-when="homeType=house">${field('House', `<select id="houseId" name="houseId"><option value="">Pick a house</option>${options(hs, h => houseLabel(h) + awayTag('houses', h), r.homeId)}<option value="new">+ New house</option></select>`, 'houseId')}
-          <div class="sub" data-when="houseId=new">${streetPick('')}${text('number', 'House number (can be blank)', '')}${text('nick', 'Nickname (can be blank if it has a street)', '', 'placeholder="Like The log cabin"')}${descBox('')}</div></div>
-        <div class="sub" data-when="homeType=vehicle">${field('Which vehicle', `<select id="homeVehicle" name="homeVehicle"><option value="same">Default</option>${options(vs, vehName, hv)}</select>`, 'homeVehicle')}<p class="muted" data-when="homeVehicle=same" style="margin:0">Default means the first vehicle they own.</p></div>
-        <div class="sub" data-when="homeType=work">${field('Which workplace', `<select id="homeWork" name="homeWork"><option value="same">Default</option>${options(all('workplaces').sort(byName), w => w.name, r.homeType === 'work' && r.homeId !== r.workIds?.[0] ? r.homeId : '')}</select>`, 'homeWork')}<p class="muted" data-when="homeWork=same" style="margin:0">Default means the first place they work.</p></div></fieldset>` +
+        <div class="pair"><input id="newPlate" aria-label="License plate (can be blank)" placeholder="License plate (can be blank)" maxlength="60" autocomplete="off" autocapitalize="characters"><button type="button" class="btn" data-act="add-car">Add</button></div></fieldset>` +
       `<div data-when="familyId=">${text('wealth', 'Wealth in dollars', r.wealth ?? '', 'inputmode="decimal" placeholder="Like 5000"')}</div>` +
-      `<fieldset><legend>Tags</legend><div id="tagbox">${tagBox(r.tagIds || [])}</div></fieldset>` +
       field('Favourite food', `<div class="pair"><input id="food" name="food" value="${esc(r.food)}" maxlength="200" autocomplete="off"><button type="button" class="btn" data-act="roll">Random</button></div>`, 'food') +
       field('Catchphrase', `<div class="pair"><input id="phrase" name="phrase" value="${esc(r.phrase)}" maxlength="120" autocomplete="off" placeholder="What do they always say?"><button type="button" class="btn" data-act="roll-phrase">Random</button></div>`, 'phrase') + notesBox(r.notes) +
-      `<div><label class="check"><input type="checkbox" id="todo" name="todo" ${r.todo ? 'checked' : ''}><span>Finish later</span></label><p class="muted" style="margin:0">Keeps them on a list so you remember to come back.</p></div>` +
+      (r.todo ? '' : `<div><label class="check"><input type="checkbox" id="todo" name="todo" ${r.todo ? 'checked' : ''}><span>Finish later</span></label><p class="muted" style="margin:0">Keeps them on a list so you remember to come back.</p></div>`) +
       (underOpen && r.secrets?.length ? `<fieldset><legend>Secrets they already have</legend>${r.secrets.map((x, i) => `<textarea id="old${i}" aria-label="Secret ${i + 1}" style="width:100%;min-height:70px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px">${esc(x.text)}</textarea>`).join('')}<p class="muted" style="margin:0">Empty one to take it off.</p></fieldset>` : '') +
-      field('Add a secret (can be blank)', `<textarea id="hush" name="hush" style="min-height:80px" placeholder="Like They can't actually swim"></textarea>`, 'hush') + '<p class="muted" style="margin:-12px 0 0">Once you save it, it gets locked away. It won\'t show on their page.</p>';
+      field('Add a secret (can be blank)', `<textarea id="hush" name="hush" style="min-height:80px" placeholder="Like They can't actually swim"></textarea>`, 'hush') + '<p class="muted" style="margin:-12px 0 0">Once you save it, it gets locked away. It won\'t show on their page.</p></div></details>';
   },
   family: r => photoPick(r) + text('name', 'Family name', r.name, 'autocapitalize="words" placeholder="Like Baker"') + text('wealth', 'Family wealth in dollars', r.wealth ?? '', 'inputmode="decimal" placeholder="Like 5000"') + notesBox(r.notes),
   workplace: r => photoPick(r) + `<fieldset><legend>Type of property</legend><div class="opts">${['commercial', 'recreational'].map(k => `<label><input type="radio" name="use" value="${k}" ${useOf(r) === k ? 'checked' : ''}><span>${USES[k]}</span></label>`).join('')}</div></fieldset>` + text('name', 'Name', r.name, 'autocapitalize="words" placeholder="Like City Hospital or Central Park"') + streetPick(r.streetId) + text('number', 'Building number (can be blank)', r.number) + descBox(r.desc, 'Description', 'Like Three floors with a helicopter pad') + `<label class="check"><input type="checkbox" name="school" ${r.school ? 'checked' : ''}><span>This is a place of education (it has students)</span></label>` +
     `<fieldset><legend>Owners</legend><div class="opts">${[['one', 'One owner'], ['many', 'More than one owner']].map(([k, l]) => `<label><input type="radio" name="owners" value="${k}" ${(r.manyOwners ? 'many' : 'one') === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>${ownersOf(r).length > 1 ? `<div class="sub" data-when="owners=one">${field('Who stays the owner?', `<select id="keepOwner" name="keepOwner">${options(ownersOf(r), p => p.name)}</select>`, 'keepOwner')}</div>` : ''}</fieldset>` + siteForm(r) + notesBox(r.notes),
-  house: r => photoPick(r) + streetPick(r.streetId) + text('number', 'House number (can be blank)', r.number) + descBox(r.desc) + text('nick', 'Nickname (can be blank if it has a street)', r.nick, 'placeholder="Like The big brick house"') + ownerPick(r.ownerId) + text('rent', 'Rent a month in dollars (can be blank)', r.rent ?? '', 'inputmode="decimal" placeholder="Like 1200"') + '<p class="muted" style="margin:-12px 0 0">Only used when a family owns it and someone else lives there.</p>' + notesBox(r.notes),
+  house: r => photoPick(r) + streetPick(r.streetId) + text('number', 'House number (can be blank)', r.number) + descBox(r.desc) + text('nick', 'Nickname (can be blank if it has a street)', r.nick, 'placeholder="Like The big brick house"') + ownerPick(r.ownerId) + tenantPick(r) + text('rent', 'Rent a month in dollars (can be blank)', r.rent ?? '', 'inputmode="decimal" placeholder="Like 1200"') + '<p class="muted" style="margin:-12px 0 0">Only used when a family owns it and someone else lives there. Each family that rents pays this much.</p>' + notesBox(r.notes),
   vehicle: r => photoPick(r) + text('name', 'Vehicle name', r.name, 'placeholder="Like Blue pickup truck"') + plateBox('plate', r.plate) + ownerPick(r.ownerId) + field('Company vehicle for', `<select id="workId" name="workId"><option value="">Not a company vehicle</option>${options(all('workplaces').sort(byName), w => w.name, r.workId)}</select>`, 'workId') + notesBox(r.notes),
   pet: r => photoPick(r) + text('name', 'Pet name', r.name, 'autocapitalize="words" placeholder="Like Biscuit"') + text('kind', 'What kind of animal', r.kind, 'list="animals" autocapitalize="sentences" placeholder="Like Dog"') +
     `<datalist id="animals">${[...new Set(['Dog', 'Cat', 'Fish', 'Bird', 'Hamster', 'Rabbit', 'Horse', 'Turtle', 'Lizard', ...all('pets').map(x => x.kind).filter(Boolean)])].map(a => `<option value="${esc(a)}">`).join('')}</datalist>` +
@@ -2353,7 +2398,7 @@ function openForm(kind, id, query) {
     if (query.get('work')) rec.workIds = [query.get('work')];
     if (query.get('school')) rec.schoolId = query.get('school');
     if (query.get('family')) rec.familyId = query.get('family');
-    if (query.get('house')) Object.assign(rec, { homeType: 'house', homeId: query.get('house') });
+    if (query.get('house')) Object.assign(rec, { homeType: 'house', homeId: query.get('house') }); else Object.assign(rec, rentalHome(rec.familyId));
   }
   if (!old && (kind === 'house' || kind === 'vehicle')) rec.ownerId = query.get('family') || '';
   if (!old && kind === 'crime') { rec.personId = query.get('person') || ''; rec.date = todayIso(); if (data.gangs.has(query.get('gang'))) rec.gangId = query.get('gang'); }
@@ -2462,6 +2507,13 @@ function build(kind, rec, v) {
   } else if (kind === 'house') {
     rec.streetId = street(); rec.number = v('number'); rec.nick = v('nick'); rec.desc = v('desc'); rec.ownerId = v('ownerId'); rec.rent = dollars('rent', 'Rent'); rec.notes = v('notes');
     if (twin(rec.streetId, rec.number)) throw new Oops('There is already a house with that number on that street.');
+    for (const x of document.querySelectorAll('[name=rentfam]')) {
+      if (x.checked && x.dataset.move && x.value === rec.ownerId) throw new Oops("The family that owns it can't rent it too. Take them off one of the two.");
+      for (const { sample, ...p } of all('people').filter(p => p.familyId === x.value)) {
+        const here = houseOf(p)?.id === rec.id;
+        if (x.checked ? x.dataset.move && !here && (x.dataset.move === 'all' || !hasHome(p)) : here && isTenant(p)) ops.push({ in: 'people', put: { ...p, homeType: x.checked ? 'house' : '', homeId: x.checked ? rec.id : '' } });
+      }
+    }
   } else {
     rec.name = need(v('name'), kind === 'crime' ? 'Type what they did first.' : 'Type a name first.');
     if (kind === 'family') rec.name = rec.name.replace(/\s+family$/i, '') || rec.name;
@@ -2535,6 +2587,8 @@ async function save(again) {
     else goBack();
   } catch (e) {
     if ($('#form').hidden) showTab(form?.rec.id, 'info');
+    // Whatever needs fixing might be tucked away under More details.
+    if ($('#more') && !/^(Type a name|Age has|Pick which house|That house is|Pick a street|Type the new (family|street)|You already have a|Tap Add next to your new cat)/.test(e.message)) $('#more').open = true;
     $('#err').textContent = e instanceof Oops ? e.message : "That didn't save. Your phone may be out of space.";
     $('#err').scrollIntoView({ block: 'center' });
     if (!(e instanceof Oops)) console.error(e);
@@ -2984,7 +3038,7 @@ async function syncLog() {
     if ($('#synclog')) $('#synclog').innerHTML = `<div class="laws">${listOf(sy.log)}</div>`;
   } catch (e) { if ($('#synclog')) $('#synclog').innerHTML = `<p class="muted">${esc(e instanceof Say ? e.message : "That didn't work. Try again.")}</p>`; }
 }
-const syncCard = () => syncOn() && !visitor() ? `<button class="btn wide" style="margin:0 0 12px" data-act="sync-now">Sync with your friends${toSend() ? ` (${toSend()} to send)` : ''}</button>` : '';
+const syncCard = () => syncOn() && !visitor() ? `<button class="daybtn sync" data-act="sync-now" aria-label="Sync with your friends">${LOOP}<span><b>Sync</b><small>${toSend() ? `${toSend()} to send` : 'With friends'}</small></span></button>` : '';
 const stopBtn = '<button class="btn wide" data-act="sync-stop">Stop syncing on this phone</button>';
 function syncPage() {
   const err = sy.err ? `<p class="err" role="alert">${esc(sy.err)}</p>` : '', top = pageTop('Sync');
@@ -3172,33 +3226,110 @@ function visitorPage() {
   return pageTop('Welcome, visitor!') + '<p>Look around all you want. You can\'t break anything.</p>' + (hunt.length ? `<h2>The hunt: ${got} of ${hunt.length}</h2><p class="muted">${got === hunt.length ? 'You found everyone! Nice work.' : 'Who is it? Open their page when you think you know.'}</p><div class="hunt">${hunt.map((id, i) => { const p = data.people.get(id), yes = guest.found.includes(id); return yes ? `<a class="clue won" href="#/person/${id}">${pic(p)}<span><b>Found: ${esc(p.name)}</b></span></a>` : `<div class="clue"><span class="pic">${i + 1}</span><span>${clueFor(p).map(t => `<b>${esc(t)}</b>`).join('')}</span></div>`; }).join('')}</div>` : '') + (guest.deep ? '<div class="hush"><h2>Bonus</h2><p>You found somewhere you were not supposed to be. Tell nobody.</p></div>' : '') + '<button class="btn wide" style="margin-top:26px" data-act="visit-off">Turn off visitor mode</button>';
 }
 
-/* ---------- speed adding: photo, name, next ---------- */
-let fast = { photo: null, familyId: '', homeId: '', todo: true, added: [], dupOk: '' };
+/* ---------- speed adding: one at a time, or a whole list ---------- */
+let fast = { mode: 'one', photo: null, name: '', job: '', age: '', familyId: '', newFam: '', homeId: '', auto: '', npc: false, ageTag: '', list: '', plan: null, todo: true, added: [], dupOk: '' };
+const NPC_NAMES = ['npc', 'npcs'], npcNow = () => all('tags').find(t => NPC_NAMES.includes(t.name.trim().toLowerCase()));
+// The NPC tag to use. Makes one if the city doesn't have it yet.
+function npcTag(ops) {
+  const t = npcNow(); if (t) return t.id;
+  const box = data.groups.get('group-other') || all('groups')[0] || { id: 'group-other', name: 'Other' }; if (!data.groups.has(box.id)) ops.push({ in: 'groups', put: box });
+  const id = newId(); ops.push({ in: 'tags', put: { id, name: 'NPC', groupId: box.id } }); return id;
+}
+const ageTagName = id => data.tags.get(id)?.name || '';
+// What's typed stays put if the page gets drawn again.
+function fastKeep() {
+  for (const [k, id] of [['name', 'fpname'], ['job', 'fpjob'], ['age', 'fage'], ['familyId', 'ffam'], ['newFam', 'fnew'], ['homeId', 'fhome'], ['list', 'flist']]) if ($('#' + id)) fast[k] = $('#' + id).value;
+  if ($('#fnpc')) { fast.npc = $('#fnpc').checked; fast.todo = $('#ftodo').checked; fast.ageTag = document.querySelector('[name=fagetag]:checked')?.value || ''; }
+}
 function fastPage() {
-  const hs = hereOf('houses').sort((a, b) => (data.streets.get(a.streetId)?.name || '~').localeCompare(data.streets.get(b.streetId)?.name || '~') || houseSort(a, b)), fs = all('families').sort(byName), here = fast.added.filter(id => data.people.has(id));
-  if (!data.families.has(fast.familyId)) fast.familyId = ''; if (!data.houses.has(fast.homeId)) fast.homeId = '';
-  return pageTop('Speed adding') + `<div class="fast"><label class="fastpic"><span id="fpic">${fast.photo ? `<img src="${fast.photo.thumb}" alt="New photo">` : 'Tap to take a photo'}</span><input type="file" id="fphoto" accept="image/*" aria-label="Take or choose a photo"></label>
-    ${text('fpname', 'Name', '', 'autocapitalize="words" placeholder="First and last name"')}${text('fpjob', 'Job (can be blank)', '', 'list="jobs"')}<datalist id="jobs">${jobList().map(([j]) => `<option value="${esc(j)}">`).join('')}</datalist>
-    ${field('Family', `<select id="ffam"><option value="">No family yet</option>${options(fs, famLabel, fast.familyId)}<option value="new">+ New family</option></select>`, 'ffam')}<div id="fnewbox" hidden>${text('fnew', 'New family name', '', 'autocapitalize="words" placeholder="Like Baker"')}</div>
-    ${hs.length ? field('Home', `<select id="fhome"><option value="">Not yet</option>${options(hs, houseLabel, fast.homeId)}</select>`, 'fhome') : ''}
-    <p class="err" id="ferr" role="alert"></p><button class="btn main wide" style="margin:0" data-act="fast-save">Save and next</button><p class="muted" style="margin:0">Family and home stay picked for the next person.</p><label class="check"><input type="checkbox" id="ftodo" ${fast.todo ? 'checked' : ''}><span>Put them on the Finish later list</span></label>
-    </div>${here.length ? `<h2>Added just now (${here.length})</h2>${listOf(here.slice().reverse().map(id => personRow(data.people.get(id))))}` : ''}`;
+  const hs = hereOf('houses').sort((a, b) => (data.streets.get(a.streetId)?.name || '~').localeCompare(data.streets.get(b.streetId)?.name || '~') || houseSort(a, b)), fs = all('families').sort(byName), here = fast.added.filter(id => data.people.has(id)), list = fast.mode === 'list';
+  if (fast.familyId !== 'new' && !data.families.has(fast.familyId)) fast.familyId = ''; if (!data.houses.has(fast.homeId)) fast.homeId = ''; if (!data.tags.has(fast.ageTag)) fast.ageTag = '';
+  if (fast.homeId && !hs.some(h => h.id === fast.homeId)) hs.push(data.houses.get(fast.homeId));
+  const top = pageTop('Speed adding'), done = here.length ? `<h2>Added just now (${here.length})</h2>${listOf(here.slice().reverse().map(id => personRow(data.people.get(id))))}` : '';
+  if (list && fast.plan) return top + planList();
+  const shared = `${field('Family', `<select id="ffam"><option value="">No family yet</option>${options(fs, famLabel, fast.familyId)}<option value="new" ${fast.familyId === 'new' ? 'selected' : ''}>+ New family</option></select>`, 'ffam')}<div id="fnewbox" ${fast.familyId === 'new' ? '' : 'hidden'}>${text('fnew', 'New family name', fast.newFam, 'autocapitalize="words" placeholder="Like Baker"')}</div>
+    ${hs.length ? field('Home', `<select id="fhome" data-auto="${esc(fast.auto)}"><option value="">Not yet</option>${options(hs, houseLabel, fast.homeId)}</select>`, 'fhome') : ''}
+    <fieldset><legend>Age group</legend><div class="opts">${['', ...AGE_TAGS.filter(t => data.tags.has(t))].map(t => `<label><input type="radio" name="fagetag" value="${t}" ${fast.ageTag === t ? 'checked' : ''}><span>${esc(t ? ageTagName(t) : 'Not sure yet')}</span></label>`).join('')}</div>${list ? '<p class="muted" style="margin:0">Anyone with an age on your list gets the right one by themselves.</p>' : ''}</fieldset>
+    <fieldset><legend>Are they made up?</legend><div class="opts"><label><input type="checkbox" id="fnpc" ${fast.npc ? 'checked' : ''}><span>${esc(npcNow()?.name || 'NPC')}</span></label></div><p class="muted" style="margin:0">Leave it off for real people. Payday is only for NPCs.</p></fieldset>`;
+  const todo = `<label class="check"><input type="checkbox" id="ftodo" ${fast.todo ? 'checked' : ''}><span>Put them on the Finish later list</span></label>`;
+  return top + `<div class="chips seg">${[['one', 'One at a time'], ['list', 'A whole list']].map(([k, l]) => `<button class="chip" data-act="fast-mode" data-v="${k}" aria-pressed="${fast.mode === k}">${l}</button>`).join('')}</div>` + (list ? `<div class="fast">
+    ${field('Your list, one person on each line', `<textarea id="flist" autocapitalize="words" placeholder="Tom Baker, 34, Chef\nZoe Baker, 9\nMax Baker">${esc(fast.list)}</textarea>`, 'flist')}<p class="muted" style="margin:0">Type the name. You can add an age and a job after it, with commas.</p>${shared}
+    <p class="muted" style="margin:0">Everyone on the list gets what you picked here.</p>${todo}<p class="err" id="ferr" role="alert"></p><button class="btn main wide" style="margin:0" data-act="fast-check">Check the list</button></div>` : `<div class="fast"><label class="fastpic"><span id="fpic">${fast.photo ? `<img src="${fast.photo.thumb}" alt="New photo">` : 'Tap to take a photo'}</span><input type="file" id="fphoto" accept="image/*" aria-label="Take or choose a photo"></label>
+    ${text('fpname', 'Name', fast.name, 'autocapitalize="words" placeholder="First and last name"')}${text('fpjob', 'Job (can be blank)', fast.job, 'list="jobs"')}<datalist id="jobs">${jobList().map(([j]) => `<option value="${esc(j)}">`).join('')}</datalist>
+    ${text('fage', 'Age (can be blank)', fast.age, 'inputmode="numeric" placeholder="Like 34"')}${shared}
+    <p class="err" id="ferr" role="alert"></p><button class="btn main wide" style="margin:0" data-act="fast-save">Save and next</button><p class="muted" style="margin:0">Family, home and NPC stay picked for the next person.</p>${todo}</div>`) + done;
+}
+const fastNo = m => { $('#ferr').textContent = m; $('#ferr').scrollIntoView({ block: 'center' }); };
+// Reads the family box. Gives back a reason to stop, or nothing.
+function fastFamily() {
+  fast.newFam = fast.newFam.trim().replace(/\s+family$/i, ''); if (fast.familyId !== 'new') return '';
+  return !fast.newFam ? 'Type the new family name.' : all('families').some(f => same(f.name, fast.newFam)) ? 'You already have that family. Pick it from the list.' : '';
+}
+// Everything one new person needs. x: name, job, age, ageTag, npc.
+function fastPerson(x, familyId, ops, npcId) {
+  let tagIds = [x.npc && npcId, x.ageTag].filter(Boolean); if (x.age != null) tagIds = tagsForAge(tagIds, x.age);
+  const p = { ...newPlace(), id: newId(), name: x.name, familyId, alsoFamilyIds: [], job: x.job, food: randomFood(), birthday: randomBday(), phrase: randomPhrase(), homeType: fast.homeId ? 'house' : '', homeId: fast.homeId, workIds: [], vehicleIds: [], tagIds, schoolId: '', age: x.age, notes: '', todo: fast.todo };
+  const st = data.houses.get(fast.homeId); if (st) { const at = placeOf.houses(st); if (at === 'city') delete p.place; else p.place = at; }
+  ops.push({ in: 'people', put: p }); return p;
+}
+function fastFamOps(ops) {
+  if (fast.familyId !== 'new') return fast.familyId;
+  const id = newId(); ops.push({ in: 'families', put: { ...newPlace(), id, name: fast.newFam, wealth: null } }); return id;
 }
 async function fastSave() {
-  if (busy) return; const bad = m => { $('#ferr').textContent = m; $('#ferr').scrollIntoView({ block: 'center' }); }, name = $('#fpname').value.trim(), fam = $('#ffam').value, newFam = $('#fnew').value.trim().replace(/\s+family$/i, '');
-  if (!name) return bad('Type a name first.');
-  if (fam === 'new' && !newFam) return bad('Type the new family name.');
-  if (fam === 'new' && all('families').some(f => same(f.name, newFam))) return bad('You already have that family. Pick it from the list.');
-  if (all('people').some(p => same(p.name, name)) && fast.dupOk !== name.toLowerCase()) { fast.dupOk = name.toLowerCase(); return bad(`You already have someone named ${name}. Tap Save and next again to add another one.`); }
+  if (busy) return; fastKeep(); const name = fast.name.trim(), stop = !name ? 'Type a name first.' : fastFamily() || (/^\d{0,4}$/.test(fast.age.trim()) ? '' : 'Age has to be a whole number, like 34.');
+  if (stop) return fastNo(stop);
+  if (all('people').some(p => same(p.name, name)) && fast.dupOk !== name.toLowerCase()) { fast.dupOk = name.toLowerCase(); return fastNo(`You already have someone named ${name}. Tap Save and next again to add another one.`); }
   busy = true;
   try {
-    const id = newId(), ops = [], familyId = fam === 'new' ? newId() : fam, homeId = $('#fhome')?.value || '', photo = fast.photo;
-    if (fam === 'new') ops.push({ in: 'families', put: { ...newPlace(), id: familyId, name: newFam, wealth: null } });
-    const p = { ...newPlace(), id, name, familyId, alsoFamilyIds: [], job: $('#fpjob').value.trim(), food: randomFood(), birthday: randomBday(), phrase: randomPhrase(), homeType: homeId ? 'house' : '', homeId, workIds: [], vehicleIds: [], tagIds: [], schoolId: '', age: null, notes: '', todo: $('#ftodo').checked };
-    if (photo) { p.thumb = photo.thumb; ops.push({ in: 'photos', put: { id, full: photo.full, small: true } }); }
-    ops.push({ in: 'people', put: p }); await commit(ops); bumpChanges();
-    fast = { photo: null, familyId, homeId, todo: p.todo, added: [...fast.added, id], dupOk: '' }; toast(name + ' added'); render(); scrollTo(0, 0); $('#fpname').focus({ preventScroll: true });
-  } catch (e) { console.error(e); bad("That didn't save. Your phone may be out of space."); } finally { busy = false; }
+    const ops = [], familyId = fastFamOps(ops), photo = fast.photo, age = fast.age.trim(), p = fastPerson({ name, job: fast.job.trim(), age: age ? Number(age) : null, ageTag: fast.ageTag, npc: fast.npc }, familyId, ops, fast.npc ? npcTag(ops) : '');
+    if (photo) { p.thumb = photo.thumb; ops.push({ in: 'photos', put: { id: p.id, full: photo.full, small: true } }); }
+    await commit(ops); bumpChanges();
+    fast = { ...fast, photo: null, name: '', job: '', age: '', ageTag: '', familyId, newFam: '', added: [...fast.added, p.id], dupOk: '' }; toast(name + ' added'); render(); scrollTo(0, 0); $('#fpname').focus({ preventScroll: true });
+  } catch (e) { console.error(e); fastNo("That didn't save. Your phone may be out of space."); } finally { busy = false; }
+}
+// "Tom Baker, 34, Chef" is a name, an age and a job. The words Baby, Adult or NPC work too.
+function readList(words) {
+  return words.split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*•◦]|\d{1,3}[.)])\s+/, '').split(/[,\t]/).map(x => x.trim()).filter(Boolean)).filter(l => l.length).map(([name, ...rest]) => {
+    const x = { name: name.slice(0, 200), age: null, ageTag: '', npc: fast.npc, job: '' }, job = [];
+    for (const r of rest) {
+      const n = r.match(/^(?:age\s*)?(\d{1,4})$/i), t = AGE_TAGS.find(t => data.tags.has(t) && same(ageTagName(t), r));
+      if (n && x.age == null) x.age = Number(n[1]); else if (t) x.ageTag = t; else if (NPC_NAMES.includes(r.toLowerCase())) x.npc = true; else job.push(r);
+    }
+    x.job = job.join(', ').slice(0, 200); if (!x.ageTag && (x.age == null || (x.age <= 2 && fast.ageTag === 'tag-age-baby'))) x.ageTag = fast.ageTag;
+    return x;
+  });
+}
+function planList() {
+  const xs = fast.plan, twice = x => xs.filter(y => same(y.name, x.name)).length > 1, f = data.families.get(fast.familyId), h = data.houses.get(fast.homeId);
+  const row = (x, i) => {
+    const tag = x.age != null ? tagsForAge([x.ageTag].filter(Boolean), x.age)[0] : x.ageTag, warn = all('people').some(p => same(p.name, x.name)) ? 'You already have someone with this name' : twice(x) ? 'This name is on your list twice' : '';
+    return `<li><div class="row"><span><b>${esc(x.name)}</b><small>${esc([x.age != null && 'Age ' + x.age, ageTagName(tag), x.job, x.npc && (npcNow()?.name || 'NPC')].filter(Boolean).join(', ') || 'Just a name')}</small>${warn ? `<small class="err">${warn}</small>` : ''}</span><button class="textbtn" data-act="fast-drop" data-i="${i}" aria-label="Take ${esc(x.name)} off the list">Take off</button></div></li>`;
+  };
+  return `<p>Does this look right? Nobody is added yet.</p><p class="muted">${esc([f ? famLabel(f) : fast.familyId === 'new' ? 'New family: ' + fast.newFam : 'No family yet', h ? houseLabel(h) : 'No home yet'].join('. '))}.</p><div class="plan">${listOf(xs.map(row))}</div>
+    <p class="err" id="ferr" role="alert"></p><button class="btn main wide" data-act="fast-all">Add ${count(xs.length, 'person', 'people')}</button><button class="btn wide" data-act="fast-back">Go back and fix it</button>`;
+}
+function fastCheck() {
+  fastKeep(); const xs = readList(fast.list), stop = !xs.length ? 'Type at least one name first.' : xs.length > 300 ? 'That is a lot of people! Do up to 300 at a time.' : fastFamily(); if (stop) return fastNo(stop);
+  fast.plan = xs; render(); scrollTo(0, 0);
+}
+async function fastAll() {
+  if (busy || !fast.plan?.length) return; busy = true;
+  try {
+    const stop = fastFamily(); if (stop) return fastNo(stop);
+    const ops = [], familyId = fastFamOps(ops), npcId = fast.plan.some(x => x.npc) ? npcTag(ops) : '', made = fast.plan.map(x => fastPerson(x, familyId, ops, npcId).id);
+    await commit(ops); bumpChanges();
+    fast = { ...fast, list: '', plan: null, ageTag: '', familyId, newFam: '', added: [...fast.added, ...made] }; toast(count(made.length, 'person', 'people') + ' added'); render(); scrollTo(0, 0);
+  } catch (e) { console.error(e); fastNo("That didn't save. Your phone may be out of space."); } finally { busy = false; }
+}
+function fastTyped(e) {
+  if (e.target.id === 'fage' && /^\d{1,4}$/.test(e.target.value.trim())) { const t = tagsForAge([document.querySelector('[name=fagetag]:checked')?.value].filter(Boolean), Number(e.target.value))[0], r = [...document.querySelectorAll('[name=fagetag]')].find(x => x.value === t); if (r) r.checked = true; }
+  const s = $('#fhome');
+  if (e.target.id === 'ffam' && s && (!s.value || s.value === s.dataset.auto)) {
+    const h = rentalOf(e.target.value); if (h && ![...s.options].some(o => o.value === h)) s.add(new Option(houseLabel(data.houses.get(h)), h));
+    s.value = s.dataset.auto = fast.auto = h;
+  }
+  fastKeep();
 }
 /* ---------- city inspector: 7 jobs a day, any one keeps the streak ---------- */
 // Jobs the app can see for itself tick off on their own. The rest are for the real city, so you tap Did it.
@@ -3283,7 +3414,8 @@ const RANKS = [[100, 'City legend'], [50, 'Chief inspector'], [20, 'Senior inspe
 const HAT = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 32a16 16 0 0 1 32 0z" fill="#ffd23f"/><path d="M20 17a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v12h-8z" fill="#f2b705"/><rect x="4" y="31" width="40" height="6" rx="3" fill="#ffd23f"/></svg>';
 function inspectorCard() {
   if (visitor()) return ''; const x = inspector(), n = streakNow(x), ok = doneToday(x), did = didOf(x);
-  return `<a class="daybtn insp ${ok ? 'ok' : ''}" href="#/inspector">${HAT}<span><b>${!ok ? (n ? 'Do 1 job to keep your streak' : 'Do 1 job to start a streak') : did === x.list.length ? 'You did them all!' : 'Your streak is safe today!'}</b><small>City inspector${n ? ', ' + count(n, 'day', 'days') + ' in a row' : ''}${did ? `, ${did} of ${x.list.length} done` : ''}</small></span></a>`;
+  const say = !ok ? (n ? 'Do 1 job to keep your streak' : 'Do 1 job to start a streak') : did === x.list.length ? 'You did them all!' : 'Your streak is safe today!';
+  return `<a class="daybtn insp ${ok ? 'ok' : ''}" href="#/inspector" aria-label="City inspector. ${say}">${HAT}<span><b>Inspector</b><small>${ok ? `${did} of ${x.list.length} done` : 'Do 1 job'}${n ? `<br>${count(n, 'day', 'days')} in a row` : ''}</small></span></a>`;
 }
 function inspectorRow(job, i) {
   const j = { ...job, t: EVERYDAY.find(e => e.k === job.k)?.t || job.t };
@@ -3643,6 +3775,11 @@ const acts = {
   },
   'undo-gone': () => undoGone(),
   'fast-save': () => fastSave(),
+  'fast-mode'(el) { fastKeep(); fast.mode = el.dataset.v; fast.plan = null; render(); },
+  'fast-check': () => fastCheck(),
+  'fast-back'() { fast.plan = null; render(); },
+  'fast-drop'(el) { fast.plan.splice(+el.dataset.i, 1); if (!fast.plan.length) fast.plan = null; render(); },
+  'fast-all': () => fastAll(),
   'find-more'(el) { findOpen.add(el.dataset.v); $('#results').innerHTML = findResults(); },
   'find-street'(el) { ui.hq = el.dataset.v; ui.use = 'all'; ui.rent = false; scrolls['#/properties'] = 0; location.hash = '#/properties'; },
   'edit-on'() { if (!editOn.delete(now)) editOn.add(now); render(); },
@@ -3877,6 +4014,9 @@ document.addEventListener('input', e => {
   if (e.target.name === 'tag') showPicked(e.target.closest('details'));
   if (e.target.id === 'age') ageTyped(e.target.value);
   if (e.target.dataset.pick) { const w = data.workplaces.get(e.target.value); e.target.value = ''; if (w) addPlace(e.target.dataset.pick, w); }
+  if (e.target.id === 'pickrent') { const f = data.families.get(e.target.value); e.target.value = ''; if (f) rentTo(f); }
+  if (e.target.id === 'familyId' && form?.kind === 'person') followFamily(e.target.value);
+  if (e.target.closest('.fast')) fastTyped(e);
   if (e.target.id === 'pickfam') { const f = data.families.get(e.target.value), box = $('[data-fams] .opts'); e.target.value = ''; if (f) { const there = [...box.querySelectorAll('input')].find(x => x.value === f.id); if (there) there.checked = true; else box.insertAdjacentHTML('beforeend', placeChip('fam', f.id, famLabel(f))); } }
   if (e.target.id === 'ppq') $('#linklist').innerHTML = ppChoices(e.target.value.trim());
   if (e.target.id === 'lq') { ui.lq = e.target.value; $('#results').innerHTML = policeResults(); }
