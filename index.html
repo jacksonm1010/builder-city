@@ -431,6 +431,8 @@ const plainLadder = job => ['Trainee ' + lowFirst(job), 'Junior ' + lowFirst(job
 const jobRec = job => all('jobs').find(x => same(x.name, job));
 const ladderOf = job => jobRec(job)?.ranks || plainLadder(job);
 const jobTitle = p => p.job ? p.rank || p.job : '';
+// The line under a name: their job, or Student if they go to a place of education and have no job.
+const jobLine = p => jobTitle(p) || (schoolOf(p) ? 'Student' : '');
 const GANG_RANKS = ['Newbie', 'Lookout', 'Driver', 'Safe cracker', 'Right hand'];
 const gangLadder = g => g.ranks?.length ? g.ranks : GANG_RANKS;
 const gangRank = (g, id) => id === g.leaderId ? 'Leader' : g.memberRanks?.[id] || 'Member';
@@ -445,7 +447,7 @@ const matches = (text, q) => q.toLowerCase().split(/\s+/).every(w => text.includ
 const initials = n => n.split(/\s+/).filter(Boolean).map(w => [...w][0]).slice(0, 2).join('').toUpperCase();
 const pic = x => x.thumb ? `<img class="pic" src="${esc(x.thumb)}" alt="">` : `<span class="pic" aria-hidden="true">${esc(initials(x.name))}</span>`;
 const personRow = p => `<li><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc([jobTitle(p) || (schoolOf(p) && 'Goes to ' + schoolOf(p).name), famOf(p) && famName(famOf(p))].filter(Boolean).join(', ') || 'No details yet')}</small></span></a></li>`;
-const faces = ps => `<div class="faces">${ps.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(jobTitle(p))}</small></a>`).join('')}</div>`;
+const faces = ps => `<div class="faces">${ps.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(jobLine(p))}</small></a>`).join('')}</div>`;
 const listOf = rows => `<ul class="list">${rows.join('')}</ul>`;
 const empty = t => `<div class="empty">${esc(t)}</div>`;
 const pageTop = (title, href, label) => `<div class="head"><h1>${title}</h1>${href ? `<a class="btn main" href="${href}">${label}</a>` : ''}</div>`;
@@ -577,6 +579,10 @@ const menuOf = w => siteItems(w.site?.items).map(x => ({ name: x.name, price: pr
 const cityOwns = w => !!w.cityOwned && !ownersOf(w).length, owned = w => cityOwns(w) || ownersOf(w).length > 0;
 // Payday only touches people with the NPC tag. Everyone else is left alone: no wages, no shopping, and no money from their shops.
 const isNpc = p => tagsOf(p || {}).some(t => ['npc', 'npcs'].includes(t.name.trim().toLowerCase()));
+// An NPC who shares family money with someone who isn't an NPC. Payday can put money in, but never takes any out.
+const shares = p => isNpc(p) && !!famOf(p) && all('people').some(x => !isNpc(x) && (x.familyId === p.familyId || x.alsoFamilyIds?.includes(p.familyId)));
+const cantPay = w => payers(w).length > 0 && payers(w).every(shares);
+const whyNot = w => !payers(w).length ? "the city doesn't have enough money" : cantPay(w) ? 'the owner shares family money with a real person' : "the owner doesn't have enough money";
 const payers = w => ownersOf(w).filter(isNpc), inPlay = w => cityOwns(w) || payers(w).length > 0;
 const sells = w => inPlay(w) && !w.school && (menuOf(w).length > 0 || (useOf(w) === 'commercial' && payers(w).length > 0 && !['police', 'hospital', 'fire'].includes(w.site?.style)));
 const paydayOn = d => data.paydays.get('pay-' + d), paydaysPast = () => all('paydays').sort((a, b) => b.day.localeCompare(a.day));
@@ -585,13 +591,13 @@ const gotPaid = (p, w) => shiftOf(p, w).paid === todayIso() || !!paydayOn(todayI
 function ledger() {
   const bal = new Map(), L = { city: { wages: 0, sales: 0 }, cash: cityCash() };
   const key = id => { const w = purse(id), k = w.in + '/' + w.rec.id; if (!bal.has(k)) bal.set(k, { in: w.in, id: w.rec.id, was: w.rec.wealth || 0, now: w.rec.wealth || 0 }); return bal.get(k); };
-  const owners = w => [...new Set(payers(w).map(p => key(p.id)))];
+  const potsOf = ps => [...new Set(ps.map(p => key(p.id)))], owners = w => potsOf(payers(w));
   L.has = id => key(id).now;
   L.add = (id, n) => { const x = key(id); x.now = cents(x.now + n); };
   // Owners split it evenly. If one runs out, the others cover the rest.
   L.take = (w, amount) => {
-    const xs = owners(w).sort((a, b) => a.now - b.now); let left = Math.round(amount * 100);
-    if (!xs.length) { if (L.cash < amount) return false; L.cash = cents(L.cash - amount); L.city.wages = cents(L.city.wages + amount); return true; }
+    const xs = potsOf(payers(w).filter(p => !shares(p))).sort((a, b) => a.now - b.now); let left = Math.round(amount * 100);
+    if (!payers(w).length) { if (L.cash < amount) return false; L.cash = cents(L.cash - amount); L.city.wages = cents(L.city.wages + amount); return true; }
     if (cents(xs.reduce((t, x) => t + x.now, 0)) < amount) return false;
     xs.forEach((x, i) => { const part = Math.min(Math.max(0, Math.round(x.now * 100)), Math.ceil(left / (xs.length - i))); x.now = cents(x.now - part / 100); left -= part; });
     return true;
@@ -615,14 +621,14 @@ function makePayday(day = todayIso()) {
   for (const w of all('workplaces').filter(owned).sort(byName)) for (const p of staffOf(w).filter(isNpc)) {
     const s = shiftOf(p, w); if (!s.pay || !s.days.includes(dow) || gotPaid(p, w) || jailOf(p)) continue;
     // Working for someone who isn't an NPC: no pay, but they may still go shopping with their family's money.
-    if (!inPlay(w)) { if (!budget.has(p.id) && L.has(p.id) >= 20) { budget.set(p.id, 20 + dice(50)); say(p.id, `worked at ${w.name}`); } continue; }
-    if (!L.take(w, s.pay)) { say(p.id, `worked at ${w.name} but didn't get paid, because ${ownersOf(w).length ? 'the owner' : 'the city'} doesn't have enough money`, true); continue; }
-    L.add(p.id, s.pay); paid.push([p.id, w.id]); const t = shop(w); t.paid = cents(t.paid + s.pay); budget.set(p.id, (budget.get(p.id) || 0) + s.pay * (.6 + Math.random() * .6)); say(p.id, `earned ${money(s.pay)} at ${w.name}`);
+    if (!inPlay(w)) { if (!budget.has(p.id) && !shares(p) && L.has(p.id) >= 20) { budget.set(p.id, 20 + dice(50)); say(p.id, `worked at ${w.name}`); } continue; }
+    if (!L.take(w, s.pay)) { say(p.id, `worked at ${w.name} but didn't get paid, because ${whyNot(w)}`, true); continue; }
+    L.add(p.id, s.pay); paid.push([p.id, w.id]); const t = shop(w); t.paid = cents(t.paid + s.pay); if (!shares(p)) budget.set(p.id, (budget.get(p.id) || 0) + s.pay * (.6 + Math.random() * .6)); say(p.id, `earned ${money(s.pay)} at ${w.name}`);
   }
   const open = all('workplaces').filter(sells);
   if (open.length) {
     // A few people who didn't work today go shopping too.
-    for (const p of all('people')) if (isNpc(p) && !budget.has(p.id) && !jailOf(p) && (p.age == null || p.age > 12) && purse(p.id).rec.wealth >= 200 && dice(4) === 0) budget.set(p.id, 20 + dice(50));
+    for (const p of all('people')) if (isNpc(p) && !budget.has(p.id) && !shares(p) && !jailOf(p) && (p.age == null || p.age > 12) && purse(p.id).rec.wealth >= 200 && dice(4) === 0) budget.set(p.id, 20 + dice(50));
     for (const [id, want] of budget) {
       const p = data.people.get(id), got = new Set(); let left = want;
       for (let i = 0; i < 3 && left >= 3; i++) {
@@ -650,7 +656,7 @@ async function runPayday() {
   try {
     const { row, L } = makePayday(day);
     const miss = row.lines.filter(l => l.k === 'miss').length;
-    if (!row.paid.length && !row.sales) return openDlg(`<h2>Nobody got paid</h2><p>${miss ? `${count(miss, 'person', 'people')} worked today, but the owners don't have enough money. Give the owner's family some wealth, add money to City funds, or lower the pay.` : `${NPCHELP} They also have to work on ${WEEKLONG[new Date().getDay()]}s. Or maybe everyone got paid already.`}</p>`);
+    if (!row.paid.length && !row.sales) return openDlg(`<h2>Nobody got paid</h2><p>${miss ? `${count(miss, 'person', 'people')} worked today, but nobody could pay them. Either the money ran out, or the owner shares family money with a real person.` : `${NPCHELP} They also have to work on ${WEEKLONG[new Date().getDay()]}s. Or maybe everyone got paid already.`}</p>`);
     await commit([{ in: 'paydays', put: row }, ...L.ops(day), ...paydaysPast().slice(13).map(x => ({ in: 'paydays', del: x.id }))]); bumpChanges(); toast(`${count(row.paid.length, 'person', 'people')} got paid!`); render(); scrollTo(0, 0);
   } catch (e) { console.error(e); toast("That didn't save. Try again."); } finally { paying = false; }
 }
@@ -664,7 +670,7 @@ async function undoPayday() {
 async function payOne(pid, wid) {
   const w = data.workplaces.get(wid), was = data.people.get(pid); if (!was || !w || paying) return; const s = shiftOf(was, w); if (!isNpc(was) || !inPlay(w)) return toast('Payday is only for people with the NPC tag.'); if (!s.pay) return toast('Pick their pay first.');
   if (gotPaid(was, w) && !await ask('Pay them again?', `${was.name} already got paid today.`, `Pay ${money(s.pay)} more`)) return;
-  const L = ledger(); if (!L.take(w, s.pay)) return toast(`${ownersOf(w).length ? 'The owner' : 'The city'} doesn't have ${money(s.pay)}.`);
+  const L = ledger(); if (!L.take(w, s.pay)) return toast(cantPay(w) ? "The owner shares family money with a real person, so it can't be used." : `${ownersOf(w).length ? 'The owner' : 'The city'} doesn't have ${money(s.pay)}.`);
   L.add(pid, s.pay); paying = true;
   try {
     const ops = L.ops(newId()), mine = ops.find(o => o.in === 'people' && o.put.id === pid), { sample, ...me } = mine ? mine.put : was;
@@ -681,7 +687,7 @@ function paydayPage() {
   const told = y => `<div class="tiles"><div><b>${y.paid.length}</b><small>Got paid</small></div><div><b>${esc(money(y.wages))}</b><small>In wages</small></div><div><b>${esc(money(y.sales))}</b><small>In sales</small></div></div>
     <h2>What happened</h2><div class="laws">${listOf(y.lines.slice().sort((a, b) => (b.k === 'miss') - (a.k === 'miss')).map(who))}</div>${y.shops.length ? `<h2>How the shops did</h2><div class="funds">${listOf(y.shops.slice().sort((a, b) => (b.sold - b.paid) - (a.sold - a.paid)).map(shopRow))}</div>` : ''}<button class="btn wide" style="margin-top:20px" data-act="payday-undo">Undo today's payday</button>`;
   return `<div class="look-funds font-bold" style="--sacc:#8a6100;--son:#ffffff"><div class="site-top">${SCENES.funds}<h1>Payday</h1><p class="site-tag">${WEEKLONG[dow]}</p></div>
-    ${x ? told(x) : `<p>${n ? `${count(n, 'NPC has', 'NPCs have')} a shift today. The owners pay them, and then they go spend money at your shops. People without the NPC tag are left alone.` : `Nobody can get paid today. ${NPCHELP} They also have to work on ${WEEKLONG[dow]}s.`}</p><button class="btn main wide syncbig" data-act="payday-go">Payday!</button><p class="muted" style="text-align:center;margin-top:12px">You can do this once a day, and you can undo it.</p>`}
+    ${x ? told(x) : `<p>${n ? `${count(n, 'NPC has', 'NPCs have')} a shift today. The owners pay them, and then they go spend money at your shops. People without the NPC tag are left alone, and money in a family with a real person never gets spent.` : `Nobody can get paid today. ${NPCHELP} They also have to work on ${WEEKLONG[dow]}s.`}</p><button class="btn main wide syncbig" data-act="payday-go">Payday!</button><p class="muted" style="text-align:center;margin-top:12px">You can do this once a day, and you can undo it.</p>`}
     ${lost.length ? `<h2>Need an owner (${lost.length})</h2><p class="muted">These sit out payday until you pick who owns them.</p><div class="funds">${listOf(lost.map(w => `<li><a class="row" href="#/workplace/${w.id}"><span></span><span><b>${esc(w.name)}</b><small>${count(staffOf(w).filter(isNpc).length, 'NPC works here', 'NPCs work here')}</small></span></a></li>`))}</div>` : ''}
     ${past.length ? `<h2>Paydays before</h2>${listOf(past.map(y => `<li><div class="row"><span></span><span><b>${esc(dateText(y.day))}</b><small>${esc(`${count(y.paid.length, 'person', 'people')} got ${money(y.wages)}, and shops sold ${money(y.sales)}`)}</small></span></div></li>`))}` : ''}</div>`;
 }
@@ -689,7 +695,7 @@ function paydayPage() {
 function payBox(w) {
   const staff = staffOf(w); if (!staff.length) return ''; const s = paydaysPast().flatMap(x => x.shops).find(y => y.id === w.id);
   const row = p => { const t = shiftOf(p, w); return `<li class="rel"><a class="row" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(isNpc(p) ? `${money(t.pay)} a day, ${daysText(t.days)}` : 'No NPC tag, so payday skips them')}</small></span></a>${visitor() || !isNpc(p) || !inPlay(w) ? '' : `<button class="textbtn" data-act="pay-one" data-p="${p.id}" data-w="${w.id}" aria-label="Pay ${esc(p.name)} for a day">${gotPaid(p, w) ? 'Paid ✓' : 'Pay'}</button>`}</li>`; };
-  return `<h2>Pay</h2><div class="laws">${listOf(staff.map(row))}</div><button class="btn wide" style="margin-top:14px" data-act="pay-set" data-id="${w.id}">Change pay and work days</button>${s ? `<p class="muted" style="margin-top:12px">${esc(`Last payday: sold ${money(s.sold)}, paid ${money(s.paid)} in wages.`)}</p>` : ''}${owned(w) && !inPlay(w) ? '<p class="muted" style="margin-top:12px">The owner doesn\'t have the NPC tag, so payday skips this place.</p>' : ''}${owned(w) ? '' : '<p class="muted" style="margin-top:12px">Nobody owns this place yet, so it sits out payday. Tap Edit to pick an owner.</p>'}`;
+  return `<h2>Pay</h2><div class="laws">${listOf(staff.map(row))}</div><button class="btn wide" style="margin-top:14px" data-act="pay-set" data-id="${w.id}">Change pay and work days</button>${s ? `<p class="muted" style="margin-top:12px">${esc(`Last payday: sold ${money(s.sold)}, paid ${money(s.paid)} in wages.`)}</p>` : ''}${owned(w) && !inPlay(w) ? '<p class="muted" style="margin-top:12px">The owner doesn\'t have the NPC tag, so payday skips this place.</p>' : ''}${cantPay(w) ? '<p class="muted" style="margin-top:12px">The owner shares family money with a real person, so it can\'t pay the workers here. The shop can still make money.</p>' : ''}${owned(w) ? '' : '<p class="muted" style="margin-top:12px">Nobody owns this place yet, so it sits out payday. Tap Edit to pick an owner.</p>'}`;
 }
 function menuBox(w) {
   const items = siteOf(w) ? [] : siteItems(w.site?.items);
@@ -713,7 +719,7 @@ const pages = {
     `<input class="search" type="search" id="fq" placeholder="Search families" aria-label="Search families" value="${esc(ui.fq)}" autocomplete="off" style="margin-bottom:14px">${soloRow()}<div id="results">${familyResults()}</div>`,
   solo() {
     const ps = people().filter(p => !famOf(p) && inPlace('people', p));
-    return `<h1>On their own</h1><p class="muted">${count(ps.length, 'person', 'people')} with no family</p>${ps.length ? `<div class="faces">${ps.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(jobTitle(p))}</small>${p.wealth == null ? '' : `<small>${esc(money(p.wealth))}</small>`}</a>`).join('')}</div>` : empty('Everyone has a family right now.')}
+    return `<h1>On their own</h1><p class="muted">${count(ps.length, 'person', 'people')} with no family</p>${ps.length ? `<div class="faces">${ps.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(jobLine(p))}</small>${p.wealth == null ? '' : `<small>${esc(money(p.wealth))}</small>`}</a>`).join('')}</div>` : empty('Everyone has a family right now.')}
       <a class="btn wide" style="margin-top:18px" href="#/new/person">Add someone on their own</a>`;
   },
   properties: () => (hereOf('houses').some(forRent) || (ui.rent = false), `<div class="head"><h1>Properties</h1><button class="btn main" data-act="add-property">Add property</button></div>${paydayCard()}
@@ -845,7 +851,7 @@ const pages = {
   person(id) {
     const p = data.people.get(id), f = p && famOf(p), t = profTab.get(id) || 'info'; if (!p) return missing();
     const need = missingOf(p), todo = p.todo && !visitor() ? `<a class="lawnote todo" href="#/edit/person/${id}"><b>Finish later</b><span>${need.length ? 'Still needs: ' + need.join(', ') : 'The basics are done!'}</span></a>` : '';
-    return `${jailNote(p)}${todo}<div class="hero">${heroPic(p, !escapeOf(p) && jailOf(p))}<div><h1>${esc(p.name)}</h1>${p.job ? `<div class="muted">${esc(jobTitle(p))}</div>` : ''}${f ? `<a class="btn" href="#/family/${f.id}">${esc(famLabel(f))}</a>` : ''}</div></div>${p.phrase ? `<p class="phrase">“${esc(p.phrase)}”</p>` : ''}${medals(id)}
+    return `${jailNote(p)}${todo}<div class="hero">${heroPic(p, !escapeOf(p) && jailOf(p))}<div><h1>${esc(p.name)}</h1>${jobLine(p) ? `<div class="muted">${esc(jobLine(p))}</div>` : ''}${f ? `<a class="btn" href="#/family/${f.id}">${esc(famLabel(f))}</a>` : ''}</div></div>${p.phrase ? `<p class="phrase">“${esc(p.phrase)}”</p>` : ''}${medals(id)}
       ${tabBar(id, PROFILE, t)}<div id="prof">${PROFILE[t][1](id)}</div>`;
   },
   family(id) {
@@ -874,7 +880,7 @@ const pages = {
       ${pr.home || pr.vehicle ? `<div class="prime">${pr.home ? card('home', pr.home, pr.homes.length) : ''}${pr.vehicle ? card('vehicle', pr.vehicle, pr.vehicles.length) : ''}</div>` : ''}
       ${ps.length ? faces(ps) : ''}
       <a class="btn wide" style="margin-top:18px" href="#/new/person?family=${id}">Add someone to this family</a>
-      ${out.length ? `<h2>Grown up and moved out</h2><div class="faces">${out.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(famOf(p) ? famLabel(famOf(p)) : jobTitle(p))}</small></a>`).join('')}</div>` : ''}
+      ${out.length ? `<h2>Grown up and moved out</h2><div class="faces">${out.map(p => `<a class="face" href="#/person/${p.id}">${pic(p)}<b>${esc(p.name)}</b><small>${esc(famOf(p) ? famLabel(famOf(p)) : jobLine(p))}</small></a>`).join('')}</div>` : ''}
       ${f.wealth != null ? `<h2>Family wealth</h2><p class="wealth">${esc(money(f.wealth))}</p>` : ''}
       ${rent.length ? `<h2>Rent</h2><dl>${rent.join('')}</dl>` : ''}
       <div class="head${homes.length ? '' : ' ed'}" style="margin:26px 0 8px"><h2 style="margin:0">${homes.length > 1 ? 'Homes' : 'Home'}</h2><a class="textbtn" href="#/new/house?family=${id}">Add house</a></div>${homes.length ? listOf(homes) : ''}
@@ -1049,7 +1055,7 @@ function pickPerson(title, opts, extra = '') {
 }
 function ppChoices(q) {
   const ps = people().filter(p => (!picker.ok || picker.ok(p)) && (q ? matches(searchText(p), q) : !picker.first || picker.first(p))).slice(0, 40);
-  return ps.length ? listOf(ps.map(p => `<li><button class="row" data-act="pp-put" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(picker.hint?.(p) || jobTitle(p) || (famOf(p) ? famLabel(famOf(p)) : 'No family'))}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one matches that.' : 'Type a name to search the whole city.'}</p>`;
+  return ps.length ? listOf(ps.map(p => `<li><button class="row" data-act="pp-put" data-p="${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(picker.hint?.(p) || jobLine(p) || (famOf(p) ? famLabel(famOf(p)) : 'No family'))}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one matches that.' : 'Type a name to search the whole city.'}</p>`;
 }
 
 /* ---------- relationships ---------- */
@@ -1070,10 +1076,14 @@ function syncBonds() {
   for (const r of data.relations.values()) BONDS[r.id] = [r.group, r.name, r.back, !!r.off];
 }
 const bondUses = k => all('bonds').filter(b => b.kind === k).length;
+function oddBox() {
+  const xs = visitor() ? [] : oddPairs(); if (!xs.length) return '';
+  return `<h2>Couples to fix (${xs.length})</h2><p class="muted">These two have the same male or female tag. Tap one, then Edit, to change the tag or take the relationship off.</p>${listOf(xs.map(([a, b]) => `<li><a class="row" href="#/person/${a}">${pic(data.people.get(a))}<span><b>${esc(fullName(a))} and ${esc(fullName(b))}</b><small>${esc(bondsOf(a).find(x => x.other.id === b && x.group === 'love')?.label || 'Partners in the family tree')}</small></span></a></li>`))}<div style="height:18px"></div>`;
+}
 function relationsPage() {
   const row = ([k, [, t, back]]) => `<li><button class="row" data-act="relation" data-id="${k}"><span class="plate none">${bondUses(k)}</span><span><b>${esc(t)}</b>${back ? `<small>${esc('The other way: ' + back)}</small>` : ''}</span></button></li>`;
   const xs = Object.entries(BONDS), off = xs.filter(x => x[1][3]), inGroup = g => xs.filter(x => x[1][0] === g && !x[1][3]);
-  return pageTop('Relationships') + '<p class="muted">Tap one to rename it or take it off the list. The number is how many pairs of people have it.</p>' + '<button class="btn main wide" data-act="relation">Add a relationship type</button>' +
+  return pageTop('Relationships') + '<p class="muted">Tap one to rename it or take it off the list. The number is how many pairs of people have it.</p>' + oddBox() + '<button class="btn main wide" data-act="relation">Add a relationship type</button>' +
     Object.entries(GROUPS).filter(([g]) => inGroup(g).length).map(([g, l]) => `<h2>${l}</h2>${listOf(inGroup(g).map(row))}`).join('') + (off.length ? '<h2>Off the list</h2><p class="muted">People who already have these keep them.</p>' + listOf(off.map(row)) : '');
 }
 // A tag like Male or Female picks the word: husband or wife, dad or mom. With no tag, or both, the plain word stays.
@@ -1084,6 +1094,37 @@ const SEXED = { 'Partner': ['Husband', 'Wife'], 'Married': ['Husband', 'Wife'], 
   'Parent-in-law': ['Father-in-law', 'Mother-in-law'], 'Brother or sister-in-law': ['Brother-in-law', 'Sister-in-law'], 'Son or daughter-in-law': ['Son-in-law', 'Daughter-in-law'], 'Step-parent': ['Stepdad', 'Stepmom'], 'Step-child': ['Stepson', 'Stepdaughter'], 'Step-brother or sister': ['Stepbrother', 'Stepsister'], 'Godparent': ['Godfather', 'Godmother'], 'Godchild': ['Godson', 'Goddaughter'] };
 // The word for what this person is to someone else.
 const sexed = (word, p) => { const x = Object.hasOwn(SEXED, word) && SEXED[word], g = x && sexOf(p); return g ? x[g === 'm' ? 0 : 1] : word; };
+// Couples are one man and one woman, going by the tags.
+const canDate = (a, b) => { const x = sexOf(a), y = sexOf(b); return !!x && !!y && x !== y; };
+const sameSex = (a, b) => { const x = sexOf(data.people.get(a)); return !!x && x === sexOf(data.people.get(b)); };
+const pairNo = (a, b) => `${fullName(a)} and ${fullName(b)} are both tagged ${sexOf(data.people.get(a)) === 'm' ? 'male' : 'female'}, so they can't be a couple.`;
+const cantBe = t => openDlg(`<h2>That can't work</h2><p>${esc(t)}</p>`);
+// The tag to use for male or female. Makes one if the city doesn't have it yet.
+async function sexTag(g) {
+  const named = n => all('tags').find(t => t.name.trim().toLowerCase() === n), old = (g === 'm' ? HE : SHE).map(named).find(Boolean); if (old) return old.id;
+  const ops = [], box = data.groups.get('group-other') || all('groups')[0] || { id: 'group-other', name: 'Other' }; if (!data.groups.has(box.id)) ops.push({ in: 'groups', put: box });
+  const t = { id: newId(), name: g === 'm' ? 'Male' : 'Female', groupId: box.id }; await commit([...ops, { in: 'tags', put: t }]); return t.id;
+}
+// Asks only if there is no tag yet, and puts the tag on.
+async function askSex(id) {
+  const now = sexOf(data.people.get(id)); if (now) return now;
+  const g = await choose(`Is ${fullName(id)} male or female?`, 'A couple needs one of each. This puts the tag on for you.', [['m', 'Male'], ['f', 'Female']]), tag = await sexTag(g);
+  const wrong = new Set(all('tags').filter(t => (g === 'm' ? SHE : HE).includes(t.name.trim().toLowerCase())).map(t => t.id)), { sample, ...p } = data.people.get(id);
+  await commit([{ in: 'people', put: { ...p, tagIds: [...new Set([...(p.tagIds || []).filter(t => !wrong.has(t)), tag])] } }]); bumpChanges();
+  if (form?.rec?.id === id && $('#tagbox')) { for (const x of document.querySelectorAll('#tagbox input:checked')) if (wrong.has(x.value)) x.checked = false; redrawTags(tag, data.tags.get(tag).groupId); }
+  return g;
+}
+// True if these two can be a couple. If not, it says why.
+async function okPair(a, b) {
+  try { if (!sameSex(a, b)) { await askSex(a); await askSex(b); } } catch (e) { if (!(e instanceof Halt)) { console.error(e); closeDlg(); toast("That didn't save. Try again."); } return false; }
+  if (canDate(data.people.get(a), data.people.get(b))) return true;
+  render(); cantBe(pairNo(a, b)); return false;
+}
+// Couples from before this rule, so they can be fixed by hand. Nothing gets taken off by itself.
+function oddPairs() {
+  const out = new Map(); for (const [a, b] of [...all('bonds').filter(b => BONDS[b.kind]?.[0] === 'love').map(b => [b.a, b.b]), ...all('couples').filter(c => c.who.length === 2).map(c => c.who)]) if (data.people.has(a) && data.people.has(b) && sameSex(a, b)) out.set([a, b].sort().join(), [a, b]);
+  return [...out.values()];
+}
 const bondsOf = id => all('bonds').filter(b => BONDS[b.kind] && (b.a === id || b.b === id)).map(b => ({ b, other: data.people.get(b.a === id ? b.b : b.a), group: BONDS[b.kind][0], label: b.label || (b.a === id ? BONDS[b.kind][1] : BONDS[b.kind][2] || BONDS[b.kind][1]) })).filter(x => x.other).map(x => x.b.label ? x : { ...x, label: sexed(x.label, x.other) });
 // Works out how people are related by reading the family tree. The closest relation wins.
 function relatives(id, C = all('couples')) {
@@ -1113,6 +1154,7 @@ function bondsBox(id, editing) {
 // Turning it around: "Parent" and "Child" are the same link seen from each side.
 const bondPicks = (g, keep) => Object.entries(BONDS).filter(([k, b]) => b[0] === g && (!b[3] || k === keep)).flatMap(([k, b]) => [[k, '', b[1]], ...(b[2] ? [[k, '1', b[2]]] : [])]);
 async function saveBond(p, q, kind, flip) {
+  if (BONDS[kind][0] === 'love' && !await okPair(p, q)) return;
   // One link of each group for two people, so Dating turns into Married, but they can still be business partners too.
   const { sample, noTree, ...old } = bondIn(p, q, BONDS[kind][0]) || {}, put = { ...old, id: old.id || newId(), a: flip ? q : p, b: flip ? p : q, kind, label: '' };
   try { await commit([{ in: 'bonds', put }, ...(old.id && !sameBond(old, put) ? shrinkOps(old) : [])]); bumpChanges(); } catch (e) { console.error(e); toast("That didn't save. Try again."); closeDlg(); return render(); }
@@ -1422,6 +1464,7 @@ function loops(C) {
 function opsFrom(C) {
   const out = tidy(C), keep = new Set(out.map(c => c.id));
   if (loops(out)) throw new Oops("That can't work. Someone would end up being their own parent or grandparent.");
+  const pair = c => [...c.who].sort().join(), had = new Set(all('couples').map(pair)), odd = out.find(c => c.who.length === 2 && !had.has(pair(c)) && sameSex(...c.who)); if (odd) throw new Oops(pairNo(...odd.who));
   const was = c => data.couples.get(c.id), eq = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   const ops = [...all('couples').filter(c => !keep.has(c.id)).map(c => ({ in: 'couples', del: c.id })), ...out.filter(c => !was(c) || !eq(was(c).who, c.who) || !eq(was(c).kids, c.kids)).map(put => ({ in: 'couples', put }))];
   return { ops, out };
@@ -1444,7 +1487,7 @@ function stage(p) {
 function quickLink(f) {
   const ps = all('people').filter(p => p.familyId === f.id), C = all('couples');
   const who = ps.filter(p => stage(p) === 'parents').map(p => p.id), kids = ps.filter(p => stage(p) === 'kids').map(p => p.id);
-  if (!who.length || who.length > 2 || !kids.length || ps.some(p => upOf(C, p.id) || couplesOf(C, p.id).length)) return null;
+  if (!who.length || who.length > 2 || !kids.length || ps.some(p => upOf(C, p.id) || couplesOf(C, p.id).length) || (who.length === 2 && sameSex(...who))) return null;
   return couple(who, kids);
 }
 // Trees used to be four rows of people. Only the links that are certain are made. The rest show up as "not connected yet".
@@ -1490,14 +1533,18 @@ function linkChoices(q) {
   const { p, how } = linking, C = all('couples'), me = data.people.get(p), up = upOf(C, p), linked = id => C.some(c => c.who.includes(id) || c.kids.includes(id));
   const no = new Set([p, ...(how === 'parent' ? up?.who || [] : how === 'sib' ? [...(up?.kids || []), ...(up?.who || [])] : couplesOf(C, p).flatMap(c => [...c.who, ...c.kids]))]);
   const old = famOf(me)?.oldTree || {}, row = id => OLD_ROWS[Object.keys(OLD_ROWS).find(k => old[k]?.includes?.(id))];
-  const ps = people().filter(x => !no.has(x.id) && (q ? matches(searchText(x), q) : me.familyId && x.familyId === me.familyId)).sort((a, b) => linked(a.id) - linked(b.id)).slice(0, 40);
+  const mate = how === 'partner' ? p : how === 'parent' && up?.who.length === 1 ? up.who[0] : '';
+  const ps = people().filter(x => !no.has(x.id) && !(mate && sameSex(mate, x.id)) && (q ? matches(searchText(x), q) : me.familyId && x.familyId === me.familyId)).sort((a, b) => linked(a.id) - linked(b.id)).slice(0, 40);
   return (q ? `<button class="btn main wide" style="margin:0 0 12px" data-act="tree-new">Make a new person: ${esc(q)}</button>` : '') +
     (ps.length ? listOf(ps.map(x => `<li><button class="row" data-act="tree-pick" data-q="${x.id}">${pic(x)}<span><b>${esc(x.name)}</b><small>${esc(famOf(x) ? famName(famOf(x)) : 'No family')}</small><small>${esc(linked(x.id) ? 'In a tree' : row(x.id) ? 'Was in ' + row(x.id) : 'Not connected yet')}</small></span></button></li>`)) : `<p class="muted">${q ? 'No one in the city matches that.' : 'Type a name to search the whole city or make someone new.'}</p>`);
 }
 const question = (title, text, btns) => openDlg(`<h2>${esc(title)}</h2><p>${esc(text)}</p>${btns.map(([v, l]) => `<button class="btn wide" data-act="tree-ans" data-v="${v}">${esc(l)}</button>`).join('')}`);
-function picked(q, name) {
+async function picked(q, name) {
   const L = linking, C = all('couples'), me = data.people.get(L.p); L.ops = [];
-  if (name) { const p = { ...newPlace(placeOf.people(me)), id: newId(), name, familyId: $('#linkfam')?.checked ? me.familyId : '', food: randomFood(), wealth: null }; q = p.id; L.ops.push({ in: 'people', put: p }); }
+  if (name) { const p = { ...newPlace(placeOf.people(me)), id: newId(), name, familyId: $('#linkfam')?.checked ? me.familyId : '', food: randomFood(), wealth: null }; q = p.id; L.ops.push({ in: 'people', put: p });
+    // A new partner or other parent gets the opposite tag right away.
+    try { const mate = upOf(C, L.p)?.who, g = L.how === 'partner' ? await askSex(L.p) : L.how === 'parent' && mate?.length === 1 ? sexOf(data.people.get(mate[0])) : ''; if (g) p.tagIds = [await sexTag(g === 'm' ? 'f' : 'm')]; } catch (e) { if (!(e instanceof Halt)) { console.error(e); toast("That didn't save. Try again."); } return; }
+  } else if (L.how === 'partner' && !await okPair(L.p, q)) return;
   L.q = q; const up = upOf(C, L.p), qUp = upOf(C, q), n = name || data.people.get(q).name, pairs = couplesOf(C, q).filter(c => c.who.length === 2);
   if (L.how === 'parent' && !up?.who.length && pairs.length) return question('Who is the other parent?', `${n} has a partner.`, [...pairs.map(c => [c.id, names(c.who.filter(x => x !== q))]), ['', 'Someone else, or not known']]);
   if (L.how === 'partner') {
@@ -1546,7 +1593,7 @@ let choosing = null;
 function choose(title, words, btns) {
   return new Promise((ok, no) => {
     choosing = ok; openDlg(`<h2>${esc(title)}</h2>${words ? `<p>${esc(words)}</p>` : ''}${btns.map(([v, l]) => `<button class="btn wide" data-act="kin-ans" data-v="${esc(v)}">${esc(l)}</button>`).join('')}`);
-    $('#dlg').onclose = () => no(new Halt());
+    $('#dlg').onclose = () => { if (!$('#dlg').open) no(new Halt()); }; // a box that closed just before this one doesn't count
   });
 }
 const parentsIn = (C, x) => upOf(C, x)?.who || [], kidsIn = (C, x) => [...new Set(couplesOf(C, x).flatMap(c => c.kids))];
@@ -2429,7 +2476,7 @@ async function shrink(file) {
 /* ---------- backup ---------- */
 let backupFile;
 async function makeBackup() {
-  const out = { app: 'builder-city', version: 21, made: new Date().toISOString() };
+  const out = { app: 'builder-city', version: 22, made: new Date().toISOString() };
   for (const s of STORES) out[s] = await wait(idb.transaction(s).objectStore(s).getAll());
   backupFile = new File([JSON.stringify(out)], `builder-city-${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
   $('#backup').innerHTML = `${sy.need.size ? '<p class="err">Some big photos are still coming in from Sync, so they aren\'t in this backup.</p>' : ''}<p>Your backup is ready (${(backupFile.size / 1e6).toFixed(1)} MB).</p><button class="btn main" data-act="save-backup">Save the file</button>`;
@@ -2448,7 +2495,7 @@ async function saveBackup() {
 function checkBackup(b) {
   const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id);
   const okPic = s => s === undefined || /^data:image\/(jpeg|png|webp);base64,/.test(s);
-  if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].includes(b.version)) throw 0;
+  if (b.app !== 'builder-city' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22].includes(b.version)) throw 0;
   if (b.version === 1) Object.assign(b, starterTags());
   if (b.version < 4) b.workplaces = [];
   if (b.version < 6) b.couples = [];
@@ -2496,7 +2543,7 @@ async function restore(file) {
 // The shared city lives in a private GitHub folder: city.json holds every record, img/ holds every picture once.
 // Each phone remembers the city as it was at its last sync (the base). Comparing base, this phone and the shared
 // city shows who changed what, so both people's work is kept. If both changed the same box, the newest change wins.
-const SHARED = KINDS.filter(k => k !== 'inspector'), CITY_V = 21, HOME_REPO = 'jacksonm1010/builder-city-shared';
+const SHARED = KINDS.filter(k => k !== 'inspector'), CITY_V = 22, HOME_REPO = 'jacksonm1010/builder-city-shared';
 let link = null; try { link = JSON.parse(localStorage.getItem('bc-sync')); } catch {}
 const sy = { base: null, dirty: new Map(), need: new Map(), n: 0, busy: false, far: null, log: null, pics: false, err: '' };
 const syncOn = () => !!(link && sy.base);
@@ -3088,7 +3135,7 @@ function findResults() {
   const lives = new Map(); for (const p of all('people')) if (p.homeType === 'house') lives.set(p.homeId, [...(lives.get(p.homeId) || []), p.name]);
   const drives = new Map(); for (const p of all('people')) for (const v of p.vehicleIds || []) drives.set(v, [...(drives.get(v) || []), p.name]);
   const found = [
-    ['People', pick(all('people'), p => [searchText(p)], p => row('#/person/' + p.id, p, p.name, [jobTitle(p), famOf(p) && famName(famOf(p)), placeTag('people', p)].filter(Boolean).join(', ')))],
+    ['People', pick(all('people'), p => [searchText(p)], p => row('#/person/' + p.id, p, p.name, [jobLine(p), famOf(p) && famName(famOf(p)), placeTag('people', p)].filter(Boolean).join(', ')))],
     ['Families', pick(all('families'), f => [famName(f), f.notes], f => row('#/family/' + f.id, f, famLabel(f), ''))],
     ['Homes', pick(all('houses'), h => [h.nick, houseName(h), h.desc, h.notes, ...(lives.get(h.id) || [])], h => row('#/house/' + h.id, h, h.nick || houseName(h), [h.nick && houseName(h), (lives.get(h.id) || []).map(n => n.split(' ')[0]).join(', '), placeTag('houses', h)].filter(Boolean).join(': ')))],
     ['Shops and other places', pick(all('workplaces'), w => [w.name, workAddr(w), w.desc, w.notes, w.site?.items, w.site?.tagline], w => row('#/workplace/' + w.id, w, w.name, [workAddr(w) || USES[useOf(w)], placeTag('workplaces', w)].filter(Boolean).join(', ')))],
@@ -3112,10 +3159,10 @@ function dayMakers(free) {
     promote() { const p = who(p => p.job && p.rank !== ladderOf(p.job).at(-1) && ladderOf(p.job).findIndex(x => same(x, jobTitle(p))) < ladderOf(p.job).length - 1); if (!p) return; const l = ladderOf(p.job), old = jobTitle(p), rank = l[l.findIndex(x => same(x, old)) + 1]; return { ids: [p.id], t: `${p.name} got promoted to ${rank}!`, go: () => P(p.id)?.job === p.job && jobTitle(P(p.id)) === old ? [put('people', { ...bare1(P(p.id)), rank, pastJobs: [...(P(p.id).pastJobs || []), { title: old, date: todayIso() }] })] : null }; },
     friends() { const x = two((a, b) => !bondIn(a.id, b.id, 'friend') && !bondIn(a.id, b.id, 'rival') && !linked(a.id, b.id)); if (!x) return; const how = oneOf(['Met in line for pizza', 'Both missed the same bus', 'Built a snowman together', 'Laughed at the same bad joke']); return { ids: x.map(p => p.id), t: `${x[0].name} and ${x[1].name} became friends. ${how}!`, go: () => bond(x[0].id, x[1].id, 'friend', how) }; },
     fight() { const x = two((a, b) => !bondIn(a.id, b.id, 'rival')); if (!x) return; const why = oneOf(['who makes the best pizza', 'a parking spot', 'a borrowed hat', 'the last donut', 'whose turn it was', 'a very loud trumpet']); return { ids: x.map(p => p.id), t: `${x[0].name} and ${x[1].name} had a big fight about ${why}. Make them rivals?`, go: () => bond(x[0].id, x[1].id, 'rival', 'Fought about ' + why) }; },
-    dating() { const x = two((a, b) => a.age > 18 && b.age > 18 && Math.abs(a.age - b.age) <= 12 && !(a.familyId && a.familyId === b.familyId) && !linked(a.id, b.id) && ![a, b].some(p => bondsOf(p.id).some(y => y.group === 'love') || relativesLove(p.id))); return x && { ids: x.map(p => p.id), t: `${x[0].name} and ${x[1].name} went on a date, and it went really well! Are they dating now?`, go: () => bond(x[0].id, x[1].id, 'dating', '') }; },
+    dating() { const x = two((a, b) => canDate(a, b) && a.age > 18 && b.age > 18 && Math.abs(a.age - b.age) <= 12 && !(a.familyId && a.familyId === b.familyId) && !linked(a.id, b.id) && ![a, b].some(p => bondsOf(p.id).some(y => y.group === 'love') || relativesLove(p.id))); return x && { ids: x.map(p => p.id), t: `${x[0].name} and ${x[1].name} went on a date, and it went really well! Are they dating now?`, go: () => P(x[0].id) && P(x[1].id) && canDate(P(x[0].id), P(x[1].id)) ? bond(x[0].id, x[1].id, 'dating', '') : null }; },
     lucky() { const p = who(p => purse(p.id).rec.wealth != null); if (!p) return; const n = oneOf([20, 50, 100, 250]), how = oneOf(['found a treasure chest in the garden', 'won a pie eating contest', 'sold an old painting', 'won the city raffle']); return { ids: [p.id], t: `${p.name} ${how} and got ${money(n)}.`, go: () => { const o = pay(p.id, n); return o && [o]; } }; },
-    oops() { const p = who(p => purse(p.id).rec.wealth >= 200); if (!p) return; const n = oneOf([10, 20]), how = oneOf(['dropped their wallet in the fountain', 'broke a shop window with a football', 'bought a hat that was way too big', 'let the bath overflow']); return { ids: [p.id], t: `${p.name} ${how}. It cost ${money(n)}.`, go: () => { const o = pay(p.id, -n); return o && [o]; } }; },
-    ticket() { const x = oneOf(all('laws').filter(l => l.fine)), p = x && who(p => purse(p.id).rec.wealth >= x.fine); return p && { ids: [p.id], t: `${p.name} broke a city law: ${x.name}. Give them the ${money(x.fine)} fine?`, go: () => { const o = data.laws.has(x.id) && P(p.id) && pay(p.id, -x.fine), w = purse(p.id); return o ? [o, put('funds', { id: newId(), type: 'fine', name: x.name, lawId: x.id, personId: p.id, who: p.name, amount: x.fine, date: todayIso(), at: Date.now(), from: { in: w.in, id: w.rec.id } })] : null; } }; },
+    oops() { const p = who(p => purse(p.id).rec.wealth >= 200 && !shares(p)); if (!p) return; const n = oneOf([10, 20]), how = oneOf(['dropped their wallet in the fountain', 'broke a shop window with a football', 'bought a hat that was way too big', 'let the bath overflow']); return { ids: [p.id], t: `${p.name} ${how}. It cost ${money(n)}.`, go: () => { const o = pay(p.id, -n); return o && [o]; } }; },
+    ticket() { const x = oneOf(all('laws').filter(l => l.fine)), p = x && who(p => purse(p.id).rec.wealth >= x.fine && !shares(p)); return p && { ids: [p.id], t: `${p.name} broke a city law: ${x.name}. Give them the ${money(x.fine)} fine?`, go: () => { const o = data.laws.has(x.id) && P(p.id) && pay(p.id, -x.fine), w = purse(p.id); return o ? [o, put('funds', { id: newId(), type: 'fine', name: x.name, lawId: x.id, personId: p.id, who: p.name, amount: x.fine, date: todayIso(), at: Date.now(), from: { in: w.in, id: w.rec.id } })] : null; } }; },
     medal() { const k = oneOf(awardsOf('kind')), p = k && who(() => true); if (!p) return; const why = oneOf(['Saved a cat from a tree', 'Helped a stranger carry boxes', 'Put out a kitchen fire', 'Found a lost kid', 'Fixed the town clock']); return { ids: [p.id], t: `${why}! Should ${p.name} get ${k.name}?`, go: () => P(p.id) && data.awards.has(k.id) ? [put('awards', { id: newId(), type: 'given', awardId: k.id, name: k.name, personId: p.id, why, date: todayIso(), at: Date.now() })] : null }; },
     crime() { const p = who(p => grown(p) && !jailOf(p) && !wantedOf(p)); if (!p) return; const name = oneOf(PETTY), months = 1 + dice(3); return { ids: [p.id], t: `Someone saw ${p.name} doing it: ${name.toLowerCase()}! Are they on the loose?`, go: () => P(p.id) ? [put('crimes', { id: newId(), personId: p.id, name, date: todayIso(), months, days: 0, release: '', bail: null, loose: true, notes: '' })] : null }; },
     escape() { const p = oneOf(free.filter(p => jailOf(p) && !escapeOf(p))); if (!p) return; const c = jailOf(p), how = oneOf(['in a laundry cart', 'dressed as a guard', 'through a tunnel', 'while everyone was watching the game']); return { ids: [p.id], t: `${p.name} escaped from jail ${how}!`, go: () => { const x = data.crimes.get(c.id); return x && inJail(x) ? [put('crimes', { ...x, escaped: true, escapedOn: todayIso(), bounty: null })] : null; } }; },
@@ -3283,7 +3330,7 @@ const acts = {
   'bond-kind'({ dataset: { p, k, flip } }) {
     const me = data.people.get(p), g = BONDS[k][0], now = new Map(bondsOf(p).filter(x => x.group === g).map(x => [x.other.id, x.label]));
     const near = x => g === 'family' ? !!me.familyId && x.familyId === me.familyId : x.workIds?.some(w => me.workIds?.includes(w)) || (x.schoolId && x.schoolId === me.schoolId) || (houseOf(x) && houseOf(me) && houseOf(x).streetId === houseOf(me).streetId);
-    pickPerson(`${firstName(p)}: ${BONDS[k][flip ? 2 : 1]}`, { ok: x => x.id !== p, first: near, hint: x => now.has(x.id) && 'Now: ' + now.get(x.id), done: q => saveBond(p, q, k, flip) });
+    pickPerson(`${firstName(p)}: ${BONDS[k][flip ? 2 : 1]}`, { ok: x => x.id !== p && !(g === 'love' && sameSex(p, x.id)), first: near, hint: x => now.has(x.id) && 'Now: ' + now.get(x.id), done: q => saveBond(p, q, k, flip) });
   },
   prof(el) {
     if (form) return showTab(el.dataset.id, el.dataset.v);
@@ -3530,6 +3577,7 @@ const acts = {
     const { sample, ...old } = b, put = { ...old, kind, a: flip ? q : p, b: flip ? p : q, label: $('#blabel').value.trim(), note: $('#bnote').value.trim() }, moved = !sameBond(b, put); if (moved) delete put.noTree;
     if (!moved) return saveStaff('bonds', b, put);
     return (async () => {
+      if (BONDS[kind][0] === 'love' && !await okPair(p, q)) return;
       try { await commit([{ in: 'bonds', put }, ...shrinkOps(b)]); bumpChanges(); } catch (e) { console.error(e); return toast("That didn't save. Try again."); }
       const r = await placeBond(put); if (r === 'skip') await commit([{ in: 'bonds', put: { ...put, noTree: true } }]); closeDlg(); render(); treeToast(r, true);
     })();
