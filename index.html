@@ -574,24 +574,19 @@ function needsBox() {
 
 /* ---------- requests to the mayor: a few new ones each day, from the citizens ---------- */
 const reqs = () => all('requests').filter(r => !r.skip && data.people.has(r.who));
-const NO_ASK = /^crowded-/, openAsks = () => reqs().filter(r => !r.answer && !NO_ASK.test(r.key || '')).sort((a, b) => (b.day || '').localeCompare(a.day || ''));
+const ASK_OK = /^(homeless$|jobs$|pet-|car-|street-)/, openAsks = () => reqs().filter(r => !r.answer && ASK_OK.test(r.key || '')).sort((a, b) => (b.day || '').localeCompare(a.day || ''));
 const STREET_ASKS = [['Crosswalk', 'Cars zoom down {s}. We need a crosswalk!'], ['Streetlights', '{s} is so dark at night. Can we get streetlights?'], ['Bus stop', 'I have to walk forever to catch the bus. Can {s} get a bus stop?'], ['Trees', '{s} could really use some trees.'], ['Bench', 'My feet hurt! Can we get a bench on {s}?'], ['Fountain', '{s} would look amazing with a fountain.'], ['Mailbox', 'There is no mailbox anywhere on {s}.']];
-const SHOP_ASKS = [['Bigger sign', 'Business is booming! Can {w} get a bigger sign?'], ['Outdoor tables', 'Customers keep asking for outdoor tables at {w}.'], ['Second floor', '{w} is getting crowded. Time for a second floor?'], ['Parking lot', 'There is never anywhere to park at {w}.']];
-const FIX_ASKS = ['The roof at {b} leaks every time it rains!', 'The paint at {b} is peeling off.', 'The front door at {b} fell off again.', 'The windows at {b} are so dirty you cannot see out.'];
+const luckyDay = (k, n) => [...todayIso() + k].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % n === 0;
 // Everything someone might ask for today. Each one only once at a time.
 function wishes() {
   const out = [], ps = people().filter(p => !jailOf(p)), wish = (key, who, name, ask, sort, streetId = '', pet) => who && out.push({ key, who: who.id, name, ask, sort, streetId, ...(pet ? { pet } : {}) });
-  for (const n of cityNeeds()) if (!needHidden(n.key) && !NO_ASK.test(n.key)) wish(n.key, n.who, n.say, n.plan.name, n.plan.sort, n.plan.streetId);
+  for (const n of cityNeeds()) if (!needHidden(n.key) && ASK_OK.test(n.key)) wish(n.key, n.who, n.say, n.plan.name, n.plan.sort, n.plan.streetId);
   const kidOrNot = ps.filter(p => famOf(p) && !all('pets').some(x => x.familyId === p.familyId)), petP = oneOf(kidOrNot), pet = oneOf(PETS.filter(([n]) => !all('pets').some(x => same(x.name, n))));
-  if (petP && pet) wish('pet-' + petP.familyId, petP, isYoung(petP) ? `Pleeease can we get a ${pet[1].toLowerCase()}? I'll call it ${pet[0]}!` : `Our family would love a ${pet[1].toLowerCase()}. We would call it ${pet[0]}.`, `${pet[0]} the ${pet[1].toLowerCase()}`, 'pet', '', pet);
+  if (petP && pet && luckyDay('pet', 5)) wish('pet-' + petP.familyId, petP, isYoung(petP) ? `Pleeease can we get a ${pet[1].toLowerCase()}? I'll call it ${pet[0]}!` : `Our family would love a ${pet[1].toLowerCase()}. We would call it ${pet[0]}.`, `${pet[0]} the ${pet[1].toLowerCase()}`, 'pet', '', pet);
   const walker = oneOf(ps.filter(p => !isYoung(p) && !carsOf(p).length && (p.job || p.workIds?.length)));
-  if (walker) wish('car-' + walker.id, walker, 'I walk to work every single day. Could I get a car?', 'Car for ' + walker.name, 'other');
+  if (walker && luckyDay('car', 5)) wish('car-' + walker.id, walker, 'I walk to work every single day. Could I get a car?', 'Car for ' + walker.name, 'other');
   const st = oneOf(all('streets').filter(s => onStreet(s.id).length >= 2)), sa = st && oneOf(STREET_ASKS.map((x, i) => [...x, i]));
   if (st) wish(`street-${st.id}-${sa[2]}`, oneOf(ps.filter(p => houseOf(p)?.streetId === st.id || worksOf(p).some(w => w.streetId === st.id))), sa[1].replace('{s}', st.name), `${sa[0]} on ${st.name}`, 'other', st.id);
-  const shop = oneOf(all('workplaces').filter(w => useOf(w) === 'commercial' && ownersOf(w).length)), ka = shop && oneOf(SHOP_ASKS.map((x, i) => [...x, i]));
-  if (shop) wish(`shop-${shop.id}-${ka[2]}`, oneOf(ownersOf(shop)), ka[1].replace('{w}', shop.name), `${ka[0]} for ${shop.name}`, 'other', shop.streetId || '');
-  const bld = oneOf([...all('houses'), ...all('workplaces')]), bn = bld && (bld.name || bld.nick || houseName(bld));
-  if (bld) wish('fix-' + bld.id, oneOf(ps.filter(p => houseOf(p)?.id === bld.id || p.workIds?.includes(bld.id) || bld.ownerIds?.includes(p.id))), oneOf(FIX_ASKS).replace('{b}', bn), 'Fix up ' + bn, 'other', bld.streetId || '');
   return out;
 }
 let mailing = false;
@@ -3248,11 +3243,11 @@ function goBack() { trail.length > 1 ? history.back() : location.replace('#/peop
 async function leaveForm() { if (form?.dirty && !await ask('Leave without saving?', 'Your changes on this page will be lost.', 'Leave', true)) return; form = null; goBack(); }
 const PARENT = { people: 'people', sync: 'more', payday: 'properties', inspector: 'people', fast: 'people', day: 'people', person: 'people', families: 'families', family: 'families', tree: 'families', solo: 'families', properties: 'properties', house: 'properties', streets: 'more', jobs: 'more', foods: 'more', relations: 'more', phrases: 'more', birthdays: 'more', phototest: 'more', gov: 'gov', police: 'gov', funds: 'gov', laws: 'gov', schools: 'gov', mayor: 'gov', workshop: 'gov', build: 'gov', vault: 'gov', treasure: 'gov', awards: 'gov', market: 'gov', item: 'gov', crime: 'gov', gangs: 'gov', gang: 'gov', pet: 'families', vehicles: 'vehicles', vehicle: 'vehicles', workplace: 'properties', more: 'more', tags: 'more' };
 /* ---------- the Gov lock: just for fun, it locks again each time the app is opened ---------- */
-// 1234 opens City Hall. 1988 opens both sides, and then a switch shows up to flip between them.
+// 1234 opens City Hall. 5478 opens both sides, and then a switch shows up to flip between them.
 // 1932 is the year LEGO began: the workshop. 1958 is the year of the LEGO brick: the vault. 1220 is the time machine.
 const ROOMS = { 1932: 'workshop', 1958: 'vault' }, ROOM_OF = { workshop: 'workshop', build: 'workshop', vault: 'vault', treasure: 'vault' }, rooms = new Set();
 const roomBar = () => rooms.size ? `<div class="seg" style="margin:0 0 18px">${[['workshop', 'Workshop'], ['vault', 'The Vault']].filter(([k]) => rooms.has(k)).map(([k, l]) => `<a class="chip" href="#/${k}">${l}</a>`).join('')}</div>` : '';
-const PIN = '1234', PIN2 = '1988', UNDER = 'The Black Alley';
+const PIN = '1234', PIN2 = '5478', UNDER = 'The Black Alley';
 let unlocked = false, underOpen = false, side = 'city', typed = '';
 const needsUnder = (a, b) => ['gangs', 'gang', 'market', 'item'].includes(a) || (a === 'crime' && !!data.crimes.get(b)?.secret);
 const sideBar = () => underOpen ? `<div class="seg" style="margin:0 0 18px">${[['city', 'City Hall'], ['under', UNDER]].map(([k, l]) => `<button class="chip" data-act="side" data-v="${k}" aria-pressed="${side === k}">${l}</button>`).join('')}</div>` : '';
