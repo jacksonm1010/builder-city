@@ -574,12 +574,107 @@ function needsBox() {
 
 /* ---------- requests to the mayor: a few new ones each day, from the citizens ---------- */
 const reqs = () => all('requests').filter(r => !r.skip && data.people.has(r.who));
-const ASK_OK = /^(homeless$|jobs$|pet-|car-|street-)/, openAsks = () => reqs().filter(r => !r.answer && ASK_OK.test(r.key || '')).sort((a, b) => (b.day || '').localeCompare(a.day || ''));
+const ASK_OK = /^(homeless$|jobs$|pet-|car-|street-|law-|gripe-)/, openAsks = () => reqs().filter(r => !r.answer && ASK_OK.test(r.key || '') && askLive(r)).sort((a, b) => (b.day || '').localeCompare(a.day || ''));
 const STREET_ASKS = [['Crosswalk', 'Cars zoom down {s}. We need a crosswalk!'], ['Streetlights', '{s} is so dark at night. Can we get streetlights?'], ['Bus stop', 'I have to walk forever to catch the bus. Can {s} get a bus stop?'], ['Trees', '{s} could really use some trees.'], ['Bench', 'My feet hurt! Can we get a bench on {s}?'], ['Fountain', '{s} would look amazing with a fountain.'], ['Mailbox', 'There is no mailbox anywhere on {s}.']];
 const luckyDay = (k, n) => [...todayIso() + k].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % n === 0;
+/* ---------- requests that come from what is really in the city ---------- */
+// Laws people ask for, and neighbours complaining about each other. Each one only comes up if it fits the real city:
+// the same street, a real dog, a real teen, a real car, a finished build, the time of year.
+const first1 = p => p.name.split(' ')[0];
+const monthNow = () => +todayIso().slice(5, 7), isWinter = () => monthNow() === 12 || monthNow() <= 3, isSummer = () => monthNow() >= 5 && monthNow() <= 9, newYears = () => todayIso().slice(5) >= '12-15';
+const isTeen = p => p.age != null ? p.age >= 13 && p.age <= 18 : !!p.tagIds?.includes('tag-age-teen');
+const isKid = p => !isBaby(p) && (p.age != null ? p.age >= 5 && p.age <= 12 : !!p.tagIds?.includes('tag-age-child'));
+const streetOf = p => { const s = houseOf(p)?.streetId; return s && data.streets.has(s) ? s : ''; };
+const streetName = p => data.streets.get(streetOf(p))?.name || '';
+const kinOf = p => p.familyId ? all('people').filter(x => x.familyId === p.familyId && x.id !== p.id) : [];
+const petIs = (p, re) => p.familyId ? all('pets').find(x => x.familyId === p.familyId && re.test(x.kind || '')) : null, DOG = /dog|pupp/i;
+// A home with one family in it has its own yard. Two or more families in it means an apartment building.
+const ownYard = h => !!h && new Set(all('people').filter(p => houseOf(p)?.id === h.id).map(p => p.familyId || p.id)).size <= 1;
+const roadCar = p => carsOf(p).find(v => !isBus(v) && !/bike|bicycle|boat|ship|yacht|plane|jet|helicopter|scooter|skate|train|rocket/i.test(v.name));
+const carWord = v => [['truck', /truck|pickup/i], ['van', /\bvan\b|camper/i], ['motorcycle', /motorcycle|motorbike/i]].find(x => x[1].test(v.name))?.[0] || 'car';
+// Neighbours live on the same street and aren't in the same family. People who are related, in love, friends or rivals already don't complain about each other.
+const neighbours = (a, b) => !!a && !!b && a.id !== b.id && !!streetOf(a) && streetOf(a) === streetOf(b) && !(a.familyId && a.familyId === b.familyId);
+const noTies = (a, b) => !bondsOf(a.id).some(x => x.other.id === b.id && x.group !== 'work') && ![...relatives(a.id)].some(([r]) => r === b.id);
+// What one neighbour might complain about another. fit says if it's true for them (and gives back their pet or car), by is who could be bothered by it,
+// when is the time of year, and law is the kind of city law it breaks.
+const GRIPES = {
+  dog: { fit: t => !isYoung(t) && petIs(t, DOG), say: (t, x) => `${x.name} barks all night long. Can you tell ${t.name} to keep ${x.name} quiet?`, about: 'barking dog', law: /quiet|noise|bark/i },
+  cat: { fit: t => !isYoung(t) && petIs(t, /cat|kitten/i), say: (t, x) => `${first1(t)}'s cat ${x.name} keeps sneaking into my house!`, about: 'sneaky cat' },
+  parrot: { fit: t => !isYoung(t) && petIs(t, /parrot/i), say: (t, x) => `${first1(t)}'s parrot ${x.name} copies everything I say. It's driving me crazy!`, about: 'copycat parrot' },
+  music: { fit: isTeen, say: t => `${t.name} plays loud music really late at night.`, about: 'loud music', law: /quiet|noise|loud|music/i },
+  party: { fit: t => t.age != null && t.age >= 19 && t.age <= 40, say: t => `${t.name} had a party that went until 2 in the morning. Again!`, about: 'late parties', law: /quiet|noise|loud|part(y|ies)/i },
+  snowball: { when: isWinter, fit: isKid, say: t => `${t.name} keeps throwing snowballs at my windows!`, about: 'snowballs' },
+  ball: { when: () => !isWinter(), fit: isKid, by: c => ownYard(houseOf(c)), say: t => `${t.name} keeps kicking a ball into my yard.`, about: 'flying soccer balls' },
+  car: { fit: roadCar, by: roadCar, say: (t, x, s) => `${t.name} always double parks their ${carWord(x)} on ${s} and blocks me in!`, about: 'double parking', law: /double park/i },
+  snow: { when: isWinter, fit: t => !isYoung(t) && ownYard(houseOf(t)), say: t => `${t.name} never shovels their sidewalk. I almost slipped!`, about: 'icy sidewalk', law: /shovel|snow/i },
+  lawn: { when: () => monthNow() >= 4 && monthNow() <= 9, fit: t => !isYoung(t) && ownYard(houseOf(t)), say: t => `${t.name} mows their lawn at 6 in the morning!`, about: 'early lawn mowing', law: /quiet|noise|mow/i },
+  leaves: { when: () => monthNow() >= 10 && monthNow() <= 11, fit: t => !isYoung(t) && ownYard(houseOf(t)), by: c => ownYard(houseOf(c)), say: t => `${t.name} never rakes, and all their leaves blow onto my lawn.`, about: 'leaves' },
+  bins: { fit: t => !isYoung(t) && ownYard(houseOf(t)), say: t => `${t.name} leaves their garbage bins out all week. It stinks!`, about: 'garbage bins', law: /garbage|bins/i }
+};
+// Up to 3 neighbours with something real to complain about today.
+function gripeIdeas(ps) {
+  const out = [], grownUps = ps.filter(p => !isYoung(p) && streetOf(p));
+  for (const t of shuffled(ps.filter(p => streetOf(p)))) {
+    if (out.length >= 3) break;
+    const near = grownUps.filter(c => neighbours(c, t)); if (!near.length) continue;
+    for (const [k, g] of shuffled(Object.entries(GRIPES))) {
+      const x = (!g.when || g.when()) && g.fit(t), c = x && oneOf(near.filter(c => (!g.by || g.by(c)) && noTies(c, t))); if (!c) continue;
+      out.push({ key: `gripe-${c.id}-${t.id}`, who: c, say: g.say(t, x, streetName(t)), ask: `Do something about ${first1(t)}'s ${g.about}`, gripe: k, target: t.id, about: g.about }); break;
+    }
+  }
+  return out;
+}
+// The city law a complaint is about, if the city has one with a fine, and if the neighbour can pay it.
+const gripeLaw = r => { const re = GRIPES[r.gripe]?.law; return re && all('laws').filter(l => l.fine && re.test(l.name)).sort((a, b) => (a.at || 0) - (b.at || 0))[0] || null; };
+const canFine = (p, l) => !!l && purse(p.id)?.rec.wealth >= l.fine && !shares(p);
+function gripeWhat(r) {
+  const c = data.people.get(r.who), t = data.people.get(r.target), l = gripeLaw(r); if (!c || !t) return '';
+  return `${canFine(t, l) ? `${first1(t)} pays the ${money(l.fine)} fine for breaking the law: ${l.name}` : `The mayor gives ${first1(t)} a warning`}. ${first1(c)} and ${first1(t)} become rivals.`;
+}
+// Laws a citizen might ask for: [what a law like it is called, when in the year it makes sense]. Each needs a real reason in the city,
+// and only comes up if the city has no law like it yet.
+const LAW_ASKS = { quiet: [/quiet|noise|loud/i], school: [/school/i], leash: [/leash/i], litter: [/litter/i], sidewalk: [/park.*sidewalk|sidewalk.*park/i], speed: [/speed/i], graffiti: [/graffiti|spray/i], snow: [/snow|shovel/i, isWinter], fireworks: [/firework/i, newYears], crosswalk: [/crosswalk|jaywalk/i], fountain: [/fountain/i, isSummer], helmet: [/helmet/i, () => !isWinter()], hammer: [/hammer|construction|before 8|building hours/i] };
+const lawThere = k => all('laws').some(l => LAW_ASKS[k][0].test(l.name));
+function lawIdeas(ps) {
+  const out = [], G = ps.filter(p => !isYoung(p)), idea = (k, who, say, name, fine, desc) => { if (who && !lawThere(k) && (!LAW_ASKS[k][1] || LAW_ASKS[k][1]())) out.push({ key: 'law-' + k, who, say: say(who), law: { name, fine, desc } }); };
+  const lastCrime = re => all('crimes').filter(x => !x.secret && re.test(x.name || '') && data.people.has(x.personId)).sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
+  const notThem = x => G.filter(p => p.id !== x.id && !(p.familyId && p.familyId === x.familyId)), doneBuild = re => oneOf(all('builds').filter(b => b.step === 'done' && re.test(b.name || ''))), onSt = b => data.streets.get(b.streetId)?.name || '';
+  const carSt = {}; for (const p of all('people')) if (streetOf(p) && roadCar(p)) carSt[streetOf(p)] = (carSt[streetOf(p)] || 0) + 1;
+  // Noise at night keeps a baby or a grandparent awake, and a teenager lives on their street.
+  idea('quiet', oneOf(G.filter(p => streetOf(p) && (isSenior(p) || kinOf(p).some(isBaby)) && ps.some(t => isTeen(t) && neighbours(p, t)))), c => isSenior(c) ? `${streetName(c)} is so loud at night, and I need my sleep! Can we have quiet time at night?` : `Our baby can't sleep with all the noise on ${streetName(c)} at night. Can we have quiet time at night?`, 'Quiet time from 10 pm to 7 am', 25, 'No loud music, parties or noise at night.');
+  const pupil = oneOf(ps.filter(p => schoolOf(p) && p.familyId && !all('vehicles').some(v => v.riderIds?.includes(p.id))));
+  idea('school', pupil && oneOf(G.filter(p => p.familyId === pupil.familyId)), () => `${first1(pupil)} walks to ${schoolOf(pupil).name} every day, and cars drive way too fast there!`, 'Slow down near schools', 50, 'Drive slowly where kids walk to school.');
+  const dog = oneOf(all('pets').filter(x => DOG.test(x.kind || '') && data.families.has(x.familyId))), dogSt = dog && all('people').filter(p => p.familyId === dog.familyId).map(streetOf).find(Boolean);
+  idea('leash', dogSt && oneOf(G.filter(p => streetOf(p) === dogSt && p.familyId !== dog.familyId)), c => `${dog.name} chased me all the way down ${streetName(c)}! Can dogs please be on a leash?`, 'Dogs must be on a leash', 20, 'Keep your dog on a leash outside your own yard.');
+  const park = oneOf(all('workplaces').filter(w => useOf(w) === 'recreational'));
+  idea('litter', park && (oneOf(G.filter(p => streetOf(p) && streetOf(p) === park.streetId)) || oneOf(G)), () => `There is trash all over ${park.name}. Can littering be against the law?`, 'No littering', 30, 'Put your garbage in a garbage can.');
+  idea('sidewalk', oneOf(G.filter(p => streetOf(p) && !carsOf(p).length && (carSt[streetOf(p)] || 0) >= 2)), c => `Cars keep parking on the sidewalk on ${streetName(c)}. I have to walk in the road!`, 'No parking on the sidewalk', 25, '');
+  const sp = lastCrime(/speed/i), spX = sp && data.people.get(sp.personId);
+  idea('speed', spX && oneOf(notThem(spX)), () => `After ${spX.name} got caught speeding, can we finally have a speed limit?`, 'Speed limit is 50 in the city', 75, 'Slow down on city streets.');
+  const gr = lastCrime(/graffiti|spray/i), grX = gr && data.people.get(gr.personId);
+  idea('graffiti', grX && oneOf(notThem(grX)), () => `${grX.name} got caught doing graffiti. Can there be a big fine for that?`, 'No graffiti', 100, "Don't paint on walls that aren't yours.");
+  idea('snow', oneOf(G.filter(p => streetOf(p) && (isSenior(p) || kinOf(p).some(isBaby)))), c => isSenior(c) ? `I almost slipped on the ice on ${streetName(c)}! Can everyone have to shovel their sidewalk?` : `I can't push the stroller through all the snow on ${streetName(c)}. Can everyone have to shovel their sidewalk?`, 'Shovel your sidewalk after it snows', 25, 'Clear it within a day.');
+  idea('fireworks', oneOf(G.filter(p => petIs(p, DOG) || kinOf(p).some(isBaby))), c => petIs(c, DOG) ? `New Year's is coming, and fireworks scare our dog ${petIs(c, DOG).name} so much. Can they stop at midnight?` : `New Year's is coming, and fireworks always wake up our baby. Can they stop at midnight?`, 'No fireworks after midnight', 50, "On New Year's Eve they can go until 1 am.");
+  const cw = doneBuild(/crosswalk/i);
+  idea('crosswalk', cw && (oneOf(G.filter(isCop)) || oneOf(G)), () => `Now that ${onSt(cw) || 'the city'} has a crosswalk, people should have to use it!`, 'Use the crosswalk', 10, 'No jaywalking.');
+  const fo = doneBuild(/fountain/i);
+  idea('fountain', fo && ps.some(isKid) && oneOf(G), () => `Kids keep swimming in the fountain${onSt(fo) ? ' on ' + onSt(fo) : ''}!`, 'No swimming in the fountain', 15, '');
+  const rider = oneOf(ps.filter(p => isYoung(p) && p.familyId && carsOf(p).some(v => /bike|bicycle/i.test(v.name))));
+  idea('helmet', rider && oneOf(G.filter(p => p.familyId === rider.familyId)), () => `${first1(rider)} rides their bike everywhere. Can helmets be a rule, so kids stay safe?`, 'Wear a helmet on a bike', 10, '');
+  const bu = oneOf(all('builds').filter(b => b.step === 'building' && data.streets.has(b.streetId)));
+  idea('hammer', bu && oneOf(G.filter(p => streetOf(p) === bu.streetId)), () => `The builders on ${onSt(bu)} start hammering at 6 in the morning! Can building wait until 8?`, 'No building before 8 am', 50, '');
+  return out;
+}
+// A request that doesn't fit anymore (someone moved, a law like it was made, the time of year is over) just stops showing.
+function askLive(r) {
+  const k = r.key || '';
+  if (k.startsWith('law-')) { const x = LAW_ASKS[k.slice(4)]; return !!x && !lawThere(k.slice(4)) && (!x[1] || x[1]()); }
+  if (k.startsWith('gripe-')) { const c = data.people.get(r.who), t = data.people.get(r.target), g = GRIPES[r.gripe]; return !!g && neighbours(c, t) && !bondIn(c.id, t.id, 'rival') && !jailOf(t) && (!g.when || g.when()); }
+  return true;
+}
 // Everything someone might ask for today. Each one only once at a time.
 function wishes() {
-  const out = [], ps = people().filter(p => !jailOf(p)), wish = (key, who, name, ask, sort, streetId = '', pet) => who && out.push({ key, who: who.id, name, ask, sort, streetId, ...(pet ? { pet } : {}) });
+  const out = [], ps = people().filter(p => !jailOf(p)), wish = (key, who, name, ask, sort, streetId = '', pet, more) => who && out.push({ key, who: who.id, name, ask, sort, streetId, ...(pet ? { pet } : {}), ...more });
   for (const n of cityNeeds()) if (!needHidden(n.key) && ASK_OK.test(n.key)) wish(n.key, n.who, n.say, n.plan.name, n.plan.sort, n.plan.streetId);
   const kidOrNot = ps.filter(p => famOf(p) && !all('pets').some(x => x.familyId === p.familyId)), petP = oneOf(kidOrNot), pet = oneOf(PETS.filter(([n]) => !all('pets').some(x => same(x.name, n))));
   if (petP && pet && luckyDay('pet', 5)) wish('pet-' + petP.familyId, petP, isYoung(petP) ? `Pleeease can we get a ${pet[1].toLowerCase()}? I'll call it ${pet[0]}!` : `Our family would love a ${pet[1].toLowerCase()}. We would call it ${pet[0]}.`, `${pet[0]} the ${pet[1].toLowerCase()}`, 'pet', '', pet);
@@ -587,18 +682,20 @@ function wishes() {
   if (walker && luckyDay('car', 5)) wish('car-' + walker.id, walker, 'I walk to work every single day. Could I get a car?', 'Car for ' + walker.name, 'other');
   const st = oneOf(all('streets').filter(s => onStreet(s.id).length >= 2)), sa = st && oneOf(STREET_ASKS.map((x, i) => [...x, i]));
   if (st) wish(`street-${st.id}-${sa[2]}`, oneOf(ps.filter(p => houseOf(p)?.streetId === st.id || worksOf(p).some(w => w.streetId === st.id))), sa[1].replace('{s}', st.name), `${sa[0]} on ${st.name}`, 'other', st.id);
+  for (const x of lawIdeas(ps)) wish(x.key, x.who, x.say, x.law.name, 'law', '', null, { law: x.law });
+  for (const x of gripeIdeas(ps)) wish(x.key, x.who, x.say, x.ask, '', '', null, { gripe: x.gripe, target: x.target, about: x.about });
   return out;
 }
 let mailing = false;
 async function mailCheck() {
   const t = todayIso(), open = openAsks().length; if (mailing || visitor() || open >= 6 || all('requests').some(r => r.day === t)) return;
-  const recent = addTime(t, 0, -14), taken = new Set(reqs().filter(r => !r.answer || (r.answered || '') >= recent).map(r => r.key)), xs = shuffled(wishes().filter(w => !taken.has(w.key) && !planFor(w.key)));
-  const got = [], seen = new Set(); for (const w of xs) { if (got.length >= Math.min(6 - open, 2 + dice(2))) break; if (seen.has(w.who)) continue; seen.add(w.who); got.push({ id: newId(), ...w, day: t, answer: '' }); }
+  const recent = addTime(t, 0, -14), longer = addTime(t, -2, 0), taken = new Set(reqs().filter(r => !r.answer || (r.answered || '') >= (/^law-/.test(r.key || '') ? longer : recent)).map(r => r.key)), xs = shuffled(wishes().filter(w => !taken.has(w.key) && !planFor(w.key)));
+  const got = [], seen = new Set(); for (const w of xs) { if (got.length >= Math.min(6 - open, 2 + dice(2))) break; const kind = w.key.split('-')[0]; if (seen.has(w.who) || (['law', 'gripe'].includes(kind) && got.some(g => g.key.startsWith(kind + '-')))) continue; seen.add(w.who); got.push({ id: newId(), ...w, day: t, answer: '' }); }
   if (!got.length) return; mailing = true;
   try { await commit(got.map(put => ({ in: 'requests', put }))); } catch (e) { console.error(e); } finally { mailing = false; }
   if (['gov', 'mayor'].includes(location.hash.slice(2).split('/')[0]) && !form) render();
 }
-const reqWhat = r => r.pet ? `${r.pet[0]} the ${r.pet[1].toLowerCase()} joins the ${famOf(data.people.get(r.who)) ? famName(famOf(data.people.get(r.who))) : 'family'}.` : `It goes in the Master Builder's Workshop as an idea: ${r.ask}.`;
+const reqWhat = r => r.law ? `It becomes a city law: ${r.law.name}${r.law.fine ? `, with a ${money(r.law.fine)} fine` : ''}.` : r.gripe ? gripeWhat(r) : r.pet ? `${r.pet[0]} the ${r.pet[1].toLowerCase()} joins the ${famOf(data.people.get(r.who)) ? famName(famOf(data.people.get(r.who))) : 'family'}.` : `It goes in the Master Builder's Workshop as an idea: ${r.ask}.`;
 function reqCard(r) {
   const p = data.people.get(r.who);
   return `<div class="dayev req"><a class="reqwho" href="#/person/${p.id}">${pic(p)}<span><b>${esc(p.name)}</b><small>${esc(jobLine(p) || (famOf(p) ? famName(famOf(p)) : 'Citizen'))}</small></span></a><p>“${esc(r.name)}”</p><small class="if">If you say yes: ${esc(reqWhat(r))}</small><div class="pair"><button class="btn main" style="flex:1" data-act="req-yes" data-id="${r.id}">Yes</button><button class="btn" style="flex:1" data-act="req-no" data-id="${r.id}">No</button></div></div>`;
@@ -3584,7 +3681,7 @@ const grown = p => !isYoung(p), PETTY = ['Shoplifting', 'Pickpocketing', 'Graffi
 function dayMakers(free) {
   const out = free.filter(p => !jailOf(p)), who = f => oneOf(out.filter(f)), P = id => data.people.get(id), put = (k, x) => ({ in: k, put: x }), linked = (a, b) => [...relatives(a)].some(([r]) => r === b);
   const pay = (id, n) => { const w = purse(id); return w && w.rec.wealth != null && w.rec.wealth + n >= 0 ? put(w.in, { ...bare1(w.rec), wealth: cents(w.rec.wealth + n) }) : null; }, two = f => { const a = who(() => true), b = a && who(x => x.id !== a.id && f(a, x)); return a && b ? [a, b] : null; };
-  const bond = (a, b, kind, note) => { const g = BONDS[kind]?.[0]; return P(a) && P(b) && g && !BONDS[kind][3] && !bondIn(a, b, g) ? [put('bonds', { id: newId(), a, b, kind, label: '', note })] : null; };
+  const bond = (a, b, kind, note) => { const g = BONDS[kind]?.[0]; return P(a) && P(b) && g && !BONDS[kind][3] && !bondIn(a, b, g) ? [put('bonds', { id: newId(), a, b, kind, label: '', note, since: todayIso() })] : null; };
   const M = {
     promote() { const p = who(p => p.job && p.rank !== ladderOf(p.job).at(-1) && ladderOf(p.job).findIndex(x => same(x, jobTitle(p))) < ladderOf(p.job).length - 1); if (!p) return; const l = ladderOf(p.job), old = jobTitle(p), rank = l[l.findIndex(x => same(x, old)) + 1]; return { ids: [p.id], t: `${p.name} got promoted to ${rank}!`, go: () => P(p.id)?.job === p.job && jobTitle(P(p.id)) === old ? [put('people', { ...bare1(P(p.id)), rank, pastJobs: [...(P(p.id).pastJobs || []), { title: old, date: todayIso() }] })] : null }; },
     friends() { const x = two((a, b) => !bondIn(a.id, b.id, 'friend') && !bondIn(a.id, b.id, 'rival') && !linked(a.id, b.id)); if (!x) return; const how = oneOf(['Met in line for pizza', 'Both missed the same bus', 'Built a snowman together', 'Laughed at the same bad joke']); return { ids: x.map(p => p.id), t: `${x[0].name} and ${x[1].name} became friends. ${how}!`, go: () => bond(x[0].id, x[1].id, 'friend', how) }; },
@@ -3600,6 +3697,7 @@ function dayMakers(free) {
     pet() { const p = who(p => famOf(p)), [name, kind] = oneOf(PETS); return p && !all('pets').some(x => same(x.name, name)) && { ids: [p.id], t: `A ${kind.toLowerCase()} followed ${p.name} home. Keep it and call it ${name}?`, go: () => data.families.has(p.familyId) ? [put('pets', { id: newId(), name, kind, familyId: p.familyId, notes: '' })] : null }; },
     food() { const p = who(p => p.food), food = p && randomFood(p.food); return p && food && food !== p.food && { ids: [p.id], t: `${p.name} is sick of ${p.food} and has a new favourite food: ${food}.`, go: () => P(p.id) ? [put('people', { ...bare1(P(p.id)), food })] : null }; },
     grumble() { const r = oneOf(all('requests').filter(r => r.answer === 'no' && (r.answered || '') >= addTime(todayIso(), 0, -14) && out.some(p => p.id === r.who))); if (!r) return; const p = P(r.who); return { ids: [p.id], t: `${p.name} is still grumpy that the mayor said no to: ${r.ask}. Ask the mayor again?`, go: () => { const x = data.requests.get(r.id); return x?.answer === 'no' ? [put('requests', { ...x, answer: '', answered: '', day: todayIso() })] : null; } }; },
+    makeup() { const old = addTime(todayIso(), 0, -7), b = oneOf(all('bonds').filter(b => b.kind === 'rival' && /^Fought about |complained to the mayor about /.test(b.note || '') && (b.since || '') <= old && out.some(p => p.id === b.a) && out.some(p => p.id === b.b))); if (!b) return; const x = P(b.a), y = P(b.b), how = oneOf(['talked it out over coffee', 'shook hands and said sorry', 'ended up laughing about the whole thing', 'shared a pizza and made up']); return { ids: [x.id, y.id], t: `${x.name} and ${y.name} ${how}. Are they done being rivals?`, go: () => data.bonds.has(b.id) ? [{ in: 'bonds', del: b.id }] : null }; },
     saying() { const p = who(() => true), phrase = p && randomPhrase(p.phrase); return p && { ids: [p.id], t: `${p.name} won't stop saying “${phrase}” Make it their catchphrase?`, go: () => P(p.id) ? [put('people', { ...bare1(P(p.id)), phrase })] : null }; }
   };
   // Only if The Black Alley is already unlocked.
@@ -3696,7 +3794,16 @@ const acts = {
   async 'req-yes'({ dataset: { id } }) {
     const r = data.requests.get(id), p = r && data.people.get(r.who); if (!p || r.answer === 'yes') return render();
     const ops = [], done = { ...r, answer: 'yes', answered: todayIso() }; let say;
-    if (r.pet) {
+    if (r.law) {
+      if (all('laws').some(l => same(l.name, r.law.name))) say = 'That law is already there';
+      else { ops.push({ in: 'laws', put: { id: newId(), at: Date.now(), name: r.law.name, fine: r.law.fine, desc: [r.law.desc, p.name + ' asked the mayor for it.'].filter(Boolean).join(' ') } }); say = 'It is a city law now'; }
+    } else if (r.gripe) {
+      const t = data.people.get(r.target); if (!t) return toast('That person is not in the city anymore.');
+      const l = gripeLaw(r), fine = canFine(t, l), w = purse(t.id);
+      if (fine) ops.push({ in: w.in, put: { ...bare1(w.rec), wealth: cents(w.rec.wealth - l.fine) } }, { in: 'funds', put: { id: newId(), type: 'fine', name: l.name, lawId: l.id, personId: t.id, who: t.name, amount: l.fine, date: todayIso(), at: Date.now(), from: { in: w.in, id: w.rec.id } } });
+      if (!bondIn(p.id, t.id, 'rival')) ops.push({ in: 'bonds', put: { id: newId(), a: p.id, b: t.id, kind: 'rival', label: '', note: `${first1(p)} complained to the mayor about ${first1(t)}'s ${r.about}`, since: todayIso() } });
+      say = `${first1(t)} ${fine ? 'paid the fine' : 'got a warning'}. Now ${first1(p)} and ${first1(t)} are rivals.`;
+    } else if (r.pet) {
       const f = famOf(p); if (!f) return toast(p.name + ' has no family for a pet to join.');
       const name = all('pets').some(x => same(x.name, r.pet[0])) ? r.pet[0] + ' Junior' : r.pet[0];
       ops.push({ in: 'pets', put: { id: newId(), name, kind: r.pet[1], familyId: f.id, notes: `${p.name} asked the mayor for a pet.` } }); say = `${name} joined the ${famName(f)}!`;
@@ -3878,14 +3985,14 @@ const acts = {
   day() { ui.day = makeDay(); localStorage.setItem('bc-day', dayNo() + 1); if (location.hash === '#/day') { render(); scrollTo(0, 0); } else location.hash = '#/day'; },
   async 'day-yes'({ dataset: { i } }) {
     const e = ui.day[i]; if (e.state) return; const ops = e.go(); if (!ops || ops.some(o => !o)) { e.state = 'late'; return render(); }
-    const back = ops.map(o => ({ o, was: data[o.in].get(o.put.id) }));
+    const back = ops.map(o => ({ o, was: data[o.in].get(o.put ? o.put.id : o.del) }));
     try { await commit(ops); bumpChanges(); } catch (x) { console.error(x); return toast("That didn't save. Try again."); }
     e.state = 'yes'; e.back = back; render();
   },
   'day-no'({ dataset: { i } }) { ui.day[i].state = 'no'; render(); },
   async 'day-undo'({ dataset: { i } }) {
     const e = ui.day[i]; if (e.state === 'no') { e.state = ''; return render(); }
-    if (e.back.some(({ o }) => data[o.in].get(o.put.id) !== o.put)) return toast('Something changed since then, so this can\'t be undone here.');
+    if (e.back.some(({ o }) => o.put ? data[o.in].get(o.put.id) !== o.put : data[o.in].has(o.del))) return toast('Something changed since then, so this can\'t be undone here.');
     try { await commit(e.back.map(({ o, was }) => was ? { in: o.in, put: was } : { in: o.in, del: o.put.id })); bumpChanges(); } catch (x) { console.error(x); return toast("That didn't save. Try again."); }
     e.state = ''; e.back = null; render();
   },
