@@ -1,5 +1,5 @@
 // Keeps a copy of the app on the phone so it opens with no internet.
-const CACHE = 'builder-city-v62';
+const CACHE = 'builder-city-v63';
 const FILES = ['./', 'index.html', 'dec20.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

@@ -574,14 +574,14 @@ function needsBox() {
 
 /* ---------- requests to the mayor: a few new ones each day, from the citizens ---------- */
 const reqs = () => all('requests').filter(r => !r.skip && data.people.has(r.who));
-const openAsks = () => reqs().filter(r => !r.answer).sort((a, b) => (b.day || '').localeCompare(a.day || ''));
+const NO_ASK = /^crowded-/, openAsks = () => reqs().filter(r => !r.answer && !NO_ASK.test(r.key || '')).sort((a, b) => (b.day || '').localeCompare(a.day || ''));
 const STREET_ASKS = [['Crosswalk', 'Cars zoom down {s}. We need a crosswalk!'], ['Streetlights', '{s} is so dark at night. Can we get streetlights?'], ['Bus stop', 'I have to walk forever to catch the bus. Can {s} get a bus stop?'], ['Trees', '{s} could really use some trees.'], ['Bench', 'My feet hurt! Can we get a bench on {s}?'], ['Fountain', '{s} would look amazing with a fountain.'], ['Mailbox', 'There is no mailbox anywhere on {s}.']];
 const SHOP_ASKS = [['Bigger sign', 'Business is booming! Can {w} get a bigger sign?'], ['Outdoor tables', 'Customers keep asking for outdoor tables at {w}.'], ['Second floor', '{w} is getting crowded. Time for a second floor?'], ['Parking lot', 'There is never anywhere to park at {w}.']];
 const FIX_ASKS = ['The roof at {b} leaks every time it rains!', 'The paint at {b} is peeling off.', 'The front door at {b} fell off again.', 'The windows at {b} are so dirty you cannot see out.'];
 // Everything someone might ask for today. Each one only once at a time.
 function wishes() {
   const out = [], ps = people().filter(p => !jailOf(p)), wish = (key, who, name, ask, sort, streetId = '', pet) => who && out.push({ key, who: who.id, name, ask, sort, streetId, ...(pet ? { pet } : {}) });
-  for (const n of cityNeeds()) if (!needHidden(n.key)) wish(n.key, n.who, n.say, n.plan.name, n.plan.sort, n.plan.streetId);
+  for (const n of cityNeeds()) if (!needHidden(n.key) && !NO_ASK.test(n.key)) wish(n.key, n.who, n.say, n.plan.name, n.plan.sort, n.plan.streetId);
   const kidOrNot = ps.filter(p => famOf(p) && !all('pets').some(x => x.familyId === p.familyId)), petP = oneOf(kidOrNot), pet = oneOf(PETS.filter(([n]) => !all('pets').some(x => same(x.name, n))));
   if (petP && pet) wish('pet-' + petP.familyId, petP, isYoung(petP) ? `Pleeease can we get a ${pet[1].toLowerCase()}? I'll call it ${pet[0]}!` : `Our family would love a ${pet[1].toLowerCase()}. We would call it ${pet[0]}.`, `${pet[0]} the ${pet[1].toLowerCase()}`, 'pet', '', pet);
   const walker = oneOf(ps.filter(p => !isYoung(p) && !carsOf(p).length && (p.job || p.workIds?.length)));
