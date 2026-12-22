@@ -742,7 +742,7 @@ const daysText = d => { const s = [...new Set(d)].sort().join(''); return s === 
 const shiftOf = (p, w) => { const s = p.shifts?.[w.id] || {}; return { pay: s.pay ?? w.pay ?? DAYPAY, days: s.days || w.days || WORKWEEK, own: s.pay != null || !!s.days, paid: s.paid || '' }; };
 const staffOf = w => people().filter(p => p.workIds?.includes(w.id) && !w.ownerIds?.includes(p.id));
 const priceOf = x => { const n = Number(x.price.replace(/[$,]/g, '')); return x.price && Number.isFinite(n) && n > 0 && n < 1e7 ? n : 0; };
-const menuOf = w => siteItems(w.site?.items).map(x => ({ name: x.name, price: priceOf(x) })).filter(x => x.price);
+const menuOf = w => siteItems(soldList(w)).map(x => ({ name: x.name, price: priceOf(x) })).filter(x => x.price);
 // A place is owned by people, or by the city itself. Places with no owner sit out payday: no wages, no customers.
 const cityOwns = w => !!w.cityOwned && !ownersOf(w).length, owned = w => cityOwns(w) || ownersOf(w).length > 0;
 // Payday only touches people with the NPC tag. Everyone else is left alone: no wages, no shopping, and no money from their shops.
@@ -866,7 +866,7 @@ function payBox(w) {
   return `<h2>Pay</h2><div class="laws">${listOf(staff.map(row))}</div><button class="btn wide" style="margin-top:14px" data-act="pay-set" data-id="${w.id}">Change pay and work days</button>${s ? `<p class="muted" style="margin-top:12px">${esc(`Last payday: sold ${money(s.sold)}, paid ${money(s.paid)} in wages.`)}</p>` : ''}${owned(w) && !inPlay(w) ? '<p class="muted" style="margin-top:12px">The owner doesn\'t have the NPC tag, so payday skips this place.</p>' : ''}${cantPay(w) ? '<p class="muted" style="margin-top:12px">The owner shares family money with a real person, so it can\'t pay the workers here. The shop can still make money.</p>' : ''}${owned(w) ? '' : '<p class="muted" style="margin-top:12px">Nobody owns this place yet, so it sits out payday. Tap Edit to pick an owner.</p>'}`;
 }
 function menuBox(w) {
-  const items = siteOf(w) ? [] : siteItems(w.site?.items);
+  const items = siteOf(w) ? [] : siteItems(soldList(w));
   return (items.length ? `<h2>What it sells</h2><ul class="site-list">${items.map(i => `<li><b>${esc(i.name)}</b>${i.price ? `<span class="site-price">${esc(i.price)}</span>` : ''}${i.note ? `<small>${esc(i.note)}</small>` : ''}</li>`).join('')}</ul>` : '') + (w.school ? '' : `<button class="btn wide" style="margin-top:14px" data-act="menu-set" data-id="${w.id}">Change what it sells</button>`);
 }
 function payForm(w, p) {
@@ -1525,6 +1525,9 @@ function siteOf(w) {
   return { ...c, bg: hex(c.bg, S.bg), accent: hex(c.accent, S.accent), font: Object.hasOwn(FONTS, c.font) ? c.font : S.font };
 }
 // One thing on each line. A part starting with $ is the price, the rest is a note.
+// A style's starter list, left behind after going back to Plain, doesn't count as what the place sells.
+const isStarter = x => Object.values(SITES).some(o => o.items === String(x || '').trim());
+const soldList = w => !w.site?.style && isStarter(w.site?.items) ? '' : w.site?.items || '';
 const siteItems = text => String(text || '').split('\n').map(l => l.split(',').map(x => x.trim()).filter(Boolean)).filter(l => l.length).map(([name, ...rest]) => ({ name, price: rest.find(x => x.startsWith('$')) || '', note: rest.filter(x => !x.startsWith('$')).join(', ') }));
 const siteTop = w => { const c = siteOf(w); return `<div class="site-top">${SCENES[c.style]}<span class="site-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SITES[c.style].icon}"/></svg></span><h1>${esc(w.name)}</h1>${c.tagline ? `<p class="site-tag">${esc(c.tagline)}</p>` : ''}${c.hours ? `<p class="site-hours">${esc(c.hours)}</p>` : ''}</div>`; };
 function siteHead(w) {
@@ -1551,7 +1554,8 @@ function siteForm(r) {
 }
 // Picking a style fills in its colours, letters and starter list. Anything you typed yourself stays.
 function siteStyle(key, all) {
-  const S = SITES[key], f = $('#form')?.elements; if (!S || !f) return;
+  const S = SITES[key], f = $('#form')?.elements; if (!f) return;
+  if (!S) { if (all && isStarter(f.listItems.value)) f.listItems.value = ''; return; }
   f.siteAccent.value = S.accent; f.siteFont.value = S.font;
   if (!all) return;
   const starter = x => !x.trim() || Object.values(SITES).some(o => o.title === x.trim() || o.items === x.trim());
@@ -2526,7 +2530,7 @@ function build(kind, rec, v) {
     if (kind === 'family') {
       rec.wealth = dollars();
     }
-    if (kind === 'workplace') { const st = v('siteStyle'); rec.site = { style: Object.hasOwn(SITES, st) ? st : '', tagline: v('tagline'), hours: v('hours'), title: v('listTitle'), items: v('listItems'), bg: hex(rec.site?.bg, '#ffffff'), accent: hex(v('siteAccent'), '#0a6847'), font: Object.hasOwn(FONTS, v('siteFont')) ? v('siteFont') : 'sans' }; }
+    if (kind === 'workplace') { const st = v('siteStyle'); rec.site = { style: Object.hasOwn(SITES, st) ? st : '', tagline: v('tagline'), hours: v('hours'), title: st && Object.hasOwn(SITES, st) ? v('listTitle') : '', items: st && Object.hasOwn(SITES, st) || !isStarter(v('listItems')) ? v('listItems') : '', bg: hex(rec.site?.bg, '#ffffff'), accent: hex(v('siteAccent'), '#0a6847'), font: Object.hasOwn(FONTS, v('siteFont')) ? v('siteFont') : 'sans' }; }
     if (kind === 'workplace') { rec.use = v('use'); rec.manyOwners = v('owners') === 'many'; if (!rec.manyOwners) rec.ownerIds = ownersOf(rec).length > 1 ? [v('keepOwner')] : ownersOf(rec).map(p => p.id); rec.streetId = v('streetId') ? street() : ''; rec.number = v('number'); rec.desc = v('desc'); rec.school = v('school'); if (!rec.school && all('people').some(p => p.schoolId === rec.id)) throw new Oops('Students still go here. Move them to another school first.'); }
     if (kind === 'vehicle') { rec.plate = plate(v('plate')); rec.ownerId = v('ownerId'); rec.workId = v('workId'); }
     if (kind === 'family') twinFam(rec.name);
@@ -3769,7 +3773,7 @@ const acts = {
     const w = data.workplaces.get(id), x = p && data.people.get(p); return x ? saveStaff('people', x, { shifts: { ...x.shifts, [id]: { ...x.shifts?.[id], pay: cents(n), days } } }) : saveStaff('workplaces', w, { pay: cents(n), days });
   },
   'pay-same'({ dataset: { id, p } }) { const x = data.people.get(p), { pay, days, ...rest } = x.shifts?.[id] || {}; return saveStaff('people', x, { shifts: { ...x.shifts, [id]: rest } }); },
-  'menu-set'({ dataset: { id } }) { const w = data.workplaces.get(id); openDlg(`<h2>What ${esc(w.name)} sells</h2><p class="muted">Put one thing on each line. Put the price after a comma, with a $.</p><textarea id="menutext" rows="7" aria-label="What it sells" placeholder="Pretzel, $4&#10;Jazz ticket, $20">${esc(w.site?.items || '')}</textarea><button class="btn main wide" data-act="menu-save" data-id="${id}">Save</button>`); },
+  'menu-set'({ dataset: { id } }) { const w = data.workplaces.get(id); openDlg(`<h2>What ${esc(w.name)} sells</h2><p class="muted">Put one thing on each line. Put the price after a comma, with a $.</p><textarea id="menutext" rows="7" aria-label="What it sells" placeholder="Pretzel, $4&#10;Jazz ticket, $20">${esc(soldList(w))}</textarea><button class="btn main wide" data-act="menu-save" data-id="${id}">Save</button>`); },
   'menu-save'({ dataset: { id } }) { const w = data.workplaces.get(id); return saveStaff('workplaces', w, { site: { style: '', tagline: '', hours: '', title: '', bg: '#ffffff', accent: '#0a6847', font: 'sans', ...w.site, items: $('#menutext').value.trim().slice(0, 4000) } }); },
   'sync-now': () => syncNow(),
   'sync-join': () => syncJoin(),
